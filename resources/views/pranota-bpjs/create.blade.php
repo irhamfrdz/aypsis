@@ -284,6 +284,13 @@
                         </select>
                     </div>
 
+                    <div class="flex items-center gap-2">
+                        <label for="filter-lokasi" class="text-xs font-semibold text-gray-700 whitespace-nowrap">Lokasi:</label>
+                        <select id="filter-lokasi" class="text-xs rounded-lg border-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 shadow-2xs py-1.5 px-3 bg-white font-medium cursor-pointer min-w-[160px]">
+                            <option value="all">Semua Lokasi</option>
+                        </select>
+                    </div>
+
                     {{-- Search Karyawan Input --}}
                     <div class="relative min-w-[220px]">
                         <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-gray-400">
@@ -507,6 +514,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     const btnAdd = document.getElementById('btn-add-karyawan');
     const filterGroupSelect = document.getElementById('filter-group-bpjs');
     const filterCabangSelect = document.getElementById('filter-cabang-bpjs');
+    const filterLokasiSelect = document.getElementById('filter-lokasi');
     const searchKaryawanInput = document.getElementById('search-karyawan');
     const btnClearSearch = document.getElementById('btn-clear-search');
     const btnResetFilter = document.getElementById('btn-reset-filter');
@@ -631,6 +639,16 @@ document.addEventListener('DOMContentLoaded', async function() {
      */
     function applyFilter() {
         if (isRefreshing || isGenerating) return;
+        const normalizeLokasi = value => (value || '').trim().toUpperCase();
+        const previousLokasi = filterLokasiSelect.value;
+        const locations = [...new Set([
+            ...karyawans.map(employee => normalizeLokasi(employee.lokasi || 'JKT')),
+            ...Array.from(container.querySelectorAll('tr.detail-row'), row => normalizeLokasi(row.dataset.lokasi))
+        ])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'id'));
+        filterLokasiSelect.replaceChildren(new Option('Semua Lokasi', 'all'));
+        locations.forEach(location => filterLokasiSelect.add(new Option(location, location)));
+        filterLokasiSelect.value = locations.includes(previousLokasi) ? previousLokasi : 'all';
+        const selectedLokasi = filterLokasiSelect.value;
         const selectedGroup = filterGroupSelect ? filterGroupSelect.value : 'all';
         const selectedCabang = filterCabangSelect ? filterCabangSelect.value : 'all';
         const query = searchKaryawanInput ? (searchKaryawanInput.value || '').trim().toLowerCase() : '';
@@ -663,7 +681,8 @@ document.addEventListener('DOMContentLoaded', async function() {
                               cab.toLowerCase().includes(query);
             }
 
-            if (matchGroup && matchSearch) {
+            const matchLokasi = selectedLokasi === 'all' || normalizeLokasi(tr.dataset.lokasi) === selectedLokasi;
+            if (matchGroup && matchSearch && matchLokasi) {
                 tr.classList.remove('hidden');
                 visibleRows++;
                 const rowNumEl = tr.querySelector('.row-number');
@@ -680,6 +699,7 @@ document.addEventListener('DOMContentLoaded', async function() {
 
         // Filter status indicators
         const isFiltered = (selectedGroup !== 'all' && selectedGroup !== '') || 
+                           selectedLokasi !== 'all' ||
                            (selectedCabang !== 'all' && selectedCabang !== '') || 
                            query.length > 0;
         
@@ -1382,6 +1402,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
 
     // Filter event listeners
+    filterLokasiSelect.addEventListener('change', applyFilter);
     if (filterGroupSelect) {
         filterGroupSelect.addEventListener('change', applyFilter);
     }
@@ -1400,6 +1421,7 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
 
     function resetAllFilters() {
+        filterLokasiSelect.value = 'all';
         if (filterGroupSelect) filterGroupSelect.value = 'all';
         if (filterCabangSelect) filterCabangSelect.value = 'all';
         if (searchKaryawanInput) searchKaryawanInput.value = '';

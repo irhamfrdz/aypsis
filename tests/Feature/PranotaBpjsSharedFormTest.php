@@ -24,7 +24,7 @@ class PranotaBpjsSharedFormTest extends TestCase
             $create = view('pranota-bpjs.create', $data)->render();
             view()->flushState();
             $edit = view('pranota-bpjs.edit', $data + ['pranota_bpj' => $header])->render();
-            foreach (['filter-group-bpjs', 'filter-cabang-bpjs', 'search-karyawan', 'btn-refresh-bpjs',
+            foreach (['filter-group-bpjs', 'filter-cabang-bpjs', 'filter-lokasi', 'search-karyawan', 'btn-refresh-bpjs',
                 'btn-generate-all', 'btn-add-karyawan', 'tabel-detail', 'bpjs-journal-title'] as $id) {
                 $this->assertStringContainsString('id="'.$id.'"', $create);
                 $this->assertStringContainsString('id="'.$id.'"', $edit);
