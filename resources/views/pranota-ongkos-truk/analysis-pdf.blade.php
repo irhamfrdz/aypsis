@@ -1,3 +1,7 @@
+@php
+    $senderKey = fn ($row) => mb_strtoupper(trim($row['pengirim'])).'|'.mb_strtoupper(trim($row['tujuan']));
+    $senderVariants = $rows->groupBy($senderKey)->map(fn ($items) => $items->pluck('pelancar')->map(fn ($amount) => (float) $amount)->unique()->sort()->values());
+@endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
@@ -43,6 +47,7 @@ Cakupan: {{ $rows->count() }} baris; {{ count($summaries) }} kelompok plat dan t
 <div class="details">
 <h2>Rincian Seluruh Baris Pranota Berdasarkan Pengirim</h2>
 <p>Rincian diurutkan berdasarkan nama pengirim; nomor tetap mengacu pada baris asli pranota. Seluruh nilai uang dalam rupiah. PELANCAR adalah komponen biaya pelancar dari data Uang Jalan terkait. Nominal pelancar yang sama ditandai dengan warna yang sama.</p>
+@include('pranota-ongkos-truk.pelancar-comparison-summary')
 <table>
 <thead><tr>
 @foreach(['NO','NO SURAT JALAN','NO PLAT','NAMA PENGIRIM','SIZE','TUJUAN','ONGKOS','PELANCAR','UJ','NOMINAL','KETERANGAN'] as $index => $heading)
@@ -52,9 +57,9 @@ Cakupan: {{ $rows->count() }} baris; {{ count($summaries) }} kelompok plat dan t
 <tbody>
 @foreach($rows->sortBy(fn ($row) => mb_strtoupper(trim($row['pengirim'])))->values() as $row)
 <tr>
-@foreach(['no','sj','plat','pengirim','size','tujuan'] as $key)<td>{{ $row[$key] }}</td>@endforeach
+@foreach(['no','sj','plat','pengirim','size','tujuan'] as $key)<td @if($key === 'pengirim' && $senderVariants[$senderKey($row)]->count() > 1) style="background:#fffbeb;border-left:3px solid #d97706;" @endif>{{ $row[$key] }}@if($key === 'pengirim' && $senderVariants[$senderKey($row)]->count() > 1)<span style="display:block;margin-top:5px;font-size:10px;font-weight:bold;color:#92400e;">Pelancar berbeda: {{ $senderVariants[$senderKey($row)]->count() }} nominal</span>@endif</td>@endforeach
 @foreach(['ongkos','pelancar','uj','nominal'] as $key)
-<td class="number">@if($key === 'pelancar')@include('pranota-ongkos-truk.pelancar-badge', ['amount' => $row['pelancar'], 'amounts' => $rows->pluck('pelancar')->unique()->sort()->values()])@else{{ number_format($row[$key], 0, ',', '.') }}@endif</td>
+<td class="number">@if($key === 'pelancar')@include('pranota-ongkos-truk.pelancar-badge', ['amount' => $row['pelancar'], 'amounts' => $rows->pluck('pelancar')->unique()->sort()->values(), 'senderAmounts' => $senderVariants[$senderKey($row)]])@else{{ number_format($row[$key], 0, ',', '.') }}@endif</td>
 @endforeach
 <td>{{ $row['keterangan'] }}</td>
 </tr>

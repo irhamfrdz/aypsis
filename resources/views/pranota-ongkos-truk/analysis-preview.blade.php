@@ -1,3 +1,7 @@
+@php
+    $senderKey = fn ($row) => mb_strtoupper(trim($row['pengirim'])).'|'.mb_strtoupper(trim($row['tujuan']));
+    $senderVariants = $rows->groupBy($senderKey)->map(fn ($items) => $items->pluck('pelancar')->map(fn ($amount) => (float) $amount)->unique()->sort()->values());
+@endphp
 <form class="js-analysis-destination analysis-destination-card" action="{{ route('pranota-ongkos-truk.analysis-preview', $pranota->id) }}" method="GET">
     <div class="analysis-destination-intro">
         <span class="analysis-destination-icon"><i class="fas fa-location-dot" aria-hidden="true"></i></span>
@@ -23,15 +27,16 @@
     <h3 class="text-base font-bold text-gray-900 mb-3">Rincian Analisis{{ $selectedDestination !== null ? ' Tujuan '.$selectedDestination : '' }}</h3>
     <p class="text-sm text-gray-600 mb-3">Warna pelancar yang sama menandakan nominal yang sama; warna berbeda menandakan nominal berbeda. Seluruh plat pada tujuan ini dibandingkan. Data diurutkan berdasarkan nama pengirim; nomor mengacu pada baris asli pranota. Perbedaan size dan biaya tambahan dapat memengaruhi total UJ. Alasan operasional memerlukan bukti pendukung.</p>
     @if($selectedDestination !== null && empty($summaries))<p class="text-sm text-gray-600 mb-3">{{ $rows->count() > 1 ? 'Total UJ sama pada seluruh baris tujuan ini.' : 'Hanya satu baris pada tujuan ini; belum ada pembanding.' }}</p>@endif
+@include('pranota-ongkos-truk.pelancar-comparison-summary')
     <div class="overflow-x-auto analysis-table-wrap">
         <table class="analysis-table" style="min-width:1900px">
             <thead><tr>@foreach(['NO','NO SURAT JALAN','NO PLAT','NAMA PENGIRIM','SIZE','TUJUAN','ONGKOS','PELANCAR','UJ','NOMINAL','KETERANGAN'] as $heading)<th>{{ $heading }}</th>@endforeach</tr></thead>
             <tbody>
             @forelse($rows->sortBy(fn ($row) => mb_strtoupper(trim($row['pengirim'])))->values() as $row)
                 <tr>
-                    @foreach(['no','sj','plat','pengirim','size','tujuan'] as $key)<td>{{ $row[$key] }}</td>@endforeach
+                    @foreach(['no','sj','plat','pengirim','size','tujuan'] as $key)<td @if($key === 'pengirim' && $senderVariants[$senderKey($row)]->count() > 1) style="background:#fffbeb;border-left:3px solid #d97706;" @endif>{{ $row[$key] }}@if($key === 'pengirim' && $senderVariants[$senderKey($row)]->count() > 1)<span style="display:block;margin-top:5px;font-size:10px;font-weight:bold;color:#92400e;">Pelancar berbeda: {{ $senderVariants[$senderKey($row)]->count() }} nominal</span>@endif</td>@endforeach
                     @foreach(['ongkos','pelancar','uj','nominal'] as $key)
-<td class="analysis-money">@if($key === 'pelancar')@include('pranota-ongkos-truk.pelancar-badge', ['amount' => $row['pelancar'], 'amounts' => $rows->pluck('pelancar')->unique()->sort()->values()])@else{{ number_format($row[$key], 0, ',', '.') }}@endif</td>
+<td class="analysis-money">@if($key === 'pelancar')@include('pranota-ongkos-truk.pelancar-badge', ['amount' => $row['pelancar'], 'amounts' => $rows->pluck('pelancar')->unique()->sort()->values(), 'senderAmounts' => $senderVariants[$senderKey($row)]])@else{{ number_format($row[$key], 0, ',', '.') }}@endif</td>
 @endforeach
                     <td style="min-width:400px">{{ $row['keterangan'] }}</td>
                 </tr>

@@ -13,3 +13,6 @@
     $foreground = sprintf('#%02x%02x%02x', ...array_map(fn ($c) => (int) round(35 + 65 * $c), $rgb));
 @endphp
 <span style="display:inline-block;padding:3px 6px;border-radius:5px;background-color:{{ $background }};color:{{ $foreground }};border:1px solid {{ $foreground }};font-weight:bold;">{{ number_format($amount, 0, ',', '.') }}</span>
+@if(isset($senderAmounts) && $senderAmounts->count() > 1)
+<span style="display:block;margin-top:4px;font-size:10px;font-weight:bold;color:#92400e;">Varian {{ $senderAmounts->search(fn ($value) => (float) $value === (float) $amount) + 1 }} dari {{ $senderAmounts->count() }}</span>
+@endif

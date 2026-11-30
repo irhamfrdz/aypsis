@@ -13,6 +13,28 @@ use Tests\TestCase;
 
 class PranotaOngkosTrukAnalysisTest extends TestCase
 {
+    public function test_preview_and_pdf_mark_sender_pelancar_variants_without_comparing_other_destinations(): void
+    {
+        $base = ['no' => 1, 'sj' => 'SJ-1', 'plat' => 'B1234', 'pengirim' => 'PT. Tirta Investama',
+            'size' => '20', 'tujuan' => 'SUKABUMI', 'ongkos' => 2000000, 'pelancar' => 165000,
+            'uj' => 1095000, 'nominal' => 905000, 'keterangan' => ''];
+        $rows = collect([$base, array_merge($base, ['no' => 2, 'pelancar' => 180000]),
+            array_merge($base, ['no' => 3, 'tujuan' => 'JAKARTA', 'pelancar' => 60000])]);
+        $pranota = new PranotaOngkosTruk(['no_pranota' => 'TEST']);
+        $pranota->id = 1;
+        foreach (['analysis-preview', 'analysis-pdf'] as $view) {
+            $html = view('pranota-ongkos-truk.'.$view, compact('rows', 'pranota') + [
+                'summaries' => [], 'destinations' => ['SUKABUMI', 'JAKARTA'], 'selectedDestination' => 'SUKABUMI',
+            ])->render();
+            $this->assertStringContainsString('Pengirim sama, pelancar berbeda', $html);
+            $this->assertStringContainsString('Varian 1 dari 2', $html);
+            $this->assertStringContainsString('Varian 2 dari 2', $html);
+            $this->assertStringNotContainsString('Varian 1 dari 3', $html);
+            $this->assertStringContainsString('Rp 15.000', $html);
+            $this->assertSame(2, substr_count($html, 'Pelancar berbeda: 2 nominal'));
+        }
+    }
+
     private function analyze(array $amounts): array
     {
         $items = [];
