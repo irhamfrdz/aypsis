@@ -1,4 +1,7 @@
 <style>
+.bpjs-form-workspace .bpjs-employee-search { flex: 1 1 280px; min-width: 220px; }
+.bpjs-form-workspace #pranota-form #search-karyawan { padding-left: 34px; padding-right: 34px; min-height: 36px; }
+.bpjs-form-workspace #btn-clear-search { width: 32px; padding: 0; justify-content: center; }
 .bpjs-workspace .bpjs-special-employee,
 .bpjs-workspace .bpjs-special-employee > td,
 .bpjs-workspace .bpjs-special-employee:hover > td { background: #eff6ff !important; }

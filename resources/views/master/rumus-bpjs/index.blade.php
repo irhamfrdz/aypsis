@@ -1277,24 +1277,24 @@
                         </div>
                     </div>
 
-                    {{-- Nama & Cabang --}}
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {{-- Keep formula identity available to the category logic without editing or submitting it. --}}
+                    <div class="hidden" aria-hidden="true">
                         <div>
                             <label for="edit_group_name" class="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">
                                 Nama Group
                             </label>
-                            <select id="edit_group_name" name="group_name" class="group-name-input form-select w-full border-gray-300 rounded-lg shadow-sm text-sm" required onchange="toggleEditJamsostekFields(this); refreshFormulaEmployees(document.getElementById('editForm'));"><option value="">Pilih Group</option></select>
+                            <select id="edit_group_name" class="group-name-input form-select w-full border-gray-300 rounded-lg shadow-sm text-sm" onchange="toggleEditJamsostekFields(this); refreshFormulaEmployees(document.getElementById('editForm'));"><option value="">Pilih Group</option></select>
                         </div>
                         <div>
                             <label for="edit_tipe" class="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">Tipe <span class="text-red-500">*</span></label>
-                            <input type="text" id="edit_tipe" name="tipe" required maxlength="255"
+                            <input type="text" id="edit_tipe" maxlength="255"
                                    oninput="toggleEditJamsostekFields(document.getElementById('edit_group_name'))"
                                    class="form-input w-full border-gray-300 rounded-lg shadow-sm text-sm"
                                    placeholder="Masukkan tipe">
                         </div>
                         <div>
                             <label for="edit_cabang_bpjs" class="block text-xs font-semibold text-gray-600 mb-1.5 uppercase tracking-wide">Cabang BPJS</label>
-                            <input type="text" id="edit_cabang_bpjs" name="cabang_bpjs"
+                            <input type="text" id="edit_cabang_bpjs"
                                    class="form-input w-full border-gray-300 rounded-lg shadow-sm text-sm"
                                    placeholder="Cth: Batam / Jakarta">
                         </div>

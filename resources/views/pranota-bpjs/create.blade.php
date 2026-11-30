@@ -295,13 +295,14 @@
                     </div>
 
                     {{-- Search Karyawan Input --}}
-                    <div class="relative min-w-[220px]">
+                    <div class="bpjs-employee-search relative min-w-[220px]">
+                        <label for="search-karyawan" class="sr-only">Cari nama karyawan atau NIK</label>
                         <div class="absolute inset-y-0 left-0 pl-2.5 flex items-center pointer-events-none text-gray-400">
-                            <i class="fas fa-search text-xs"></i>
+                            <i class="fas fa-search text-xs" aria-hidden="true"></i>
                         </div>
                         <input type="text" id="search-karyawan" placeholder="Cari nama karyawan / NIK..."
                             class="w-full pl-8 pr-7 text-xs rounded-lg border-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 shadow-2xs py-1.5 bg-white transition">
-                        <button type="button" id="btn-clear-search" class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-gray-400 hover:text-gray-600 hidden" title="Hapus pencarian">
+                        <button type="button" id="btn-clear-search" class="absolute inset-y-0 right-0 pr-2.5 flex items-center text-gray-400 hover:text-gray-600 hidden" title="Hapus pencarian" aria-label="Hapus pencarian">
                             <i class="fas fa-times text-xs"></i>
                         </button>
                     </div>
