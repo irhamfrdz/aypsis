@@ -25,7 +25,11 @@
         @unless($isTemplate) @error('pelindo_sections.'.$index.'.tagihans.'.$tagihanIndex.'.jenis_tagihan') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror @endunless
         </div>
     </div>
-    <div class="pelindo-barangs mt-3 space-y-3">
+    <p class="mt-3 text-xs text-gray-500">Semua barang terpilih otomatis sesuai lokasi dan jenis tagihan. Jumlah mengikuti manifest dan dapat disesuaikan; hapus barang yang tidak digunakan.</p>
+    <div class="mt-2 hidden grid-cols-[minmax(0,1fr)_6rem_10rem_2rem] gap-2 text-xs font-medium text-gray-600 sm:grid" aria-hidden="true">
+        <span>Barang</span><span>Jumlah</span><span>Biaya</span><span></span>
+    </div>
+    <div class="pelindo-barangs mt-2 space-y-2">
         @foreach(($tagihan['barangs'] ?? []) ?: [[]] as $barangIndex => $barang)
             @include('biaya-kapal.create._pelindo-barang', ['index' => $index, 'tagihanIndex' => $tagihanIndex, 'barangIndex' => $barangIndex, 'barang' => $barang, 'isTemplate' => $isTemplate])
         @endforeach

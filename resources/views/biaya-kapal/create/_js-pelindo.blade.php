@@ -52,9 +52,32 @@
         jenisSelect.disabled = !lokasiTerpilih;
     }
 
-    function updatePelindoBarang(tagihan) {
+    function updatePelindoBarang(tagihan, selectAll = false) {
         const kegiatan = tagihan.querySelector('.pelindo-jenis-tagihan-select').value;
         const lokasi = tagihan.querySelector('.pelindo-lokasi-select').value;
+        const options = pelindoBarangOptions.filter(option => option.kegiatan === kegiatan && option.lokasi === lokasi);
+        const hasSelection = [...tagihan.querySelectorAll('.pelindo-barang-select')]
+            .some(select => select.dataset.oldValue || select.value);
+        const populateAll = options.length > 0 && (selectAll || !hasSelection);
+        if (populateAll) {
+            const section = tagihan.closest('.pelindo-section');
+            const container = tagihan.querySelector('.pelindo-barangs');
+            container.replaceChildren();
+            options.forEach(option => {
+                const holder = document.createElement('div');
+                holder.innerHTML = document.getElementById('pelindo_barang_template').innerHTML
+                    .replaceAll('__SECTION__', section.dataset.sectionIndex)
+                    .replaceAll('__TAGIHAN__', tagihan.dataset.tagihanIndex)
+                    .replaceAll('__BARANG__', String(pelindoNextBarangIndex++));
+                const row = holder.firstElementChild;
+                row.querySelector('.pelindo-barang-select').dataset.oldValue = option.value;
+                row.querySelectorAll('select, input').forEach(input => {
+                    input.disabled = false;
+                    input.required = true;
+                });
+                container.append(row);
+            });
+        }
         tagihan.querySelectorAll('.pelindo-barang-select').forEach(barangSelect => {
             const previous = barangSelect.dataset.oldValue || barangSelect.value;
             barangSelect.replaceChildren(new Option(
@@ -74,6 +97,7 @@
             delete barangSelect.dataset.oldValue;
             updatePelindoBiaya(barangSelect.closest('.pelindo-barang-row'));
         });
+        refreshPelindoBarangRows(tagihan);
     }
 
     function updatePelindoBiaya(row) {
@@ -274,7 +298,6 @@
     function refreshPelindoBarangRows(tagihan) {
         const rows = [...tagihan.querySelectorAll('.pelindo-barang-row')];
         rows.forEach((row, index) => {
-            row.querySelector('.pelindo-barang-title').textContent = `Barang ${index + 1}`;
             row.querySelector('.pelindo-remove-barang').classList.toggle('hidden', rows.length === 1);
         });
     }
@@ -376,8 +399,9 @@
                 delete select.dataset.oldValue;
             });
             updatePelindoLokasi(tagihan);
-            updatePelindoBarang(tagihan);
+            updatePelindoBarang(tagihan, true);
             resetPelindoJumlah(tagihan);
+            tagihan.querySelectorAll('.pelindo-barang-row').forEach(updatePelindoJumlah);
         } else if (event.target.matches('.pelindo-lokasi-select')) {
             const tagihan = event.target.closest('.pelindo-tagihan');
             tagihan.querySelector('.pelindo-jenis-tagihan-select').value = '';

@@ -1136,7 +1136,9 @@ class TandaTerimaController extends Controller
         // Get master penerima list for dropdown
         $masterPenerimaList = \App\Models\Penerima::where('status', 'active')->orderBy('nama_penerima')->get();
 
-        return view('tanda-terima.edit', compact('tandaTerima', 'masterKapals', 'pengirims', 'stockKontainers', 'supirs', 'keneks', 'kranis', 'masterKegiatans', 'karyawans', 'masterTujuanKirims', 'tujuanKirims', 'jenisBarangs', 'kranes', 'sudahMasukBl', 'masterPenerimaList'));
+        $gudangs = \App\Models\Gudang::orderBy('nama_gudang')->get();
+
+        return view('tanda-terima.edit', compact('tandaTerima', 'masterKapals', 'pengirims', 'stockKontainers', 'supirs', 'keneks', 'kranis', 'masterKegiatans', 'karyawans', 'masterTujuanKirims', 'tujuanKirims', 'jenisBarangs', 'kranes', 'sudahMasukBl', 'masterPenerimaList', 'gudangs'));
     }
 
     /**
@@ -1178,6 +1180,8 @@ class TandaTerimaController extends Controller
             'tonase' => 'nullable|array',
             'tonase.*' => 'nullable|numeric|min:0',
             'tujuan_pengiriman' => 'nullable|string|max:255',
+            'gudang_tujuan_id' => 'nullable|exists:gudangs,id',
+            'tanggal_gudang_tujuan' => 'nullable|date',
             'catatan' => 'nullable|string',
             'status' => 'nullable|in:draft,submitted,approved,completed,cancelled',
             'supir_pengganti' => 'nullable|string|max:255',
@@ -1294,6 +1298,8 @@ class TandaTerimaController extends Controller
                 'meter_kubik' => is_array($request->meter_kubik) ? null : ($request->meter_kubik ? round((float) $request->meter_kubik, 3) : null),
                 'tonase' => is_array($request->tonase) ? null : ($request->tonase ? round((float) $request->tonase, 3) : null),
                 'tujuan_pengiriman' => $request->tujuan_pengiriman,
+                'gudang_tujuan_id' => $request->input('gudang_tujuan_id', $tandaTerima->gudang_tujuan_id),
+                'tanggal_gudang_tujuan' => $request->input('tanggal_gudang_tujuan', $tandaTerima->tanggal_gudang_tujuan),
                 'catatan' => $request->catatan,
                 'supir_pengganti' => $request->supir_pengganti,
                 'kenek_pengganti' => $request->kenek_pengganti,
