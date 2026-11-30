@@ -189,16 +189,22 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($pranota_bpj->details as $index => $detail)
+                        @php
+                            $isNewEmployee = fn ($employee) => $employee?->created_at
+                                && (int) $employee->created_at->format('n') === (int) $pranota_bpj->periode_bulan
+                                && (int) $employee->created_at->format('Y') === (int) $pranota_bpj->periode_tahun;
+                            $displayDetails = $pranota_bpj->details->sortByDesc(fn ($detail) => (int) $isNewEmployee($detail->karyawan_pranota))->values();
+                        @endphp
+                        @foreach($displayDetails as $index => $detail)
                             @php
                                 $employee = $detail->karyawan_pranota;
                                 $accountResolver = $accountResolver ?? new \App\Services\BpjsJournalAccount;
                             @endphp
-                            <tr class="bpjs-detail-row hover:bg-gray-50" data-name="{{ $employee?->nama_lengkap ?? '' }}" data-groups="{{ implode('|', array_filter([$employee?->group_jkn, $employee?->group_bp_jamsostek])) }}" data-types="{{ implode('|', array_filter([$employee?->tipe_jkn, $employee?->tipe_bp_jamsostek])) }}">
+                            <tr class="bpjs-detail-row hover:bg-gray-50 {{ $isNewEmployee($employee) ? 'bpjs-new-employee' : '' }} {{ !empty($employee?->tanggal_berhenti) ? 'bpjs-stopped-employee' : '' }}" data-name="{{ $employee?->nama_lengkap ?? '' }}" data-groups="{{ implode('|', array_filter([$employee?->group_jkn, $employee?->group_bp_jamsostek])) }}" data-types="{{ implode('|', array_filter([$employee?->tipe_jkn, $employee?->tipe_bp_jamsostek])) }}">
                                 <td class="border border-gray-200 p-3 text-center">{{ $index + 1 }}</td>
                                 <td class="border border-gray-200 p-3" style="min-width:220px">
                                     <span class="font-semibold">{{ $detail->karyawan_pranota->nama_lengkap ?? '-' }}</span>
-                                    @if($employee?->created_at && (int) $employee->created_at->format('n') === (int) $pranota_bpj->periode_bulan && (int) $employee->created_at->format('Y') === (int) $pranota_bpj->periode_tahun)
+                                    @if($isNewEmployee($employee))
                                         <span class="bpjs-new-badge" title="Data karyawan baru dibuat pada periode pranota ini">NEW</span>
                                     @endif
                                     @if($detail->karyawan_pranota?->tanggal_berhenti)<span class="ml-1 rounded bg-red-100 px-2 py-1 text-red-800">Sudah Berhenti</span>@endif

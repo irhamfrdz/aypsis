@@ -642,6 +642,7 @@ document.addEventListener('DOMContentLoaded', async function() {
      * Apply filter and search on table rows and columns
      */
     function applyFilter() {
+        updateNewEmployeeBadges();
         if (isRefreshing || isGenerating) return;
         const normalizeLokasi = value => (value || '').trim().toUpperCase();
         const previousLokasi = filterLokasiSelect.value;
@@ -1076,6 +1077,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         const inputJpHutang  = tr.querySelector('.input-jp-hutang');
         
         const updateSubtotal = () => {
+            BpjsJknColumns.zeroStoppedRow(tr);
             BpjsJknColumns.syncRow(tr);
             BpjsPerformance.updateGroupTotals(tr, parseIdNumber, formatNumber);
             const currentSelectedGroup = filterGroupSelect ? filterGroupSelect.value : 'all';
@@ -1152,6 +1154,11 @@ document.addEventListener('DOMContentLoaded', async function() {
 
             const karyawan = karyawans.find(k => k.unique_id == kId || k.id == kId);
             if (!karyawan) return;
+
+            if (karyawan.tanggal_berhenti) {
+                updateSubtotal();
+                return;
+            }
 
             let nominalKes = 0;
             let nominalKet = 0;
@@ -1517,11 +1524,15 @@ document.addEventListener('DOMContentLoaded', async function() {
         const allowed = new Set(candidates.map(employee => employee.unique_id));
         pickedEmployees.forEach(id => { if (!allowed.has(id)) pickedEmployees.delete(id); });
         const search = pickerSearch.value.trim().toLocaleLowerCase('id');
-        const visible = candidates.filter(employee => `${employee.nama_lengkap} ${employee.nik || ''}`.toLocaleLowerCase('id').includes(search));
+        const visible = BpjsNewEmployee.prioritize(
+            candidates.filter(employee => `${employee.nama_lengkap} ${employee.nik || ''}`.toLocaleLowerCase('id').includes(search)),
+            employee => employee, document.getElementById('periode_bulan').value, document.getElementById('periode_tahun').value);
         pickerList.replaceChildren();
         visible.forEach(employee => {
             const label = document.createElement('label');
             label.className = 'flex items-center gap-2 text-sm text-gray-700';
+            label.classList.toggle('bpjs-stopped-employee', Boolean(employee.tanggal_berhenti));
+            label.classList.toggle('bpjs-new-employee', isNewEmployee(employee));
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.checked = pickedEmployees.has(employee.unique_id);
@@ -1532,6 +1543,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             });
             const premium = BpjsPremium.total(employee, rumusBpjs, document.getElementById('tanggal_pranota').value);
             label.append(checkbox, document.createTextNode(`${employee.nama_lengkap} — ${employee.nik || '-'} — Premi: Rp ${formatNumber(premium)}`));
+            if (employee.tanggal_berhenti) label.append(document.createTextNode(' — Sudah Berhenti'));
             if (isNewEmployee(employee)) label.append(BpjsNewEmployee.badge());
             pickerList.append(label);
         });
@@ -1587,10 +1599,24 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
 
     function updateNewEmployeeBadges() {
-        container.querySelectorAll('tr.detail-row').forEach(row => {
+        const rows = Array.from(container.querySelectorAll('tr.detail-row'));
+        const employees = new Map(karyawans.map(employee => [employee.unique_id, employee]));
+        const ordered = BpjsNewEmployee.prioritize(rows, row => employees.get(row.dataset.uniqueId),
+            document.getElementById('periode_bulan').value, document.getElementById('periode_tahun').value);
+        if (ordered.some((row, index) => row !== rows[index])) {
+            container.append(...ordered);
+        }
+        let visibleNumber = 0;
+        ordered.forEach(row => {
+            if (!row.classList.contains('hidden')) {
+                const number = row.querySelector('.row-number');
+                if (number) number.textContent = ++visibleNumber;
+            }
             row.querySelectorAll('.bpjs-new-badge').forEach(badge => badge.remove());
-            const employee = karyawans.find(employee => employee.unique_id === row.dataset.uniqueId);
-            if (!isNewEmployee(employee)) return;
+            const employee = employees.get(row.dataset.uniqueId);
+            const isNew = isNewEmployee(employee);
+            row.classList.toggle('bpjs-new-employee', isNew);
+            if (!isNew) return;
             const target = row.querySelector('.employee-name')?.parentElement || row.querySelector('.nik-display');
             target?.append(BpjsNewEmployee.badge());
         });

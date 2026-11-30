@@ -12,6 +12,40 @@ use Tests\TestCase;
 
 class PranotaBpjsSubmissionTest extends TestCase
 {
+    public function test_stopped_employees_are_saved_with_zero_amounts_on_create_and_update(): void
+    {
+        $this->createPranotaSchema();
+        $controller = new PranotaBpjsController;
+        foreach ([\App\Models\Karyawan::class, \App\Models\KaryawanTidakTetap::class] as $type) {
+            $detail = [
+                'karyawan_id' => 1, 'tipe_karyawan' => $type,
+                'snapshot_karyawan' => ['unique_id' => class_basename($type).'_1', 'nama_lengkap' => 'Berhenti',
+                    'tanggal_berhenti' => '2026-11-01', 'is_special_case' => true],
+                'ringkasan_bpjs' => array_fill_keys(['ppu', 'bpu', 'jkn', 'kary_jht', 'kary_jkn', 'pt', 'non_kary'], 500),
+                'bpjs_kesehatan' => 100, 'bpjs_ketenagakerjaan' => 25,
+                'jht_biaya' => 50, 'jkk_tunjangan' => 20, 'jp_hutang' => 10,
+                'allowance_kary_jht' => 100, 'allowance_jkn' => 500,
+            ];
+            $payload = ['tanggal_pranota' => '2026-11-30', 'periode_bulan' => 11, 'periode_tahun' => 2026,
+                'snapshot_rumus_json' => '[]', 'details_json' => json_encode([$detail])];
+            $controller->store(Request::create('/', 'POST', $payload));
+            $header = PranotaBpjsHeader::latest('id')->firstOrFail();
+            foreach (['POST', 'PUT'] as $method) {
+                if ($method === 'PUT') {
+                    $controller->update(Request::create('/', $method, $payload), $header);
+                }
+                $this->assertFalse(session()->has('error'), (string) session('error'));
+                $this->assertSame('0.00', $header->fresh()->grand_total);
+                $this->assertEquals(1, $header->fresh()->total_karyawan);
+                $saved = $header->details()->sole();
+                $this->assertSame('0.00', $saved->total);
+                $this->assertEquals(0, array_sum($saved->snapshot_bpjs['ringkasan']));
+                $this->assertEquals(0, array_sum($saved->rincian_bpjs));
+                $this->assertSame('2026-11-01', $saved->snapshot_bpjs['karyawan']['tanggal_berhenti']);
+            }
+        }
+    }
+
     public function test_editing_bpjs_components_updates_saved_grand_total(): void
     {
         $this->createPranotaSchema();

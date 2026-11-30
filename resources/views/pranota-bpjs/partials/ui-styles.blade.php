@@ -1,4 +1,10 @@
 <style>
+.bpjs-workspace .bpjs-new-employee,
+.bpjs-workspace .bpjs-new-employee > td,
+.bpjs-workspace .bpjs-new-employee:hover > td { background: #ecfdf5 !important; }
+.bpjs-workspace .bpjs-stopped-employee,
+.bpjs-workspace .bpjs-stopped-employee > td,
+.bpjs-workspace .bpjs-stopped-employee:hover > td { background: #fff1f2 !important; color: #9f1239; }
 .bpjs-form-workspace #tabel-detail .bpjs-summary-hidden,
 .bpjs-form-workspace #tabel-detail [data-allowance="pt"],
 .bpjs-form-workspace #tabel-detail #total-allowance-pt,
@@ -60,7 +66,7 @@
     .bpjs-picker-fields label { display: block; margin-bottom: 6px; }
     .bpjs-form-workspace .bpjs-picker-fields input,
     .bpjs-form-workspace .bpjs-picker-fields select { width: 100%; min-height: 40px; margin: 0; font-size: 13px; }
-    #employee-picker-list:not(:empty) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 12px; background: #f8fafc; }
+    #employee-picker-list:not(:empty) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 4px 12px; background: #f8fafc; }
     #employee-picker-list > label { padding: 10px 0; margin: 0; border-bottom: 1px solid #e2e8f0; font-size: 12px; cursor: pointer; }
     #employee-picker-list input { flex-shrink: 0; border-radius: 4px; accent-color: #0d9488; }
     .bpjs-form-workspace #employee-picker-add { background: #0f766e; min-height: 40px; padding: 10px 16px; }

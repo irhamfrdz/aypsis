@@ -97,8 +97,8 @@ class PranotaBpjsController extends Controller
 
     public function create(Request $request, ?PranotaBpjsHeader $refreshPranota = null)
     {
-        // Get active Karyawan that might have BPJS
-        $karyawanTetap = Karyawan::where(fn ($query) => $query->whereNull('tanggal_berhenti')->orWhere('is_special_case', true))
+        // Include stopped employees as zero-amount participants.
+        $karyawanTetap = Karyawan::query()
             ->orderBy('nama_lengkap')
             ->get([
                 'id', 'nik', 'nama_lengkap', 'created_at', 'ktp', 'no_ketenagakerjaan', 'jkn',
@@ -117,7 +117,7 @@ class PranotaBpjsController extends Controller
                 return $k;
             });
 
-        $karyawanTidakTetap = KaryawanTidakTetap::where(fn ($query) => $query->whereNull('tanggal_berhenti')->orWhere('is_special_case', true))
+        $karyawanTidakTetap = KaryawanTidakTetap::query()
             ->orderBy('nama_lengkap')
             ->get([
                 'id', 'nik', 'nama_lengkap', 'created_at', 'nik_ktp', 'no_ketenagakerjaan', 'jkn',
@@ -235,6 +235,7 @@ class PranotaBpjsController extends Controller
 
             if ($request->has('details')) {
                 foreach ($request->details as $detail) {
+                    $detail = \App\Services\BpjsStoppedEmployee::apply($detail);
                     $detail = \App\Services\BpjsEmployeeDebt::apply($detail);
                     $identity = $detail['tipe_karyawan'].'_'.$detail['karyawan_id'];
                     if (in_array($identity, $existing ?? [], true)) {
@@ -351,7 +352,7 @@ class PranotaBpjsController extends Controller
 
         $pranota_bpj->load('details');
 
-        $karyawanTetap = Karyawan::where(fn ($query) => $query->whereNull('tanggal_berhenti')->orWhere('is_special_case', true))
+        $karyawanTetap = Karyawan::query()
             ->orderBy('nama_lengkap')
             ->get(['id', 'nik', 'nama_lengkap', 'created_at', 'ktp', 'no_ketenagakerjaan', 'jkn', 'cabang', 'penempatan', 'grup', 'posisi', 'group_jkn', 'group_bp_jamsostek', 'tipe_jkn', 'tipe_bp_jamsostek', 'dpp_jkn', 'dpp_bp_jamsostek', 'cabang_bpjs', 'is_special_case', 'tanggal_berhenti', 'tanggal_lahir'])
             ->map(function ($k) {
@@ -367,7 +368,7 @@ class PranotaBpjsController extends Controller
                 return $k;
             });
 
-        $karyawanTidakTetap = KaryawanTidakTetap::where(fn ($query) => $query->whereNull('tanggal_berhenti')->orWhere('is_special_case', true))
+        $karyawanTidakTetap = KaryawanTidakTetap::query()
             ->orderBy('nama_lengkap')
             ->get(['id', 'nik', 'nama_lengkap', 'created_at', 'nik_ktp', 'no_ketenagakerjaan', 'jkn', 'cabang', 'penempatan', 'group', 'pekerjaan', 'group_jkn', 'group_bp_jamsostek', 'tipe_jkn', 'tipe_bp_jamsostek', 'dpp_jkn', 'dpp_bp_jamsostek', 'cabang_bpjs', 'is_special_case', 'tanggal_berhenti'])
             ->map(function ($k) {
@@ -394,7 +395,14 @@ class PranotaBpjsController extends Controller
 
         // Keep saved employees available even if they have left or were removed from the master.
         $savedEmployees = $pranota_bpj->details->map(fn ($detail) => $detail->snapshot_bpjs['karyawan'] ?? null)->filter();
-        $karyawans = $savedEmployees->concat($karyawans)->unique('unique_id')->values();
+        $karyawans = $savedEmployees->map(function ($employee) use ($karyawans) {
+            $current = $karyawans->firstWhere('unique_id', $employee['unique_id']);
+            if ($current) {
+                $employee['tanggal_berhenti'] = $current->tanggal_berhenti;
+            }
+
+            return $employee;
+        })->concat($karyawans)->unique('unique_id')->values();
 
         return view('pranota-bpjs.edit', compact('pranota_bpj', 'karyawans', 'rumusBpjs'));
     }
@@ -483,6 +491,7 @@ class PranotaBpjsController extends Controller
 
             if ($request->has('details')) {
                 foreach ($request->details as $detail) {
+                    $detail = \App\Services\BpjsStoppedEmployee::apply($detail);
                     $detail = \App\Services\BpjsEmployeeDebt::apply($detail);
                     $bpjsKes = $this->parseIndonesianNumber($detail['bpjs_kesehatan'] ?? 0);
                     $bpjsKetInput = $this->parseIndonesianNumber($detail['bpjs_ketenagakerjaan'] ?? 0);

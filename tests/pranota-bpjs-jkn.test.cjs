@@ -22,12 +22,13 @@ test('JKN-KIS-REIMBURSEMENT uses full DPP based on group regardless of employee 
 
 test('termination label follows refreshed employee data and clears for active or empty rows', () => {
     const badge = { classList: { toggle(name, enabled) { this.hidden = enabled; } } };
-    const row = { querySelector: () => badge };
+    const row = { querySelector: () => badge, classList: { toggle(name, active) { this[name] = active; } } };
     const sync = globalThis.BpjsJknColumns.syncEmploymentStatus;
     sync(row, { tanggal_berhenti: '2026-10-01', is_special_case: true });
     assert.equal(badge.textContent, 'Sudah Berhenti');
     assert.equal(badge.classList.hidden, false);
-    assert.match(badge.title, /Special Case/);
+    assert.match(badge.title, /nominal BPJS menjadi 0/);
+    assert.equal(row.classList['bpjs-stopped-employee'], true);
     for (const employee of [{ tanggal_berhenti: null }, null]) {
         sync(row, employee);
         assert.equal(badge.classList.hidden, true);
@@ -104,4 +105,18 @@ test('only enabled special case routes temporary JKN to biaya', () => {
 test('permanent employee special case uses biaya only while enabled', () => {
     assert.deepEqual(split(229195, 'App\\Models\\Karyawan', true), { tunjangan: 0, biaya: 229195 });
     assert.deepEqual(split(229195, 'App\\Models\\Karyawan', false), { tunjangan: 229195, biaya: 0 });
+});
+
+ test('stopped employee amounts are zero and readonly, while identity and voucher remain intact', () => {
+    const amounts = ['bpjs_kesehatan', 'jht_biaya', 'bpu_jkm', 'jp_hutang'].map(key => ({ name: `details[0][${key}]`, value: '500' }));
+    const voucher = { name: 'details[0][no_voucher]', value: 'TEST' };
+    const row = { bpjsEmployeeSnapshot: { tanggal_berhenti: '2026-11-01' }, allowanceOverrides: { ppu: 100 },
+        querySelectorAll: () => [...amounts, voucher] };
+    assert.equal(globalThis.BpjsJknColumns.zeroStoppedRow(row), true);
+    assert.ok(amounts.every(input => input.value === '0' && input.readOnly));
+    assert.equal(voucher.value, 'TEST');
+    assert.deepEqual(row.allowanceOverrides, {});
+    row.bpjsEmployeeSnapshot = { tanggal_berhenti: null };
+    globalThis.BpjsJknColumns.zeroStoppedRow(row);
+    assert.ok(amounts.every(input => !input.readOnly));
 });

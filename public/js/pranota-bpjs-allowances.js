@@ -89,6 +89,7 @@
     }
 
     function updateRow(row, container, parseAmount, formatNumber) {
+        const stopped = root.BpjsJknColumns.zeroStoppedRow?.(row) || false;
         const read = selector => root.BpjsPerformance.readNumber(row, selector, parseAmount);
         const select = selector => root.BpjsPerformance.field(row, selector);
         let values = {
@@ -140,6 +141,7 @@
         const index = select('.karyawan-hidden-input')?.name.match(/^details\[([^\]]+)\]/)?.[1];
         const excludedBpu = isBpuExcluded({ tipe_bp_jamsostek: row.dataset.tipeJamsostek });
         const excludedKeys = [];
+        if (stopped) excludedKeys.push('ppu', 'bpu', 'jkn', 'kary_jht', 'kary_jkn', 'pt', 'non_kary');
         if (isPpuExcluded({ tipe_bp_jamsostek: row.dataset.tipeJamsostek })) excludedKeys.push('ppu');
         if (!usesNonEmployeeDebt({ group_bp_jamsostek: row.dataset.groupJamsostek,
             tipe_bp_jamsostek: row.dataset.tipeJamsostek })) excludedKeys.push('non_kary');

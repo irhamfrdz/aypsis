@@ -23,6 +23,7 @@
     }
 
     function calculate(record, dpp, employee = null) {
+        if (employee?.tanggal_berhenti) return { contribution: 0, debt: 0 };
         if (isReimbursement(employee || { group_jkn: record?.group_name, tipe_jkn: record?.tipe })) {
             return { contribution: dpp, debt: 0 };
         }
@@ -64,14 +65,26 @@
 
     function syncEmploymentStatus(row, employee) {
         row.bpjsEmployeeSnapshot = employee ? { ...employee } : null;
+        row.classList.toggle('bpjs-stopped-employee', Boolean(employee?.tanggal_berhenti));
         const badge = row.querySelector('.employee-termination-badge');
         if (!badge) return;
         const terminated = Boolean(employee?.tanggal_berhenti);
         badge.textContent = terminated ? 'Sudah Berhenti' : '';
         badge.classList.toggle('hidden', !terminated);
-        badge.title = terminated && employee.is_special_case
-            ? 'Tetap ikut BPJS karena Special Case aktif' : '';
+        badge.title = terminated ? 'Memiliki tanggal berhenti; seluruh nominal BPJS menjadi 0' : '';
     }
 
-    root.BpjsJknColumns = { split, syncRow, findFormula, calculate, syncEmploymentStatus, isReimbursement };
+    function zeroStoppedRow(row) {
+        const stopped = Boolean(row.bpjsEmployeeSnapshot?.tanggal_berhenti);
+        row.querySelectorAll('input[name]').forEach(input => {
+            const field = input.name.match(/\[([^\]]+)\]$/)?.[1] || '';
+            if (!/^(bpjs_|jht_|jkk_|jkm_|bpu_|noncrew_|jp_)/.test(field)) return;
+            input.readOnly = stopped;
+            if (stopped) input.value = '0';
+        });
+        if (stopped) row.allowanceOverrides = {};
+        return stopped;
+    }
+
+    root.BpjsJknColumns = { split, syncRow, findFormula, calculate, syncEmploymentStatus, isReimbursement, zeroStoppedRow };
 })(globalThis);

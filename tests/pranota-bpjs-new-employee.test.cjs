@@ -15,3 +15,15 @@ test('older snapshots without creation dates do not receive NEW', () => {
         assert.equal(BpjsNewEmployee.matches(employee, 11, 2026), false);
     }
 });
+
+test('new employees come first and changing period restores priority without dropping rows', () => {
+    const old = { id: 'old', created_at: '2026-10-03' };
+    const first = { id: 'first', created_at: '2026-11-02' };
+    const second = { id: 'second', created_at: '2026-11-20' };
+    const rows = [old, first, {}, second].map(employee => ({ employee, voucher: employee.id }));
+    const sorted = BpjsNewEmployee.prioritize(rows, row => row.employee, 11, 2026);
+    assert.deepEqual(sorted.map(row => row.voucher), ['first', 'second', 'old', undefined]);
+    assert.equal(sorted[0], rows[1]);
+    assert.deepEqual(rows.map(row => row.voucher), ['old', 'first', undefined, 'second']);
+    assert.equal(BpjsNewEmployee.prioritize(sorted, row => row.employee, 10, 2026)[0], rows[0]);
+});
