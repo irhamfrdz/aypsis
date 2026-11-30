@@ -46,11 +46,11 @@ test('employees without formulas have zero premium and reimbursement uses the DP
     assert.equal(total({ ...employee, group_jkn: 'JKN KIS REIMBURSEMENT' }, []), 2000000);
 });
 
- test('stopped employees have zero premium even with formulas and Special Case enabled', () => {
+ test('stopped employees have zero premium unless Special Case is enabled', () => {
     assert.ok(total(employee, [jkn, nonCrew]) > 0);
     for (const special of [true, false]) {
         const stopped = { ...employee, tanggal_berhenti: '2026-11-01', is_special_case: special };
-        assert.equal(total(stopped, [jkn, nonCrew]), 0);
-        assert.deepEqual(globalThis.BpjsJknColumns.calculate(jkn, 2000000, stopped), { contribution: 0, debt: 0 });
+        assert.equal(total(stopped, [jkn, nonCrew]), special ? total(employee, [jkn, nonCrew]) : 0);
+        assert.deepEqual(globalThis.BpjsJknColumns.calculate(jkn, 2000000, stopped), special ? { contribution: 80000, debt: 20000 } : { contribution: 0, debt: 0 });
     }
 });

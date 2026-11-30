@@ -1,7 +1,7 @@
 (function (root) {
     root.BpjsPremium = {
         total(employee, records, referenceDate) {
-            if (employee.tanggal_berhenti) return 0;
+            if (root.BpjsJknColumns.isStoppedWithoutException(employee)) return 0;
             const parse = root.BpjsJamsostek.parseAmount;
             const jkn = root.BpjsJknColumns.calculate(
                 root.BpjsJknColumns.findFormula(records, employee), parse(employee.dpp_jkn), employee);

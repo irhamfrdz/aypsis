@@ -6,7 +6,8 @@ class BpjsStoppedEmployee
 {
     public static function apply(array $detail): array
     {
-        if (empty($detail['snapshot_karyawan']['tanggal_berhenti'])) {
+        if (empty($detail['snapshot_karyawan']['tanggal_berhenti'])
+            || in_array($detail['snapshot_karyawan']['is_special_case'] ?? false, [true, 1, '1'], true)) {
             return $detail;
         }
 

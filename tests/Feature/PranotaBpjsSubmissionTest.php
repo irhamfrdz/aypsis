@@ -20,7 +20,7 @@ class PranotaBpjsSubmissionTest extends TestCase
             $detail = [
                 'karyawan_id' => 1, 'tipe_karyawan' => $type,
                 'snapshot_karyawan' => ['unique_id' => class_basename($type).'_1', 'nama_lengkap' => 'Berhenti',
-                    'tanggal_berhenti' => '2026-11-01', 'is_special_case' => true],
+                    'tanggal_berhenti' => '2026-11-01', 'is_special_case' => false],
                 'ringkasan_bpjs' => array_fill_keys(['ppu', 'bpu', 'jkn', 'kary_jht', 'kary_jkn', 'pt', 'non_kary'], 500),
                 'bpjs_kesehatan' => 100, 'bpjs_ketenagakerjaan' => 25,
                 'jht_biaya' => 50, 'jkk_tunjangan' => 20, 'jp_hutang' => 10,

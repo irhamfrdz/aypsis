@@ -1,4 +1,7 @@
 <style>
+.bpjs-workspace .bpjs-special-employee,
+.bpjs-workspace .bpjs-special-employee > td,
+.bpjs-workspace .bpjs-special-employee:hover > td { background: #eff6ff !important; }
 .bpjs-workspace .bpjs-voucher-column { display: none !important; }
 .bpjs-workspace .bpjs-new-employee,
 .bpjs-workspace .bpjs-new-employee > td,

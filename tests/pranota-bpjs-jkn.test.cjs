@@ -24,7 +24,7 @@ test('termination label follows refreshed employee data and clears for active or
     const badge = { classList: { toggle(name, enabled) { this.hidden = enabled; } } };
     const row = { querySelector: () => badge, classList: { toggle(name, active) { this[name] = active; } } };
     const sync = globalThis.BpjsJknColumns.syncEmploymentStatus;
-    sync(row, { tanggal_berhenti: '2026-10-01', is_special_case: true });
+    sync(row, { tanggal_berhenti: '2026-10-01', is_special_case: false });
     assert.equal(badge.textContent, 'Sudah Berhenti');
     assert.equal(badge.classList.hidden, false);
     assert.match(badge.title, /nominal BPJS menjadi 0/);
@@ -119,4 +119,16 @@ test('permanent employee special case uses biaya only while enabled', () => {
     row.bpjsEmployeeSnapshot = { tanggal_berhenti: null };
     globalThis.BpjsJknColumns.zeroStoppedRow(row);
     assert.ok(amounts.every(input => !input.readOnly));
+});
+
+test('Special Case remains editable and calculated after termination', () => {
+    for (const special of [true, 1, '1']) {
+        const employee = { tanggal_berhenti: '2017-08-31', is_special_case: special };
+        const input = { name: 'details[0][bpjs_kesehatan]', value: '229195' };
+        const row = { bpjsEmployeeSnapshot: employee, querySelectorAll: () => [input], allowanceOverrides: { jkn: 10 } };
+        assert.equal(BpjsJknColumns.zeroStoppedRow(row), false);
+        assert.equal(input.value, '229195');
+        assert.equal(input.readOnly, false);
+        assert.deepEqual(BpjsJknColumns.calculate({ tunjangan_persen: 4, hutang_persen: 1 }, 1000000, employee), { contribution: 40000, debt: 10000 });
+    }
 });

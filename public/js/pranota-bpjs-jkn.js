@@ -1,5 +1,7 @@
 (function (root) {
     const compact = value => String(value || '').trim().toUpperCase().replace(/[\s_-]+/g, '');
+    const isSpecialCase = employee => [true, 1, '1'].includes(employee?.is_special_case);
+    const isStoppedWithoutException = employee => Boolean(employee?.tanggal_berhenti) && !isSpecialCase(employee);
 
     function findFormula(records, employee) {
         const group = compact(employee.group_jkn);
@@ -23,7 +25,7 @@
     }
 
     function calculate(record, dpp, employee = null) {
-        if (employee?.tanggal_berhenti) return { contribution: 0, debt: 0 };
+        if (isStoppedWithoutException(employee)) return { contribution: 0, debt: 0 };
         if (isReimbursement(employee || { group_jkn: record?.group_name, tipe_jkn: record?.tipe })) {
             return { contribution: dpp, debt: 0 };
         }
@@ -65,17 +67,19 @@
 
     function syncEmploymentStatus(row, employee) {
         row.bpjsEmployeeSnapshot = employee ? { ...employee } : null;
-        row.classList.toggle('bpjs-stopped-employee', Boolean(employee?.tanggal_berhenti));
+        row.classList.toggle('bpjs-stopped-employee', isStoppedWithoutException(employee));
+        row.classList.toggle('bpjs-special-employee', isSpecialCase(employee));
         const badge = row.querySelector('.employee-termination-badge');
         if (!badge) return;
         const terminated = Boolean(employee?.tanggal_berhenti);
-        badge.textContent = terminated ? 'Sudah Berhenti' : '';
-        badge.classList.toggle('hidden', !terminated);
-        badge.title = terminated ? 'Memiliki tanggal berhenti; seluruh nominal BPJS menjadi 0' : '';
+        badge.textContent = isSpecialCase(employee) ? (terminated ? 'Sudah Berhenti · Special Case' : 'Special Case') : (terminated ? 'Sudah Berhenti' : '');
+        badge.classList.toggle('hidden', !terminated && !isSpecialCase(employee));
+        badge.title = isSpecialCase(employee) ? 'Special Case: nominal BPJS tetap dihitung seperti biasa'
+            : (terminated ? 'Memiliki tanggal berhenti; seluruh nominal BPJS menjadi 0' : '');
     }
 
     function zeroStoppedRow(row) {
-        const stopped = Boolean(row.bpjsEmployeeSnapshot?.tanggal_berhenti);
+        const stopped = isStoppedWithoutException(row.bpjsEmployeeSnapshot);
         row.querySelectorAll('input[name]').forEach(input => {
             const field = input.name.match(/\[([^\]]+)\]$/)?.[1] || '';
             if (!/^(bpjs_|jht_|jkk_|jkm_|bpu_|noncrew_|jp_)/.test(field)) return;
@@ -86,5 +90,5 @@
         return stopped;
     }
 
-    root.BpjsJknColumns = { split, syncRow, findFormula, calculate, syncEmploymentStatus, isReimbursement, zeroStoppedRow };
+    root.BpjsJknColumns = { split, syncRow, findFormula, calculate, syncEmploymentStatus, isReimbursement, zeroStoppedRow, isSpecialCase, isStoppedWithoutException };
 })(globalThis);

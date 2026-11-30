@@ -1155,7 +1155,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             const karyawan = karyawans.find(k => k.unique_id == kId || k.id == kId);
             if (!karyawan) return;
 
-            if (karyawan.tanggal_berhenti) {
+            if (BpjsJknColumns.isStoppedWithoutException(karyawan)) {
                 updateSubtotal();
                 return;
             }
@@ -1531,7 +1531,8 @@ document.addEventListener('DOMContentLoaded', async function() {
         visible.forEach(employee => {
             const label = document.createElement('label');
             label.className = 'flex items-center gap-2 text-sm text-gray-700';
-            label.classList.toggle('bpjs-stopped-employee', Boolean(employee.tanggal_berhenti));
+            label.classList.toggle('bpjs-stopped-employee', BpjsJknColumns.isStoppedWithoutException(employee));
+            label.classList.toggle('bpjs-special-employee', BpjsJknColumns.isSpecialCase(employee));
             label.classList.toggle('bpjs-new-employee', isNewEmployee(employee));
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
@@ -1544,6 +1545,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             const premium = BpjsPremium.total(employee, rumusBpjs, document.getElementById('tanggal_pranota').value);
             label.append(checkbox, document.createTextNode(`${employee.nama_lengkap} — ${employee.nik || '-'} — Premi: Rp ${formatNumber(premium)}`));
             if (employee.tanggal_berhenti) label.append(document.createTextNode(' — Sudah Berhenti'));
+            if (BpjsJknColumns.isSpecialCase(employee)) label.append(document.createTextNode(' — Special Case'));
             if (isNewEmployee(employee)) label.append(BpjsNewEmployee.badge());
             pickerList.append(label);
         });

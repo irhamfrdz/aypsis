@@ -200,13 +200,14 @@
                                 $employee = $detail->karyawan_pranota;
                                 $accountResolver = $accountResolver ?? new \App\Services\BpjsJournalAccount;
                             @endphp
-                            <tr class="bpjs-detail-row hover:bg-gray-50 {{ $isNewEmployee($employee) ? 'bpjs-new-employee' : '' }} {{ !empty($employee?->tanggal_berhenti) ? 'bpjs-stopped-employee' : '' }}" data-name="{{ $employee?->nama_lengkap ?? '' }}" data-groups="{{ implode('|', array_filter([$employee?->group_jkn, $employee?->group_bp_jamsostek])) }}" data-types="{{ implode('|', array_filter([$employee?->tipe_jkn, $employee?->tipe_bp_jamsostek])) }}">
+                            <tr class="bpjs-detail-row hover:bg-gray-50 {{ $isNewEmployee($employee) ? 'bpjs-new-employee' : '' }} {{ $employee?->is_special_case ? 'bpjs-special-employee' : (!empty($employee?->tanggal_berhenti) ? 'bpjs-stopped-employee' : '') }}" data-name="{{ $employee?->nama_lengkap ?? '' }}" data-groups="{{ implode('|', array_filter([$employee?->group_jkn, $employee?->group_bp_jamsostek])) }}" data-types="{{ implode('|', array_filter([$employee?->tipe_jkn, $employee?->tipe_bp_jamsostek])) }}">
                                 <td class="border border-gray-200 p-3 text-center">{{ $index + 1 }}</td>
                                 <td class="border border-gray-200 p-3" style="min-width:220px">
                                     <span class="font-semibold">{{ $detail->karyawan_pranota->nama_lengkap ?? '-' }}</span>
                                     @if($isNewEmployee($employee))
                                         <span class="bpjs-new-badge" title="Data karyawan baru dibuat pada periode pranota ini">NEW</span>
                                     @endif
+                                    @if($employee?->is_special_case)<span class="ml-1 rounded bg-blue-100 px-2 py-1 text-blue-800">Special Case</span>@endif
                                     @if($detail->karyawan_pranota?->tanggal_berhenti)<span class="ml-1 rounded bg-red-100 px-2 py-1 text-red-800">Sudah Berhenti</span>@endif
                                     @if($detail->tipe_karyawan === 'App\Models\KaryawanTidakTetap')<span class="ml-1 rounded bg-amber-100 px-2 py-1 text-amber-800">Tidak Tetap</span>@endif
                                     <div class="mt-1 text-gray-500">NIK: {{ $detail->karyawan_pranota?->nik ?? '-' }}</div>

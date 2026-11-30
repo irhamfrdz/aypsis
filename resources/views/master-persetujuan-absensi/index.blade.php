@@ -115,6 +115,18 @@
     const API_BASE_URL = "{{ url('') }}";
     let activeTab = 'absen';
 
+    function approvalMediaUrl(path) {
+        const value = String(path || '').trim();
+        if (!value) return '';
+        if (/^(https?:\/\/|data:image\/)/i.test(value)) return value;
+        return API_BASE_URL.replace(/\/+$/, '') + '/' + value.replace(/^\/+/, '');
+    }
+
+    function approvalMediaAttribute(path) {
+        return approvalMediaUrl(path).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
     function switchTab(tabType) {
         activeTab = tabType;
         const tabAbsen = document.getElementById('tab-absen');
@@ -202,7 +214,7 @@
                         <!-- Selfie Preview -->
                         <div style="width: 112px; height: 144px;" class="bg-slate-50 rounded-xl overflow-hidden border border-slate-200 flex-shrink-0 flex items-center justify-center relative animate-fade-in">
                             ${item.foto 
-                                ? `<img src="${item.foto.startsWith('http') || item.foto.startsWith('data:image') ? item.foto : API_BASE_URL + item.foto}" style="width: 100%; height: 100%; object-fit: cover;" class="animate-fade-in" alt="Selfie Karyawan" />`
+                                ? `<img src="${approvalMediaAttribute(item.foto)}" style="width: 100%; height: 100%; object-fit: cover;" class="animate-fade-in" alt="Selfie Karyawan" onerror="this.hidden = true; this.nextElementSibling.hidden = false;" /><span hidden class="text-xs text-center text-slate-500 px-2" role="status">Foto tidak tersedia</span>`
                                 : `<span class="text-4xl text-gray-300">👤</span>`
                             }
                         </div>
@@ -354,7 +366,7 @@
                         ${item.lampiran 
                             ? `
                             <div style="width: 112px; height: 144px;" class="bg-slate-50 rounded-xl overflow-hidden border border-slate-200 flex-shrink-0 flex items-center justify-center relative animate-fade-in">
-                                <img src="${item.lampiran.startsWith('http') || item.lampiran.startsWith('data:image') ? item.lampiran : API_BASE_URL + item.lampiran}" style="width: 100%; height: 100%; object-fit: cover;" class="animate-fade-in" alt="Lampiran Izin Karyawan" onclick="window.open(this.src, '_blank')" style="cursor: zoom-in;" />
+                                <img src="${approvalMediaAttribute(item.lampiran)}" style="width: 100%; height: 100%; object-fit: cover; cursor: zoom-in;" class="animate-fade-in" alt="Lampiran Izin Karyawan" onclick="window.open(this.src, '_blank')" />
                             </div>
                             `
                             : ''
