@@ -25,7 +25,8 @@ class PranotaBpjsSharedFormTest extends TestCase
             view()->flushState();
             $edit = view('pranota-bpjs.edit', $data + ['pranota_bpj' => $header])->render();
             foreach (['filter-group-bpjs', 'filter-cabang-bpjs', 'filter-lokasi', 'search-karyawan', 'btn-refresh-bpjs',
-                'btn-generate-all', 'btn-add-karyawan', 'tabel-detail', 'bpjs-journal-title'] as $id) {
+                'btn-generate-all', 'btn-add-karyawan', 'tabel-detail', 'bpjs-journal-title',
+                'bpjs-detail-panel', 'bpjs-journal-panel'] as $id) {
                 $this->assertStringContainsString('id="'.$id.'"', $create);
                 $this->assertStringContainsString('id="'.$id.'"', $edit);
             }
@@ -42,6 +43,12 @@ class PranotaBpjsSharedFormTest extends TestCase
             @$domEdit->loadHTML($edit);
             $headers = fn ($dom) => array_map(fn ($node) => trim($node->textContent), iterator_to_array((new \DOMXPath($dom))->query('//table[@id="tabel-detail"]/thead//th')));
             $this->assertSame($headers($domCreate), $headers($domEdit));
+            foreach ([$domCreate, $domEdit] as $dom) {
+                $xpath = new \DOMXPath($dom);
+                $this->assertSame(0, $xpath->query('//button[@data-bpjs-view]')->length);
+                $this->assertSame(1, $xpath->query('//*[@id="bpjs-journal-panel" and not(@hidden)]')->length);
+                $this->assertSame(1, $xpath->query('//details[contains(@class,"bpjs-picker-panel")]//*[@id="bpjs-employee-picker"]')->length);
+            }
         } finally {
             unlink($layout);
         }

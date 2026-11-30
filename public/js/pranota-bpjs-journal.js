@@ -7,6 +7,13 @@
         'noncrew_jkk_tunjangan', 'noncrew_jkm_tunjangan'];
     function calculate(records) {
         const groups = new Map(categories.map(([key, label, account]) => [key, { key, label, account, tunjangan: 0, biaya: 0, hutang: 0 }]));
+        const employeesByGroup = new Map();
+        const countedEmployees = new Set();
+        function countEmployee(target, identity) {
+            if (!employeesByGroup.has(target.key)) employeesByGroup.set(target.key, new Set());
+            employeesByGroup.get(target.key).add(identity);
+            countedEmployees.add(identity);
+        }
         function group(type, fallback) {
             let key = compact(type);
             if (key === 'BPUCREW') key = 'CREW';
@@ -15,13 +22,15 @@
             if (!groups.has(key)) groups.set(key, { key, label: 'Lainnya / tipe belum dipetakan', account: '-', tunjangan: 0, biaya: 0, hutang: 0 });
             return groups.get(key);
         }
-        records.forEach(record => {
+        records.forEach((record, index) => {
             const employee = record.employee || {}, amounts = record.amounts || {};
+            const identity = employee.unique_id || index;
             const cents = key => Math.round((Number(amounts[key]) || 0) * 100);
             const sum = keys => keys.reduce((total, key) => total + cents(key), 0);
             const jknTotal = cents('bpjs_kesehatan') + cents('bpjs_ketenagakerjaan');
             if (jknTotal) {
                 const target = group(employee.tipe_jkn, employee.group_jkn);
+                countEmployee(target, identity);
                 if (compact(employee.group_jkn) === 'JKNKIS' && compact(employee.tipe_jkn) === 'NONKARY') {
                     target.biaya += jknTotal;
                 } else {
@@ -37,6 +46,7 @@
             const allowance = sum(['jkk_tunjangan', 'jkm_tunjangan', 'bpu_jkk_tunjangan', 'bpu_jkm', 'noncrew_jkk_tunjangan', 'noncrew_jkm_tunjangan']);
             if (cost || debt || allowance) {
                 const target = group(employee.tipe_bp_jamsostek, employee.group_bp_jamsostek);
+                countEmployee(target, identity);
                 const type = compact(employee.tipe_bp_jamsostek), jamsostekGroup = compact(employee.group_bp_jamsostek);
                 if (type === 'NONKARY' && jamsostekGroup === 'PPU') {
                     target.biaya += cost + debt + allowance;
@@ -50,10 +60,11 @@
                 }
             }
         });
-        const rows = [...groups.values()].map(row => ({ ...row, tunjangan: row.tunjangan / 100, biaya: row.biaya / 100, hutang: row.hutang / 100 }));
+        const rows = [...groups.values()].map(row => ({ ...row, employee_count: employeesByGroup.get(row.key)?.size || 0,
+            tunjangan: row.tunjangan / 100, biaya: row.biaya / 100, hutang: row.hutang / 100 }));
         const totalCents = key => [...groups.values()].reduce((total, row) => total + row[key], 0);
         const tunjangan = totalCents('tunjangan'), biaya = totalCents('biaya'), hutang = totalCents('hutang');
-        return { rows, totals: { tunjangan: tunjangan / 100, biaya: biaya / 100, hutang: hutang / 100,
+        return { rows, totals: { employee_count: countedEmployees.size, tunjangan: tunjangan / 100, biaya: biaya / 100, hutang: hutang / 100,
             debit: (tunjangan + biaya) / 100, grand_total: (tunjangan + biaya + hutang) / 100 } };
     }
     function render(records) {
@@ -64,12 +75,28 @@
         const formatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
         const preciseFormatter = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         const fragment = document.createDocumentFragment();
-        journal.rows.forEach(row => {
+        const visibleRows = journal.rows.filter(row =>
+            row.tunjangan !== 0 || row.biaya !== 0 || row.hutang !== 0);
+        if (visibleRows.length === 0) {
+            const tr = document.createElement('tr');
+            const td = document.createElement('td');
+            td.colSpan = 6;
+            td.className = 'text-center text-gray-500 py-4';
+            td.textContent = records.length
+                ? 'Belum ada nominal jurnal untuk rincian dan filter yang dipilih.'
+                : 'Belum ada rincian karyawan yang ditampilkan. Tambahkan karyawan untuk mengisi jurnal.';
+            tr.appendChild(td);
+            fragment.appendChild(tr);
+        }
+        visibleRows.forEach(row => {
             const tr = document.createElement('tr');
             const label = document.createElement('th');
             label.scope = 'row';
             label.textContent = row.label;
             tr.appendChild(label);
+            const employeeCount = document.createElement('td');
+            employeeCount.textContent = formatter.format(row.employee_count);
+            tr.appendChild(employeeCount);
             for (const key of ['tunjangan', 'biaya', 'hutang']) {
                 const td = document.createElement('td');
                 td.className = 'bpjs-journal-' + key;

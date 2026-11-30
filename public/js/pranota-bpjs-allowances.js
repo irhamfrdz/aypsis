@@ -123,7 +123,7 @@
         const split = root.BpjsJknColumns.split(read('.input-kes'),
             select('.tipe-karyawan-hidden-input')?.value, row.dataset.isSpecialCase);
         row.bpjsJournalRecord = {
-            employee: { group_jkn: row.dataset.groupJkn, tipe_jkn: row.dataset.tipeJkn,
+            employee: { unique_id: row.dataset.uniqueId, group_jkn: row.dataset.groupJkn, tipe_jkn: row.dataset.tipeJkn,
                 group_bp_jamsostek: row.dataset.groupJamsostek, tipe_bp_jamsostek: row.dataset.tipeJamsostek },
             amounts: { ...values, bpjs_kesehatan: read('.input-kes'), bpjs_ketenagakerjaan: read('.input-ket'),
                 kis_biaya: split.biaya, kis_tunjangan: split.tunjangan },
