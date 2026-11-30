@@ -9,6 +9,18 @@
             --approval-blue: #1d4ed8;
             --approval-ink: #0f172a;
         }
+        .approval-photo-trigger { position: relative; width: 100%; height: 100%; cursor: zoom-in; }
+        .approval-photo-trigger:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; }
+        .approval-photo-hint { position: absolute; bottom: 0; left: 0; right: 0; padding: 4px; background: #0f172acc; color: white; font-size: 10px; text-align: center; pointer-events: none; }
+        #approval-photo-dialog { width: min(960px, 96vw); max-height: 94vh; padding: 0; border: 0; border-radius: 16px; background: white; color: #0f172a; }
+        #approval-photo-dialog::backdrop { background: #0f172abf; }
+        .approval-photo-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid #e2e8f0; }
+        .approval-photo-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .approval-photo-controls button, .approval-photo-controls a { padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 12px; background: white; color: #1d4ed8; }
+        #approval-photo-viewport { overflow: auto; max-height: 75vh; padding: 12px; background: #0f172a; text-align: center; }
+        #approval-photo-full { display: inline-block; max-width: 100%; max-height: 70vh; object-fit: contain; vertical-align: middle; }
+        #approval-photo-error { color: white; padding: 32px; }
+        #approval-photo-dialog [hidden] { display: none !important; }
         .custom-scrollbar::-webkit-scrollbar {
             width: 6px;
         }
@@ -108,12 +120,80 @@
     </div>
 </div>
 </div>
+<dialog id="approval-photo-dialog" aria-labelledby="approval-photo-title">
+    <div class="approval-photo-toolbar">
+        <h2 id="approval-photo-title" class="font-bold">Foto Karyawan</h2>
+        <div class="approval-photo-controls">
+            <button type="button" id="approval-photo-out" aria-label="Perkecil foto">−</button>
+            <span id="approval-photo-scale" class="text-xs" aria-live="polite">100%</span>
+            <button type="button" id="approval-photo-in" aria-label="Perbesar foto">+</button>
+            <button type="button" id="approval-photo-reset">Reset</button>
+            <a id="approval-photo-original" target="_blank" rel="noopener noreferrer">Buka Foto Asli</a>
+            <button type="button" id="approval-photo-close" autofocus>Tutup</button>
+        </div>
+    </div>
+    <div id="approval-photo-viewport">
+        <img id="approval-photo-full" alt="Foto karyawan ukuran besar">
+        <p id="approval-photo-error" hidden>Foto tidak dapat dimuat. Coba buka foto asli atau segarkan halaman.</p>
+    </div>
+</dialog>
 @endsection
 
 @push('scripts')
 <script>
     const API_BASE_URL = "{{ url('') }}";
     let activeTab = 'absen';
+
+    const photoDialog = document.getElementById('approval-photo-dialog');
+    const fullPhoto = document.getElementById('approval-photo-full');
+    let photoZoom = 1, photoBaseWidth = 0, photoOpener = null, photoPreviousOverflow = '';
+    function setPhotoZoom(value) {
+        photoZoom = Math.max(1, Math.min(4, value));
+        fullPhoto.style.width = photoZoom === 1 ? '' : (photoBaseWidth * photoZoom) + 'px';
+        fullPhoto.style.maxWidth = photoZoom === 1 ? '' : 'none';
+        fullPhoto.style.maxHeight = photoZoom === 1 ? '' : 'none';
+        document.getElementById('approval-photo-scale').textContent = Math.round(photoZoom * 100) + '%';
+        document.getElementById('approval-photo-out').disabled = photoZoom === 1;
+        document.getElementById('approval-photo-in').disabled = photoZoom === 4;
+    }
+    document.addEventListener('click', event => {
+        const trigger = event.target.closest('[data-approval-photo]');
+        if (!trigger) return;
+        const thumbnail = trigger.querySelector('img');
+        if (!thumbnail || thumbnail.hidden || !thumbnail.naturalWidth) return;
+        photoOpener = trigger;
+        fullPhoto.hidden = false;
+        document.getElementById('approval-photo-error').hidden = true;
+        setPhotoZoom(1);
+        photoPreviousOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        document.getElementById('approval-photo-original').href = thumbnail.src;
+        photoDialog.showModal();
+        fullPhoto.onload = () => { photoBaseWidth = fullPhoto.getBoundingClientRect().width; };
+        fullPhoto.src = thumbnail.src;
+    });
+    fullPhoto.onerror = () => {
+        fullPhoto.hidden = true;
+        document.getElementById('approval-photo-error').hidden = false;
+    };
+    document.getElementById('approval-photo-in').onclick = () => setPhotoZoom(photoZoom + .5);
+    document.getElementById('approval-photo-out').onclick = () => setPhotoZoom(photoZoom - .5);
+    document.getElementById('approval-photo-reset').onclick = () => {
+        setPhotoZoom(1);
+        document.getElementById('approval-photo-viewport').scrollTo(0, 0);
+    };
+    document.getElementById('approval-photo-close').onclick = () => photoDialog.close();
+    photoDialog.addEventListener('click', event => {
+        const bounds = photoDialog.getBoundingClientRect();
+        if (event.target === photoDialog && (event.clientX < bounds.left || event.clientX > bounds.right
+            || event.clientY < bounds.top || event.clientY > bounds.bottom)) photoDialog.close();
+    });
+    photoDialog.addEventListener('close', () => {
+        document.body.style.overflow = photoPreviousOverflow;
+        fullPhoto.removeAttribute('src');
+        fullPhoto.onload = null;
+        photoOpener?.focus();
+    });
 
     function approvalMediaUrl(path) {
         const value = String(path || '').trim();
@@ -214,7 +294,7 @@
                         <!-- Selfie Preview -->
                         <div style="width: 112px; height: 144px;" class="bg-slate-50 rounded-xl overflow-hidden border border-slate-200 flex-shrink-0 flex items-center justify-center relative animate-fade-in">
                             ${item.foto 
-                                ? `<img src="${approvalMediaAttribute(item.foto)}" style="width: 100%; height: 100%; object-fit: cover;" class="animate-fade-in" alt="Selfie Karyawan" onerror="this.hidden = true; this.nextElementSibling.hidden = false;" /><span hidden class="text-xs text-center text-slate-500 px-2" role="status">Foto tidak tersedia</span>`
+                                ? `<button type="button" class="approval-photo-trigger" data-approval-photo aria-label="Lihat foto karyawan ukuran besar" title="Klik untuk memperbesar foto"><img src="${approvalMediaAttribute(item.foto)}" style="width: 100%; height: 100%; object-fit: cover;" class="animate-fade-in" alt="Selfie Karyawan" onerror="this.hidden = true; this.nextElementSibling.hidden = false; this.parentElement.querySelector('.approval-photo-hint').hidden = true; this.parentElement.disabled = true;" /><span hidden class="text-xs text-center text-slate-500 px-2" role="status">Foto tidak tersedia</span><span class="approval-photo-hint"><i class="fas fa-magnifying-glass-plus" aria-hidden="true"></i> Perbesar foto</span></button>`
                                 : `<span class="text-4xl text-gray-300">👤</span>`
                             }
                         </div>
