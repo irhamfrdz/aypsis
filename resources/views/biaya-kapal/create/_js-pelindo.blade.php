@@ -52,13 +52,13 @@
         jenisSelect.disabled = !lokasiTerpilih;
     }
 
-    function updatePelindoBarang(tagihan, selectAll = false) {
+    function updatePelindoBarang(tagihan, selectAll = false, autoPopulate = true) {
         const kegiatan = tagihan.querySelector('.pelindo-jenis-tagihan-select').value;
         const lokasi = tagihan.querySelector('.pelindo-lokasi-select').value;
         const options = pelindoBarangOptions.filter(option => option.kegiatan === kegiatan && option.lokasi === lokasi);
         const hasSelection = [...tagihan.querySelectorAll('.pelindo-barang-select')]
             .some(select => select.dataset.oldValue || select.value);
-        const populateAll = options.length > 0 && (selectAll || !hasSelection);
+        const populateAll = autoPopulate && options.length > 0 && (selectAll || !hasSelection);
         if (populateAll) {
             const section = tagihan.closest('.pelindo-section');
             const container = tagihan.querySelector('.pelindo-barangs');
@@ -70,6 +70,7 @@
                     .replaceAll('__TAGIHAN__', tagihan.dataset.tagihanIndex)
                     .replaceAll('__BARANG__', String(pelindoNextBarangIndex++));
                 const row = holder.firstElementChild;
+                row.dataset.autoBarang = '1';
                 row.querySelector('.pelindo-barang-select').dataset.oldValue = option.value;
                 row.querySelectorAll('select, input').forEach(input => {
                     input.disabled = false;
@@ -160,8 +161,15 @@
         hint.textContent = 'Menghitung jumlah dari manifest...';
         try {
             const counts = await getPelindoCounts(kapal, voyage);
-            if (row.dataset.countSelection !== selection || row.dataset.manualJumlah === '1') return;
+            if (!row.isConnected || row.dataset.countSelection !== selection || row.dataset.manualJumlah === '1') return;
             const count = Number(counts[countKey] || 0);
+            if (count <= 0 && row.dataset.autoBarang === '1') {
+                const tagihan = row.closest('.pelindo-tagihan');
+                row.remove();
+                refreshPelindoBarangRows(tagihan);
+                updatePelindoNominal();
+                return;
+            }
             jumlahInput.value = count > 0 ? count : '';
             hint.textContent = count > 0
                 ? (countKey === '|cargo'
@@ -363,7 +371,7 @@
                 input.required = true;
             });
             refreshPelindoBarangRows(tagihan);
-            updatePelindoBarang(tagihan);
+            updatePelindoBarang(tagihan, false, false);
             row.querySelector('.pelindo-barang-select').focus();
             return;
         }
@@ -390,6 +398,7 @@
             updatePelindoVoyages(section);
             resetPelindoJumlah(section);
         } else if (event.target.matches('.pelindo-voyage-select')) {
+            section.querySelectorAll('.pelindo-tagihan').forEach(tagihan => updatePelindoBarang(tagihan, true));
             resetPelindoJumlah(section);
             section.querySelectorAll('.pelindo-barang-row').forEach(updatePelindoJumlah);
         } else if (event.target.matches('.pelindo-jenis-tagihan-select')) {
@@ -414,6 +423,7 @@
             resetPelindoJumlah(tagihan);
         } else if (event.target.matches('.pelindo-barang-select')) {
             const row = event.target.closest('.pelindo-barang-row');
+            delete row.dataset.autoBarang;
             row.dataset.manualJumlah = '';
             row.dataset.countSelection = '';
             row.querySelector('.pelindo-jumlah-input').value = '';
