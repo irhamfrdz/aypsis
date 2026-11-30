@@ -343,7 +343,7 @@
                             <th id="th-group-bpu-noncrew" colspan="5" class="px-3 py-2 text-center border-r border-purple-200 bg-purple-50 text-purple-900 col-group-bpu-noncrew">
                                 <i class="fas fa-user-tag text-purple-600 mr-1"></i> BP Jamsostek (Non BPU-CREW)
                             </th>
-                            <th id="th-group-summary" colspan="7" class="px-3 py-2 bg-orange-50 text-orange-800 text-center">Ringkasan Tunjangan dan Jurnal</th>
+                            <th id="th-group-summary" colspan="6" class="px-3 py-2 bg-orange-50 text-orange-800 text-center">Ringkasan Tunjangan dan Jurnal</th>
                             <th rowspan="2" class="px-4 py-3 text-right bg-teal-50 text-teal-900 border-l border-teal-200 font-bold whitespace-nowrap" style="min-width:130px">
                                 Subtotal (Rp)
                             </th>
@@ -391,7 +391,7 @@
                             <th class="px-3 py-2.5 text-right font-bold text-purple-700 bg-purple-50/30 border-r border-purple-100 col-group-bpu-noncrew bpjs-bpu-allowance" style="min-width:95px" title="JKM Tunjangan Nominal (Rp)">JKM (Rp)</th>
                             <th class="px-3 py-3 text-right font-bold bpjs-group-total-bpu_noncrew col-group-bpu-noncrew" style="min-width:150px">TOTAL NON BPU-CREW</th>
 
-<th class="col-group-ppu bpjs-allowance-green px-3 py-3 text-right bg-green-50 text-green-800" style="min-width:220px">Tunjangan JKK 0,24% + JKM 0,3%</th><th class="col-summary-bpu bpjs-allowance-green px-3 py-3 text-right bg-green-50 text-green-800" style="min-width:220px">Tunjangan BPU JKK 1% + JKM</th><th class="bpjs-summary-hidden col-group-jkn bpjs-allowance-green px-3 py-3 text-right bg-green-50 text-green-800" style="min-width:220px">Tunjangan JKN 4%</th><th class="col-summary-jamsostek bpjs-allowance-red px-3 py-3 text-right bg-red-50 text-red-800" style="min-width:220px">Beban KARY. JHT 2%, JP 1% & BPU JHT</th><th class="bpjs-summary-hidden col-group-jkn bpjs-allowance-yellow px-3 py-3 text-right bg-yellow-50 text-yellow-800" style="min-width:220px">Beban KARY. JKN 1%</th><th class="bpjs-summary-hidden bpjs-allowance-blue px-3 py-3 text-right bg-blue-50 text-blue-800" style="min-width:220px">Beban PT. PPU JHT 3.7%, PPU JP 2% & JHT 2% (BIAYA)</th><th class="bpjs-summary-hidden bpjs-allowance-yellow px-3 py-3 text-right bg-yellow-50 text-yellow-800" style="min-width:220px">Beban NON KARY. JKN & BPJS</th><th class="px-3 py-3 bg-orange-50 text-orange-800" style="min-width:220px">No Voucher</th>
+<th class="col-group-ppu bpjs-allowance-green px-3 py-3 text-right bg-green-50 text-green-800" style="min-width:220px">Tunjangan JKK 0,24% + JKM 0,3%</th><th class="col-summary-bpu bpjs-allowance-green px-3 py-3 text-right bg-green-50 text-green-800" style="min-width:220px">Tunjangan BPU JKK 1% + JKM</th><th class="bpjs-summary-hidden col-group-jkn bpjs-allowance-green px-3 py-3 text-right bg-green-50 text-green-800" style="min-width:220px">Tunjangan JKN 4%</th><th class="col-summary-jamsostek bpjs-allowance-red px-3 py-3 text-right bg-red-50 text-red-800" style="min-width:220px">Beban KARY. JHT 2%, JP 1% & BPU JHT</th><th class="bpjs-summary-hidden col-group-jkn bpjs-allowance-yellow px-3 py-3 text-right bg-yellow-50 text-yellow-800" style="min-width:220px">Beban KARY. JKN 1%</th><th class="bpjs-summary-hidden bpjs-allowance-blue px-3 py-3 text-right bg-blue-50 text-blue-800" style="min-width:220px">Beban PT. PPU JHT 3.7%, PPU JP 2% & JHT 2% (BIAYA)</th><th class="bpjs-summary-hidden bpjs-allowance-yellow px-3 py-3 text-right bg-yellow-50 text-yellow-800" style="min-width:220px">Beban NON KARY. JKN & BPJS</th><th class="bpjs-voucher-column px-3 py-3 bg-orange-50 text-orange-800" style="min-width:220px">No Voucher</th>
                             <th class="px-3 py-3 text-right bg-green-50">Tunjangan Jurnal</th><th class="px-3 py-3 text-right bg-blue-50">Biaya Jurnal</th><th class="px-3 py-3 text-right bg-yellow-50">Hutang Jurnal</th>
                         </tr>
                     </thead>
@@ -440,7 +440,7 @@
 <td class="col-group-jkn bpjs-allowance-yellow px-3 py-3 text-right font-mono bg-yellow-50" id="total-allowance-kary_jkn">Rp 0,00</td>
 <td class="bpjs-allowance-blue px-3 py-3 text-right font-mono bg-blue-50" id="total-allowance-pt">Rp 0,00</td>
 <td class="bpjs-allowance-yellow px-3 py-3 text-right font-mono bg-yellow-50" id="total-allowance-non_kary">Rp 0,00</td>
-<td class="px-3 py-3 bg-orange-50"></td>
+<td class="bpjs-voucher-column px-3 py-3 bg-orange-50"></td>
 <td class="px-3 py-3 text-right" data-row-journal-total="tunjangan">Rp 0</td><td class="px-3 py-3 text-right" data-row-journal-total="biaya">Rp 0</td><td class="px-3 py-3 text-right" data-row-journal-total="hutang">Rp 0</td>
 <td class="px-4 py-3.5 text-right font-mono font-bold text-teal-800 text-sm bg-teal-100/70" id="grand_total">Rp 0</td>
                             <td class="bg-gray-100/90"></td>
@@ -590,7 +590,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         toggleElements('.col-summary-jamsostek', showTipeJam);
         const allowanceKeys = BpjsMasterFilters.allowanceKeys(categories);
         const visibleSummaryKeys = [...allowanceKeys].filter(key => !['jkn', 'kary_jkn', 'non_kary', 'pt'].includes(key));
-        document.getElementById('th-group-summary').setAttribute('colspan', visibleSummaryKeys.length + 4);
+        document.getElementById('th-group-summary').setAttribute('colspan', visibleSummaryKeys.length + 3);
         document.querySelectorAll('[data-allowance-component]').forEach(row => {
             row.classList.toggle('hidden', !allowanceKeys.has(row.dataset.allowanceComponent));
         });
@@ -1042,7 +1042,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             <td class="col-group-jkn bpjs-allowance-yellow px-3 py-2 text-right font-mono bg-yellow-50/40 whitespace-nowrap" data-allowance="kary_jkn">Rp 0,00</td>
             <td class="bpjs-allowance-blue px-3 py-2 text-right font-mono bg-blue-50/40 whitespace-nowrap" data-allowance="pt">Rp 0,00</td>
             <td class="bpjs-allowance-yellow px-3 py-2 text-right font-mono bg-yellow-50/40 whitespace-nowrap" data-allowance="non_kary">Rp 0,00</td>
-            <td class="px-3 py-2 bg-orange-50/40"><input type="text" name="details[${rowCount}][no_voucher]" class="bpjs-voucher-input w-full rounded-lg border-gray-200 text-sm" maxlength="100" aria-label="No Voucher" placeholder="No Voucher" autocomplete="off"></td>
+            <td class="bpjs-voucher-column px-3 py-2 bg-orange-50/40"><input type="text" name="details[${rowCount}][no_voucher]" class="bpjs-voucher-input w-full rounded-lg border-gray-200 text-sm" maxlength="100" aria-label="No Voucher" placeholder="No Voucher" autocomplete="off"></td>
             <td class="px-3 py-2 text-right" data-row-journal="tunjangan">Rp 0</td><td class="px-3 py-2 text-right" data-row-journal="biaya">Rp 0</td><td class="px-3 py-2 text-right" data-row-journal="hutang">Rp 0</td>
             <td class="px-3 py-2 text-right font-mono font-bold align-middle subtotal-text text-teal-800 bg-teal-50/40 whitespace-nowrap">Rp 0</td>
             <td class="px-2 py-2 text-center align-middle">

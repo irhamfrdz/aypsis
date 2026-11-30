@@ -175,7 +175,7 @@
                         <tr class="bg-gray-100 text-gray-700">
                             <th colspan="8" class="border border-gray-200 p-3">Informasi Karyawan</th>
                             @foreach($componentGroups as $group => $columns)
-                                <th colspan="{{ count($columns) + (array_key_exists('no_voucher', $columns) ? 3 : 0) }}" class="border border-gray-200 p-3 {{ $group === 'JKN' ? 'bg-indigo-50 text-indigo-800' : 'bg-teal-50 text-teal-800' }}">{{ $group }}</th>
+                                <th colspan="{{ count($columns) + (array_key_exists('no_voucher', $columns) ? 2 : 0) }}" class="border border-gray-200 p-3 {{ $group === 'JKN' ? 'bg-indigo-50 text-indigo-800' : 'bg-teal-50 text-teal-800' }}">{{ $group }}</th>
                             @endforeach
                             <th rowspan="2" class="border border-gray-200 p-3 bg-teal-50">Subtotal (Rp)</th>
                         </tr>
@@ -184,7 +184,7 @@
                                 <th class="border border-gray-200 p-3 text-left">{{ $label }}</th>
                             @endforeach
                             @foreach($componentGroups as $columns)
-                                @foreach($columns as $field => $label)<th class="border border-gray-200 p-3 text-right {{ $totalClasses[$field] ?? $componentClasses[$field] ?? '' }}">{{ $label }}</th>@if($field === 'no_voucher')<th class="border p-3">Tunjangan Jurnal</th><th class="border p-3">Biaya Jurnal</th><th class="border p-3">Hutang Jurnal</th>@endif @endforeach
+                                @foreach($columns as $field => $label)<th class="{{ $field === 'no_voucher' ? 'bpjs-voucher-column' : '' }} border border-gray-200 p-3 text-right {{ $totalClasses[$field] ?? $componentClasses[$field] ?? '' }}">{{ $label }}</th>@if($field === 'no_voucher')<th class="border p-3">Tunjangan Jurnal</th><th class="border p-3">Biaya Jurnal</th><th class="border p-3">Hutang Jurnal</th>@endif @endforeach
                             @endforeach
                         </tr>
                     </thead>
@@ -224,7 +224,7 @@
                                 @foreach($componentGroups as $columns)
                                     @foreach($columns as $field => $label)
                                         @if($field === 'no_voucher')
-                                            <td class="border border-gray-200 p-3">{{ $detail->no_voucher ?: '-' }}</td>
+                                            <td class="bpjs-voucher-column border border-gray-200 p-3">{{ $detail->no_voucher ?: '-' }}</td>
                                             <td class="border p-3 text-right" data-row-journal="tunjangan">Rp 0</td><td class="border p-3 text-right" data-row-journal="biaya">Rp 0</td><td class="border p-3 text-right" data-row-journal="hutang">Rp 0</td>
                                         @else
                                             <td class="border border-gray-200 p-3 text-right font-mono {{ isset($totalClasses[$field]) ? $totalClasses[$field] . ' font-bold' : ($componentClasses[$field] ?? '') }}">Rp {{ in_array($field, ['kis_tunjangan', 'bpjs_ketenagakerjaan']) ? number_format(round($amount($detail, $field)), 0, ',', '.') : number_format($amount($detail, $field), 2, ',', '.') }}</td>
@@ -239,7 +239,7 @@
                         <tr>
                             <td colspan="8" class="border border-gray-200 p-3">Total {{ $pranota_bpj->total_karyawan }} Karyawan</td>
                             @foreach($componentGroups as $columns)
-                                @foreach($columns as $field => $label)<td class="border border-gray-200 p-3 text-right font-mono {{ $totalClasses[$field] ?? $componentClasses[$field] ?? '' }}">{{ $field === 'no_voucher' ? '-' : ($field === 'bpjs_ketenagakerjaan' || $field === 'allowance_kary_jkn' ? 'Rp ' . number_format(round($groupTotal([$field])), 0, ',', '.') : ($field === 'total_jkn' ? 'Rp ' . number_format($groupTotal(['kis_tunjangan', 'kis_biaya']) + round($groupTotal(['bpjs_ketenagakerjaan'])), 2, ',', '.') : 'Rp ' . number_format($groupTotal([$field]), 2, ',', '.'))) }}</td>@if($field === 'no_voucher')<td class="border p-3 text-right" data-row-journal-total="tunjangan">Rp 0</td><td class="border p-3 text-right" data-row-journal-total="biaya">Rp 0</td><td class="border p-3 text-right" data-row-journal-total="hutang">Rp 0</td>@endif @endforeach
+                                @foreach($columns as $field => $label)<td class="{{ $field === 'no_voucher' ? 'bpjs-voucher-column' : '' }} border border-gray-200 p-3 text-right font-mono {{ $totalClasses[$field] ?? $componentClasses[$field] ?? '' }}">{{ $field === 'no_voucher' ? '-' : ($field === 'bpjs_ketenagakerjaan' || $field === 'allowance_kary_jkn' ? 'Rp ' . number_format(round($groupTotal([$field])), 0, ',', '.') : ($field === 'total_jkn' ? 'Rp ' . number_format($groupTotal(['kis_tunjangan', 'kis_biaya']) + round($groupTotal(['bpjs_ketenagakerjaan'])), 2, ',', '.') : 'Rp ' . number_format($groupTotal([$field]), 2, ',', '.'))) }}</td>@if($field === 'no_voucher')<td class="border p-3 text-right" data-row-journal-total="tunjangan">Rp 0</td><td class="border p-3 text-right" data-row-journal-total="biaya">Rp 0</td><td class="border p-3 text-right" data-row-journal-total="hutang">Rp 0</td>@endif @endforeach
                             @endforeach
                             <td class="border border-gray-200 p-3 text-right text-teal-800">Rp {{ number_format($pranota_bpj->grand_total, 2, ',', '.') }}</td>
                         </tr>
