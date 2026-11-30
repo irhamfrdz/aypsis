@@ -85,6 +85,9 @@
 
             <!-- Right Side: Filter Actions & Add Button -->
             <div class="flex gap-3">
+                <button type="button" id="open-kartu-excel" class="px-4 py-2 bg-green-700 hover:bg-green-800 text-white rounded-lg text-sm font-semibold transition flex items-center gap-2">
+                    <i class="fas fa-file-excel" aria-hidden="true"></i> Download Excel
+                </button>
                 <button type="submit" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold transition">
                     Filter
                 </button>
@@ -186,4 +189,35 @@
         @endif
     </div>
 </div>
+<dialog id="kartu-excel-dialog" class="w-full max-w-lg rounded-xl border border-gray-200 p-0 shadow-xl backdrop:bg-black/40" aria-labelledby="kartu-excel-title">
+    <form method="GET" action="{{ route('master-kartu-bensin-batam.export-history') }}" class="p-6">
+        <div class="flex items-center justify-between gap-3 mb-4">
+            <h3 id="kartu-excel-title" class="text-lg font-semibold text-gray-900">Download Riwayat Kartu Bensin</h3>
+            <button type="button" id="close-kartu-excel" aria-label="Tutup" class="text-gray-500 hover:text-gray-800"><i class="fas fa-times" aria-hidden="true"></i></button>
+        </div>
+        <label for="export-kartu-id" class="mb-2 block text-sm font-medium text-gray-700">Nomor Kartu</label>
+        <select id="export-kartu-id" name="kartu_id" required class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500">
+            <option value="all" @selected(old('kartu_id', 'all') === 'all')>Semua Kartu</option>
+            @foreach($exportCards as $exportCard)
+                <option value="{{ $exportCard->id }}" @selected((string) old('kartu_id') === (string) $exportCard->id)>{{ $exportCard->nomor_kartu }} — {{ $exportCard->nama_kartu }}</option>
+            @endforeach
+        </select>
+        @error('kartu_id')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+        <p class="mt-3 text-xs text-gray-500">Seluruh riwayat diunduh, termasuk yang tidak tampil pada halaman saat ini. Setiap kartu memiliki sheet tersendiri, berisi detail kartu, transaksi, pranota, dan perubahan saldo.</p>
+        <div class="mt-6 flex justify-end gap-3">
+            <button type="button" id="cancel-kartu-excel" class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200">Batal</button>
+            <button type="submit" class="rounded-lg bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"><i class="fas fa-download mr-1" aria-hidden="true"></i> Download Excel</button>
+        </div>
+    </form>
+</dialog>
 @endsection
+
+@push('scripts')
+<script>
+    const kartuExcelDialog = document.getElementById('kartu-excel-dialog');
+    document.getElementById('open-kartu-excel').addEventListener('click', () => kartuExcelDialog.showModal());
+    document.getElementById('close-kartu-excel').addEventListener('click', () => kartuExcelDialog.close());
+    document.getElementById('cancel-kartu-excel').addEventListener('click', () => kartuExcelDialog.close());
+    @if($errors->has('kartu_id')) kartuExcelDialog.showModal(); @endif
+</script>
+@endpush

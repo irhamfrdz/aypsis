@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\KartuBensinBatamHistoryExport;
 use App\Models\BiayaBensin;
 use App\Models\Karyawan;
 use App\Models\MasterKartuBensinBatam;
@@ -9,6 +10,7 @@ use App\Models\MasterKartuBensinBatamHistory;
 use App\Models\Mobil;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 class MasterKartuBensinBatamController extends Controller
 {
@@ -45,8 +47,25 @@ class MasterKartuBensinBatamController extends Controller
         $inactiveCards = MasterKartuBensinBatam::where('status', 'tidak_aktif')->count();
 
         $items = $query->paginate(20)->appends($request->all());
+        $exportCards = MasterKartuBensinBatam::orderBy('nomor_kartu')->get(['id', 'nomor_kartu', 'nama_kartu']);
 
-        return view('master-kartu-bensin-batam.index', compact('items', 'totalCards', 'activeCards', 'inactiveCards'));
+        return view('master-kartu-bensin-batam.index', compact('items', 'totalCards', 'activeCards', 'inactiveCards', 'exportCards'));
+    }
+
+    public function exportHistory(Request $request)
+    {
+        $data = $request->validate(['kartu_id' => 'required|string']);
+        $query = MasterKartuBensinBatam::with('mobil')->orderBy('nomor_kartu');
+        if ($data['kartu_id'] !== 'all') {
+            $request->validate(['kartu_id' => 'integer|exists:master_kartu_bensin_batams,id']);
+            $query->whereKey($data['kartu_id']);
+        }
+        $cards = $query->get();
+        if ($cards->isEmpty()) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['kartu_id' => 'Belum ada kartu untuk diunduh.']);
+        }
+
+        return Excel::download(new KartuBensinBatamHistoryExport($cards), 'riwayat-kartu-bensin-batam-'.now()->format('Ymd-His').'.xlsx');
     }
 
     /**
@@ -168,35 +187,8 @@ class MasterKartuBensinBatamController extends Controller
         $card = MasterKartuBensinBatam::findOrFail($id);
         $histories = $card->histories()->with('createdBy')->latest()->paginate(25);
 
-        $legacyHistories = $histories->getCollection()->filter(fn ($log) =>
-            $log->tipe === 'berkurang'
-            && ! $log->nomor_transaksi
-            && str_starts_with((string) $log->keterangan, 'Pengisian bensin Kendaraan ')
-        );
-
-        if ($legacyHistories->isNotEmpty()) {
-            $from = $legacyHistories->min('created_at')->copy()->subMinute();
-            $to = $legacyHistories->max('created_at')->copy()->addMinute();
-            $fuelEntries = BiayaBensin::with('mobil')
-                ->whereBetween('created_at', [$from, $to])
-                ->where('nomor_kartu', $card->nomor_kartu)
-                ->whereIn('biaya', $legacyHistories->pluck('nominal')->unique())
-                ->get(['id', 'created_at', 'created_by', 'biaya', 'mobil_id']);
-
-            $legacyHistories->each(function ($log) use ($fuelEntries) {
-                $plat = substr($log->keterangan, strlen('Pengisian bensin Kendaraan '));
-                $matches = $fuelEntries->filter(fn ($fuel) =>
-                    $fuel->created_by == $log->created_by
-                    && abs($fuel->created_at->diffInSeconds($log->created_at)) <= 60
-                    && abs((float) $fuel->biaya - (float) $log->nominal) < 0.01
-                    && ($plat === '-' || $fuel->mobil?->nomor_polisi === $plat)
-                );
-
-                if ($matches->count() === 1) {
-                    $log->setAttribute('legacy_nomor_transaksi', $matches->first()->nomor_transaksi);
-                }
-            });
-        }
+        app(\App\Services\KartuBensinBatamHistoryService::class)
+            ->attachLegacyTransactions($card, $histories->getCollection());
 
         $karyawans = Karyawan::orderBy('nama_lengkap')->get(['id', 'nama_lengkap']);
 

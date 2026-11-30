@@ -3582,6 +3582,9 @@ Route::middleware([
                 'destroy' => 'can:pembelian-bbm-batam-delete',
             ]);
 
+        Route::get('master-kartu-bensin-batam/export-history', [\App\Http\Controllers\MasterKartuBensinBatamController::class, 'exportHistory'])
+            ->name('master-kartu-bensin-batam.export-history')
+            ->middleware('can:master-kartu-bensin-batam-view');
         Route::get('master-kartu-bensin-batam/{id}/history', [\App\Http\Controllers\MasterKartuBensinBatamController::class, 'history'])
             ->name('master-kartu-bensin-batam.history')
             ->middleware('can:master-kartu-bensin-batam-view');
