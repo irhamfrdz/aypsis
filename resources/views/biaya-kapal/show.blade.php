@@ -188,8 +188,10 @@
                         <h5 class="mb-2 font-semibold text-gray-800">Jenis Tagihan: {{ $jenisTagihan ?: '-' }}@if($barangDetails->first()->lokasi) · Lokasi: {{ $barangDetails->first()->lokasi }}@endif</h5>
                         @foreach($barangDetails as $detail)
                         <div class="grid grid-cols-1 gap-3 border-t border-blue-100 py-2 text-sm md:grid-cols-3">
-                        <div><span class="block text-gray-500">Barang</span><span class="font-semibold">{{ $detail->status_kontainer ? $detail->barang_label : '-' }}</span></div>
-                        <div><span class="block text-gray-500">Jumlah</span><span class="font-semibold">{{ $detail->jumlah !== null ? ($detail->status_kontainer === 'cargo' ? rtrim(rtrim(number_format($detail->jumlah, 3, ',', '.'), '0'), ',').' ton' : number_format($detail->jumlah, 0, ',', '.')) : '-' }}</span></div>
+                        <div><span class="block text-gray-500">{{ $detail->penumpukan ? 'Kontainer / Masa' : 'Barang' }}</span><span class="font-semibold">{{ $detail->penumpukan ? $detail->penumpukan['nomor_kontainer'].' / '.ucfirst($detail->penumpukan['masa']).' / '.$detail->barang_label : ($detail->status_kontainer ? $detail->barang_label : '-') }}</span>
+                            @if($detail->penumpukan)<span class="block text-xs text-gray-500">CY SUNKEL {{ $detail->penumpukan['tanggal_masuk'] }} → Naik kapal {{ $detail->penumpukan['tanggal_naik_kapal'] }}</span>@endif
+                        </div>
+                        <div><span class="block text-gray-500">{{ $detail->penumpukan ? 'Jumlah Hari' : 'Jumlah' }}</span><span class="font-semibold">{{ $detail->jumlah !== null ? ($detail->status_kontainer === 'cargo' ? rtrim(rtrim(number_format($detail->jumlah, 3, ',', '.'), '0'), ',').' ton' : number_format($detail->jumlah, 0, ',', '.').($detail->penumpukan ? ' hari' : '')) : '-' }}</span></div>
                         <div><span class="block text-gray-500">Biaya</span><span class="font-semibold">{{ $detail->biaya !== null ? 'Rp '.rtrim(rtrim(number_format($detail->biaya * $detail->jumlah, 2, ',', '.'), '0'), ',') : '-' }}</span></div>
                         </div>
                         @endforeach

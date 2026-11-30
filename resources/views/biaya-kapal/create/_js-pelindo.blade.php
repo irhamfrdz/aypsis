@@ -3,12 +3,75 @@
     const pelindoKebersihanOptions = @json($pelindoKebersihanOptions);
     const pelindoPalkaOptions = @json($pelindoPalkaOptions);
     const pelindoJumlahUrl = @json(route('biaya-kapal.pelindo-jumlah'));
+    const pelindoPenumpukanUrl = @json(route('biaya-kapal.pelindo-penumpukan'));
     const pelindoWrapper = document.getElementById('pelindo_wrapper');
     const pelindoSectionsContainer = document.getElementById('pelindo_sections_container');
     const pelindoCountCache = new Map();
     let pelindoNextSectionIndex = Date.now();
     let pelindoNextTagihanIndex = Date.now();
     let pelindoNextBarangIndex = Date.now();
+
+    async function loadPelindoPenumpukan(section) {
+        const panel = section.querySelector('.pelindo-penumpukan-panel');
+        const status = panel.querySelector('.pelindo-penumpukan-status');
+        const tbody = panel.querySelector('.pelindo-penumpukan-rows');
+        const enabled = section.querySelector('.pelindo-penumpukan-enabled');
+        const total = panel.querySelector('.pelindo-penumpukan-total');
+        const voyageSelect = section.querySelector('.pelindo-voyage-select');
+        const rupiah = value => 'Rp ' + Number(value).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        const kapal = section.querySelector('.pelindo-kapal-select').value;
+        const voyage = section.querySelector('.pelindo-voyage-select').value;
+        const requestId = String((Number(panel.dataset.requestId) || 0) + 1);
+        panel.dataset.requestId = requestId;
+        panel.dataset.cents = '0';
+        enabled.value = '1';
+        total.textContent = '';
+        voyageSelect.setCustomValidity('Tunggu sampai data penumpukan selesai dimuat, atau hapus penumpukan.');
+        updatePelindoNominal();
+        panel.classList.remove('hidden');
+        tbody.replaceChildren();
+        if (!kapal || !voyage) {
+            status.textContent = 'Pilih kapal dan voyage terlebih dahulu.';
+            return;
+        }
+        status.textContent = 'Memuat pergerakan kontainer...';
+        const url = new URL(pelindoPenumpukanUrl, window.location.origin);
+        url.searchParams.set('kapal', kapal);
+        url.searchParams.set('voyage', voyage);
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
+            const data = await response.json();
+            if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || data.message || 'Gagal memuat kontainer penumpukan.');
+            if (!section.isConnected || panel.dataset.requestId !== requestId) return;
+            (data.containers || []).forEach(container => {
+                const tr = document.createElement('tr');
+                [container.nomor_kontainer, container.size || '-', container.status_kontainer,
+                    container.tanggal_masuk, container.tanggal_naik_kapal, container.lama_hari,
+                    `${container.hari_masa_1b} hari × ${rupiah(container.tarif_masa_1b)}`,
+                    `${container.hari_masa_2} hari × ${rupiah(container.tarif_masa_2)}`,
+                    rupiah(container.biaya_cents / 100)].forEach((value, index) => {
+                    const td = document.createElement('td');
+                    td.className = index === 8 ? 'p-2 text-right whitespace-nowrap' : 'p-2 whitespace-nowrap';
+                    td.textContent = String(value);
+                    tr.append(td);
+                });
+                tbody.append(tr);
+            });
+            const count = (data.containers || []).length;
+            panel.dataset.cents = String(data.total_cents || 0);
+            total.textContent = `Total Penumpukan: ${rupiah((data.total_cents || 0) / 100)}`;
+            voyageSelect.setCustomValidity(count > 0 ? '' : 'Tidak ada kontainer penumpukan yang memenuhi syarat. Hapus penumpukan untuk melanjutkan.');
+            updatePelindoNominal();
+            status.textContent = data.message || (count > 0
+                ? `${count} kontainer dengan history CY SUNKEL langsung ke ON BOARD pada voyage ini. Lama hari termasuk tanggal masuk dan naik kapal.`
+                : 'Tidak ada kontainer dengan history CY SUNKEL langsung ke ON BOARD pada kapal dan voyage ini.');
+        } catch (error) {
+            if (panel.dataset.requestId === requestId) {
+                status.textContent = error.message + ' Klik Tambah Tagihan Penumpukan untuk mencoba lagi.';
+                voyageSelect.setCustomValidity(error.message + ' Muat ulang atau hapus penumpukan untuk melanjutkan.');
+            }
+        }
+    }
 
     function normalizePelindoKapal(namaKapal) {
         return namaKapal.replace(/\./g, '').replace(/\s+/g, ' ').trim().toUpperCase();
@@ -248,7 +311,10 @@
                         ? 'Terdapat lebih dari satu tarif Kebersihan aktif untuk lokasi ini.'
                         : `Tarif Kebersihan dari Pricelist Pelindo ${locations[0]}.`;
         const extraCents = 1000000 + kebersihanCents + palkaCents;
-        const subtotalCents = barangCents + extraCents;
+        const penumpukanCents = [...pelindoSectionsContainer.querySelectorAll('.pelindo-section')]
+            .filter(section => section.querySelector('.pelindo-penumpukan-enabled').value === '1')
+            .reduce((sum, section) => sum + (Number(section.querySelector('.pelindo-penumpukan-panel').dataset.cents) || 0), 0);
+        const subtotalCents = barangCents + extraCents + penumpukanCents;
         const adjustmentInput = document.getElementById('pelindo_adjustment');
         const adjustmentCents = (Number(adjustmentInput.value.replace(/\./g, '')) || 0) * 100;
         const grandTotalCents = subtotalCents + adjustmentCents;
@@ -328,6 +394,22 @@
     });
 
     pelindoSectionsContainer.addEventListener('click', function (event) {
+        if (event.target.closest('.pelindo-add-penumpukan')) {
+            loadPelindoPenumpukan(event.target.closest('.pelindo-section'));
+            return;
+        }
+        if (event.target.closest('.pelindo-remove-penumpukan')) {
+            const panel = event.target.closest('.pelindo-penumpukan-panel');
+            panel.dataset.requestId = String((Number(panel.dataset.requestId) || 0) + 1);
+            panel.classList.add('hidden');
+            panel.querySelector('.pelindo-penumpukan-rows').replaceChildren();
+            panel.dataset.cents = '0';
+            const section = panel.closest('.pelindo-section');
+            section.querySelector('.pelindo-penumpukan-enabled').value = '0';
+            section.querySelector('.pelindo-voyage-select').setCustomValidity('');
+            updatePelindoNominal();
+            return;
+        }
         const addTagihanButton = event.target.closest('.pelindo-add-tagihan');
         if (addTagihanButton) {
             const section = addTagihanButton.closest('.pelindo-section');
@@ -397,10 +479,12 @@
             section.querySelector('.pelindo-voyage-select').value = '';
             updatePelindoVoyages(section);
             resetPelindoJumlah(section);
+            if (!section.querySelector('.pelindo-penumpukan-panel').classList.contains('hidden')) loadPelindoPenumpukan(section);
         } else if (event.target.matches('.pelindo-voyage-select')) {
             section.querySelectorAll('.pelindo-tagihan').forEach(tagihan => updatePelindoBarang(tagihan, true));
             resetPelindoJumlah(section);
             section.querySelectorAll('.pelindo-barang-row').forEach(updatePelindoJumlah);
+            if (!section.querySelector('.pelindo-penumpukan-panel').classList.contains('hidden')) loadPelindoPenumpukan(section);
         } else if (event.target.matches('.pelindo-jenis-tagihan-select')) {
             const tagihan = event.target.closest('.pelindo-tagihan');
             tagihan.querySelectorAll('.pelindo-barang-select').forEach(select => {
@@ -450,6 +534,7 @@
             row.dataset.manualJumlah = row.querySelector('.pelindo-jumlah-input').value ? '1' : '';
             updatePelindoJumlah(row);
         });
+        if (section.querySelector('.pelindo-penumpukan-enabled').value === '1') loadPelindoPenumpukan(section);
     });
     refreshPelindoSections();
 

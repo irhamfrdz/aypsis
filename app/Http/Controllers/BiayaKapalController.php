@@ -159,6 +159,7 @@ class BiayaKapalController extends Controller
                 'pelindo_sections' => 'required|array|min:1',
                 'pelindo_sections.*.kapal' => 'required|string|max:255',
                 'pelindo_sections.*.voyage' => 'required|string|max:255',
+                'pelindo_sections.*.penumpukan' => 'nullable|boolean',
                 'pelindo_sections.*.tagihans' => 'required|array|min:1',
                 'pelindo_sections.*.tagihans.*.jenis_tagihan' => 'required|string|max:255',
                 'pelindo_sections.*.tagihans.*.lokasi' => 'required|string|max:255',
@@ -190,6 +191,11 @@ class BiayaKapalController extends Controller
 
                 $selectedJenisTagihan = [];
                 foreach ($section['tagihans'] as $tagihanIndex => $tagihan) {
+                    if (in_array(strtolower(trim($tagihan['jenis_tagihan'])), ['masa 1b', 'masa 2', 'penumpukan'], true)) {
+                        throw ValidationException::withMessages([
+                            "pelindo_sections.$index.tagihans.$tagihanIndex.jenis_tagihan" => 'Gunakan tombol Tambah Tagihan Penumpukan untuk menghitung tarif per kontainer dan hari.',
+                        ]);
+                    }
                     if (in_array($tagihan['jenis_tagihan'], $selectedJenisTagihan, true)) {
                         throw ValidationException::withMessages([
                             "pelindo_sections.$index.tagihans.$tagihanIndex.jenis_tagihan" => 'Jenis tagihan ini sudah dipilih untuk kapal tersebut.',
@@ -241,6 +247,24 @@ class BiayaKapalController extends Controller
                             'biaya' => $pricelist->tarif,
                         ];
                     }
+                }
+                if ($request->boolean("pelindo_sections.$index.penumpukan")) {
+                    if (collect($section['tagihans'])->contains(fn ($tagihan) => $tagihan['lokasi'] !== 'Jakarta')) {
+                        throw ValidationException::withMessages(["pelindo_sections.$index.penumpukan" => 'Penumpukan CY SUNKEL menggunakan tarif lokasi Jakarta.']);
+                    }
+                    try {
+                        $quote = app(\App\Services\PelindoPenumpukanService::class)->quote($section['kapal'], $section['voyage']);
+                    } catch (ValidationException $e) {
+                        throw ValidationException::withMessages(["pelindo_sections.$index.penumpukan" => $e->validator->errors()->first()]);
+                    }
+                    if ($quote['containers'] === []) {
+                        throw ValidationException::withMessages(["pelindo_sections.$index.penumpukan" => $quote['message'] ?? 'Tidak ditemukan pergerakan CY SUNKEL ke ON BOARD untuk kapal dan voyage ini.']);
+                    }
+                    if ($quote['total_cents'] > 999999999999900 - $pelindoTotalCents) {
+                        throw ValidationException::withMessages(["pelindo_sections.$index.penumpukan" => 'Total penumpukan melebihi batas nominal.']);
+                    }
+                    $pelindoTotalCents += $quote['total_cents'];
+                    array_push($pelindoDetailsToSave, ...$quote['lines']);
                 }
             }
             $pelindoLocations = collect($validated['pelindo_sections'])
@@ -403,12 +427,24 @@ class BiayaKapalController extends Controller
         ]);
     }
 
+    public function getPelindoPenumpukan(Request $request)
+    {
+        $data = $request->validate([
+            'kapal' => 'required|string|max:255',
+            'voyage' => 'required|string|max:255',
+        ]);
+
+        return response()->json(app(\App\Services\PelindoPenumpukanService::class)
+            ->quote($data['kapal'], $data['voyage']));
+    }
+
     /**
      * Show the form for creating a new resource.
      */
     public function create()
     {
         $pelindoBarangOptions = PricelistPelindo::aktif()
+            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?)', ['masa 1b', 'masa 2'])
             ->whereNotNull('status_kontainer')
             ->where('status_kontainer', '!=', '')
             ->whereNotNull('kegiatan')
@@ -1113,6 +1149,7 @@ class BiayaKapalController extends Controller
             'pelindo_sections' => 'nullable|array',
             'pelindo_sections.*.kapal' => 'nullable|string|max:255',
             'pelindo_sections.*.voyage' => 'nullable|string|max:255',
+            'pelindo_sections.*.penumpukan' => 'nullable|boolean',
             'pelindo_sections.*.tagihans' => 'nullable|array',
             'pelindo_sections.*.tagihans.*.jenis_tagihan' => 'nullable|string|max:255',
             'pelindo_sections.*.tagihans.*.lokasi' => 'nullable|string|max:255',
@@ -4206,6 +4243,7 @@ class BiayaKapalController extends Controller
         ]);
 
         $pelindoBarangOptions = PricelistPelindo::aktif()
+            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?)', ['masa 1b', 'masa 2'])
             ->whereNotNull('status_kontainer')->where('status_kontainer', '!=', '')
             ->whereNotNull('kegiatan')->where('kegiatan', '!=', '')
             ->whereNotNull('lokasi')->where('lokasi', '!=', '')
@@ -4250,6 +4288,10 @@ class BiayaKapalController extends Controller
             $tagihanKey = $detail->jenis_tagihan.'|'.$detail->lokasi;
             $pelindoSections[$sectionKey]['kapal'] = $detail->nama_kapal;
             $pelindoSections[$sectionKey]['voyage'] = $detail->no_voyage;
+            if ($detail->penumpukan) {
+                $pelindoSections[$sectionKey]['penumpukan'] = 1;
+                continue;
+            }
             $pelindoSections[$sectionKey]['tagihans'][$tagihanKey]['jenis_tagihan'] = $detail->jenis_tagihan;
             $pelindoSections[$sectionKey]['tagihans'][$tagihanKey]['lokasi'] = $detail->lokasi;
             $priceQuery = PricelistPelindo::aktif()
@@ -4269,7 +4311,7 @@ class BiayaKapalController extends Controller
             ];
         }
         $pelindoSections = array_values(array_map(function ($section) {
-            $section['tagihans'] = array_values($section['tagihans']);
+            $section['tagihans'] = array_values($section['tagihans'] ?? []);
 
             return $section;
         }, $pelindoSections));
@@ -4850,6 +4892,7 @@ class BiayaKapalController extends Controller
             'pelindo_sections' => 'nullable|array',
             'pelindo_sections.*.kapal' => 'nullable|string|max:255',
             'pelindo_sections.*.voyage' => 'nullable|string|max:255',
+            'pelindo_sections.*.penumpukan' => 'nullable|boolean',
             'pelindo_sections.*.tagihans' => 'nullable|array',
             'pelindo_sections.*.tagihans.*.jenis_tagihan' => 'nullable|string|max:255',
             'pelindo_sections.*.tagihans.*.lokasi' => 'nullable|string|max:255',

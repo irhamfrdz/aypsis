@@ -31,4 +31,26 @@
     <button type="button" class="pelindo-add-tagihan mt-3 inline-flex items-center gap-2 rounded-lg border border-blue-300 bg-white px-3 py-2 text-sm font-semibold text-blue-700 hover:bg-blue-100">
         <i class="fas fa-plus" aria-hidden="true"></i> Tambah Jenis Tagihan
     </button>
+    <button type="button" class="pelindo-add-penumpukan mt-3 inline-flex items-center gap-2 rounded-lg bg-blue-500 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-600">
+        <i class="fas fa-boxes-stacked" aria-hidden="true"></i> Tambah Tagihan Penumpukan
+    </button>
+    <input type="hidden" class="pelindo-penumpukan-enabled" name="pelindo_sections[{{ $index }}][penumpukan]" value="{{ !empty($section['penumpukan']) ? '1' : '0' }}" disabled>
+    @unless($isTemplate) @error('pelindo_sections.'.$index.'.penumpukan') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror @endunless
+    <div class="pelindo-penumpukan-panel mt-4 hidden rounded-lg border border-blue-200 bg-white p-3">
+        <div class="flex items-center justify-between gap-3">
+            <h5 class="text-sm font-semibold text-gray-800">Penumpukan CY SUNKEL → Naik Kapal</h5>
+            <button type="button" class="pelindo-remove-penumpukan text-sm text-red-600 hover:text-red-800">Hapus Penumpukan</button>
+        </div>
+        <p class="pelindo-penumpukan-status mt-2 text-xs text-gray-600" role="status"></p>
+        <div class="mt-3 overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead class="bg-blue-50 text-xs text-gray-600">
+                    <tr><th class="p-2">Kontainer</th><th class="p-2">Ukuran</th><th class="p-2">Status</th><th class="p-2">Masuk CY SUNKEL</th><th class="p-2">Naik Kapal</th><th class="p-2">Hari</th><th class="p-2">Masa 1b</th><th class="p-2">Masa 2</th><th class="p-2 text-right">Biaya</th></tr>
+                </thead>
+                <tbody class="pelindo-penumpukan-rows divide-y divide-gray-100"></tbody>
+            </table>
+        </div>
+        <p class="mt-3 text-xs text-gray-500">Hari 1–5: masa 1b. Mulai hari ke-6: masa 2. Tanpa hari gratis; tanggal masuk dan naik kapal dihitung.</p>
+        <p class="pelindo-penumpukan-total mt-2 text-right text-sm font-semibold text-gray-800"></p>
+    </div>
 </div>
