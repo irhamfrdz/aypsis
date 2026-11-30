@@ -134,6 +134,11 @@ class TandaTerima extends Model
         return $this->belongsTo(SuratJalan::class);
     }
 
+    public function gudangTujuan()
+    {
+        return $this->belongsTo(Gudang::class, 'gudang_tujuan_id');
+    }
+
     /**
      * Relasi ke User (created by)
      */

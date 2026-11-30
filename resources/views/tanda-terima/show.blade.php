@@ -173,6 +173,14 @@
                             <dd class="text-sm text-gray-900">{{ $tandaTerima->tujuan_pengiriman ?: '-' }}</dd>
                         </div>
                         <div>
+                            <dt class="text-xs font-medium text-gray-500 uppercase mb-1">Gudang Tujuan</dt>
+                            <dd class="text-sm text-gray-900">{{ $tandaTerima->gudangTujuan?->nama_gudang ?: '-' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs font-medium text-gray-500 uppercase mb-1">Tanggal Masuk Gudang</dt>
+                            <dd class="text-sm text-gray-900">{{ $tandaTerima->tanggal_gudang_tujuan?->format('d F Y') ?? '-' }}</dd>
+                        </div>
+                        <div>
                             <dt class="text-xs font-medium text-gray-500 uppercase mb-1">Pengirim</dt>
                             <dd class="text-sm text-gray-900">{{ $tandaTerima->pengirim ?: '-' }}</dd>
                         </div>

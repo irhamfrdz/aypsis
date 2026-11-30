@@ -1680,7 +1680,7 @@ class TandaTerimaController extends Controller
      */
     public function show(TandaTerima $tandaTerima)
     {
-        $tandaTerima->load(['suratJalan', 'creator', 'updater']);
+        $tandaTerima->load(['suratJalan', 'creator', 'updater', 'gudangTujuan']);
 
         return view('tanda-terima.show', compact('tandaTerima'));
     }
