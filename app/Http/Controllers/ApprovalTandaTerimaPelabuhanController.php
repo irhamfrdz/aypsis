@@ -16,6 +16,8 @@ use Illuminate\View\View;
 
 class ApprovalTandaTerimaPelabuhanController extends Controller
 {
+    private const GUDANG_APPROVAL = ['CY SUNKEL', 'SS JKT'];
+
     public function index(Request $request): View
     {
         $status = $request->query('status', 'pending');
@@ -41,35 +43,14 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
         }
 
         $tandaTerimas = $query->with('suratJalan')->latest('id')->paginate(20)->withQueryString();
-        $gudangs = Gudang::where('status', 'aktif')->orderBy('nama_gudang')->get();
+        $gudangs = Gudang::where('status', 'aktif')
+            ->whereIn('nama_gudang', self::GUDANG_APPROVAL)->orderBy('nama_gudang')->get();
 
-        $nomorKontainers = $tandaTerimas->getCollection()
-            ->flatMap(fn (TandaTerima $tandaTerima) => $this->nomorKontainers($tandaTerima))
-            ->unique()
-            ->values();
-
-        $lokasiKontainers = $nomorKontainers->isEmpty() ? collect() : Kontainer::whereIn('nomor_seri_gabungan', $nomorKontainers)
-            ->where('status', '!=', 'inactive')
-            ->pluck('gudangs_id', 'nomor_seri_gabungan');
-        $lokasiStock = $nomorKontainers->isEmpty() ? collect() : StockKontainer::whereIn('nomor_seri_gabungan', $nomorKontainers)
-            ->pluck('gudangs_id', 'nomor_seri_gabungan');
-        $defaultGudangTujuanId = Gudang::query()
-            ->whereRaw('LOWER(nama_gudang) LIKE ?', ['%customer%'])
-            ->where(function ($query) {
-                $query->whereRaw('LOWER(nama_gudang) LIKE ?', ['%jakarta%'])
-                    ->orWhereRaw('LOWER(nama_gudang) LIKE ?', ['%jkt%']);
-            })
-            ->orderByRaw("CASE WHEN LOWER(nama_gudang) LIKE '%customer%jakarta%' THEN 0 ELSE 1 END")
-            ->value('id');
+        $defaultGudangTujuanId = $gudangs->first(
+            fn (Gudang $gudang) => strcasecmp(trim($gudang->nama_gudang), 'CY SUNKEL') === 0
+        )?->id;
 
         foreach ($tandaTerimas as $tandaTerima) {
-            $nomorKontainer = $this->nomorKontainers($tandaTerima)[0] ?? null;
-            $tandaTerima->gudang_tujuan_id = $tandaTerima->gudang_tujuan_id
-                ?: $defaultGudangTujuanId
-                ?: ($nomorKontainer
-                    ? ($lokasiKontainers->get($nomorKontainer) ?? $lokasiStock->get($nomorKontainer))
-                    : null);
-
             $details = $tandaTerima->dimensi_details ?: $tandaTerima->dimensi_items ?: [];
             if ($details === []) {
                 $details = array_map(fn ($name) => ['nama_barang' => $name], $tandaTerima->nama_barang ?: []);
@@ -81,7 +62,7 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
             $tandaTerima->approval_dimensi = array_values($details);
         }
 
-        return view('approval-tanda-terima-pelabuhan.index', compact('tandaTerimas', 'gudangs', 'status', 'search'));
+        return view('approval-tanda-terima-pelabuhan.index', compact('tandaTerimas', 'gudangs', 'status', 'search', 'defaultGudangTujuanId'));
     }
 
     public function approve(Request $request, TandaTerima $tandaTerima): RedirectResponse
@@ -105,7 +86,11 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
             'lembur' => ['nullable', 'boolean'],
             'nginap' => ['nullable', 'boolean'],
             'tidak_lembur_nginap' => ['nullable', 'boolean'],
-            'gudang_id' => [Rule::requiredIf(! $isCargo), 'nullable', Rule::exists('gudangs', 'id')->where('status', 'aktif')],
+            'gudang_id' => [
+                Rule::requiredIf(! $isCargo), 'nullable',
+                Rule::exists('gudangs', 'id')->where(fn ($query) => $query
+                    ->where('status', 'aktif')->whereIn('nama_gudang', self::GUDANG_APPROVAL)),
+            ],
         ]);
 
         $lembur = $request->boolean('lembur');

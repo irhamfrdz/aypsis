@@ -94,9 +94,39 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_approval_list_only_offers_allowed_active_warehouses_and_defaults_to_cy_sunkel(): void
+    {
+        foreach ([['CY SUNKEL', 'aktif'], ['SS JKT', 'aktif'], ['GUDANG CUSTOMER JKT', 'aktif'], ['SS JKT', 'nonaktif']] as [$name, $status]) {
+            DB::table('gudangs')->insert(['nama_gudang' => $name, 'status' => $status]);
+        }
+        $view = (new ApprovalTandaTerimaPelabuhanController)->index(Request::create('/approval-tanda-terima-pelabuhan'));
+        $data = $view->getData();
+
+        $this->assertSame(['CY SUNKEL', 'SS JKT'], $data['gudangs']->pluck('nama_gudang')->all());
+        $this->assertSame($data['gudangs']->first()->id, $data['defaultGudangTujuanId']);
+    }
+
+    public function test_approval_rejects_an_active_warehouse_outside_the_allowed_choices(): void
+    {
+        $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'GUDANG CUSTOMER JKT', 'status' => 'aktif']);
+        $id = DB::table('tanda_terimas')->insertGetId(['no_surat_jalan' => 'SJ-DISALLOWED']);
+        $request = Request::create('/approval-tanda-terima-pelabuhan/'.$id, 'PATCH', [
+            'tanggal' => '2026-11-30', 'tanggal_checkpoint_supir' => '2026-11-30',
+            'tidak_lembur_nginap' => '1', 'gudang_id' => $gudangId,
+        ]);
+        try {
+            (new ApprovalTandaTerimaPelabuhanController)->approve($request, TandaTerima::findOrFail($id));
+            $this->fail('Warehouse outside the approval choices must be rejected.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('gudang_id', $e->errors());
+            $this->assertSame('pending', TandaTerima::findOrFail($id)->approval_pelabuhan_status);
+            $this->assertDatabaseCount('history_kontainers', 0);
+        }
+    }
+
     public function test_approval_requires_both_dates_and_updates_surat_jalan_checkpoint(): void
     {
-        $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'Gudang A', 'status' => 'aktif']);
+        $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'CY SUNKEL', 'status' => 'aktif']);
         $suratJalanId = DB::table('surat_jalans')->insertGetId([]);
         $id = DB::table('tanda_terimas')->insertGetId([
             'surat_jalan_id' => $suratJalanId,
@@ -144,7 +174,7 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
 
     public function test_approval_updates_all_dimension_fields_and_calculates_volume(): void
     {
-        $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'Gudang A', 'status' => 'aktif']);
+        $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'CY SUNKEL', 'status' => 'aktif']);
         $id = DB::table('tanda_terimas')->insertGetId([
             'no_surat_jalan' => 'SJ-BARANG',
             'dimensi_details' => json_encode([['nama_barang' => 'Barang lama', 'jumlah' => 3]]),
@@ -181,7 +211,7 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
 
     public function test_approval_requires_a_lembur_or_nginap_choice(): void
     {
-        $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'Gudang A', 'status' => 'aktif']);
+        $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'CY SUNKEL', 'status' => 'aktif']);
         $id = DB::table('tanda_terimas')->insertGetId(['no_surat_jalan' => 'SJ-004']);
         $request = Request::create('/approval-tanda-terima-pelabuhan/'.$id, 'PATCH', [
             'tanggal' => '2026-10-26',
@@ -196,7 +226,7 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
     public function test_gudang_tujuan_updates_container_and_does_not_repeat_history(): void
     {
         $asalId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'Gudang A', 'status' => 'aktif']);
-        $tujuanId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'Gudang B', 'status' => 'aktif']);
+        $tujuanId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'SS JKT', 'status' => 'aktif']);
         DB::table('kontainers')->insert(['nomor_seri_gabungan' => 'ABCD1234567', 'status' => 'active', 'gudangs_id' => $asalId]);
         DB::table('stock_kontainers')->insert(['nomor_seri_gabungan' => 'ABCD1234567', 'status' => 'inactive', 'gudangs_id' => $asalId]);
         $id = DB::table('tanda_terimas')->insertGetId(['no_surat_jalan' => 'SJ-003', 'no_kontainer' => 'ABCD1234567']);
