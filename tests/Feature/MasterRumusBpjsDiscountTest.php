@@ -87,6 +87,39 @@ class MasterRumusBpjsDiscountTest extends TestCase
         $this->assertEquals(25, $value['diskon_nilai']);
     }
 
+    public function test_shared_discount_change_updates_every_type_and_accepts_shared_exclusions(): void
+    {
+        DB::table('master_rumus_bpjs')->where('id', 1)->update(['tipe' => 'KANTOR', 'cabang_bpjs' => null]);
+        DB::table('master_rumus_bpjs')->where('id', 2)->update(['tipe' => 'TRANSFER', 'cabang_bpjs' => null]);
+        $controller = new MasterRumusBpjsController;
+        $controller->discountEmployees(Request::create('/', 'GET', ['existing_ids' => '1,2']), 1);
+        $controller->update(Request::create('/', 'PUT', [
+            'existing_ids' => '1,2', 'diskon_status' => 'ada', 'diskon_tipe' => 'persen', 'diskon_nilai' => 25,
+        ]), 1);
+        foreach ([1, 2] as $id) {
+            $record = MasterRumusBpjs::find($id);
+            $this->assertSame('ada', $record->diskon_status);
+            $this->assertSame('persen', $record->diskon_tipe);
+            $this->assertEquals(25, $record->diskon_nilai);
+        }
+    }
+
+    public function test_shared_edit_updates_all_records_without_overwriting_types_or_deleting_groups(): void
+    {
+        DB::table('master_rumus_bpjs')->where('id', 2)->update(['tipe' => 'TRANSFER']);
+        $before = MasterRumusBpjs::all()->map->only(['id', 'jenis', 'group_name', 'tipe', 'cabang_bpjs'])->all();
+        (new MasterRumusBpjsController)->update(Request::create('/', 'PUT', [
+            'shared_edit' => '1', 'existing_ids' => '1,2', 'group_name' => 'BPU-ALEXINDO PLUIT',
+            'tipe' => 'CREW', 'cabang_bpjs' => null, 'employee_targets' => '[]',
+            'tunjangan_persen' => 3, 'diskon_status' => 'ada', 'diskon_nilai' => 25,
+        ]), 1);
+        $this->assertSame($before, MasterRumusBpjs::all()->map->only(['id', 'jenis', 'group_name', 'tipe', 'cabang_bpjs'])->all());
+        foreach (MasterRumusBpjs::all() as $record) {
+            $this->assertEquals(3, $record->tunjangan_persen);
+            $this->assertEquals(25, $record->diskon_nilai);
+        }
+    }
+
     public function test_rejects_employees_outside_group_or_type_and_unrelated_formula_ids(): void
     {
         $controller = new MasterRumusBpjsController;

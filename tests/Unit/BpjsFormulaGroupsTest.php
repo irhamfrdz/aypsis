@@ -63,4 +63,38 @@ class BpjsFormulaGroupsTest extends TestCase
         $this->assertCount(1, $display);
         $this->assertSame([[1], [2]], $display->first()->map(fn ($items) => $items->pluck('id')->all())->values()->all());
     }
+
+    public function test_jamsostek_display_combines_group_names_only_when_category_and_formula_match(): void
+    {
+        foreach (['CREW', 'KANTOR'] as $type) {
+            $first = $this->formula(1, $type, ['jenis' => 'jamsostek', 'group_name' => 'BPU A']);
+            $second = $this->formula(2, $type, ['jenis' => 'jamsostek', 'group_name' => 'BPU B']);
+            $actions = collect([collect([$first]), collect([$second])]);
+
+            $display = BpjsFormulaGroups::display($actions);
+            $this->assertCount(1, $display);
+            $this->assertSame([[1], [2]], $display->first()->map(fn ($items) => $items->pluck('id')->all())->values()->all());
+            $this->assertCount(2, BpjsFormulaGroups::group(collect([$first, $second])));
+
+            foreach ([['hutang_persen' => '2'], ['cabang_bpjs' => 'BTM'], ['group_name' => 'PPU'], ['tipe' => $type === 'CREW' ? 'KANTOR' : 'CREW']] as $change) {
+                $different = clone $second;
+                $different->forceFill($change);
+                $this->assertCount(2, BpjsFormulaGroups::display(collect([collect([$first]), collect([$different])])));
+            }
+        }
+    }
+
+    public function test_display_combines_different_exclusions_without_changing_original_records(): void
+    {
+        $first = $this->formula(1, 'HARIAN', ['jenis' => 'jamsostek', 'group_name' => 'CILANDAK-HL', 'diskon_pengecualian' => []]);
+        $second = $this->formula(2, 'NON KARY-UMKM', ['jenis' => 'jamsostek', 'group_name' => 'BPU-SUPIR JKT PLUIT', 'diskon_pengecualian' => ['Karyawan_1']]);
+        $records = collect([$first, $second]);
+        $display = BpjsFormulaGroups::display($records->map(fn ($record) => collect([$record])));
+
+        $this->assertCount(1, $display);
+        $this->assertCount(2, BpjsFormulaGroups::group($records));
+        $this->assertSame([], $first->diskon_pengecualian);
+        $this->assertSame(['Karyawan_1'], $second->diskon_pengecualian);
+        $this->assertSame(['Karyawan_1'], $display->first()->flatten(1)->flatMap(fn ($record) => $record->diskon_pengecualian ?? [])->unique()->values()->all());
+    }
 }

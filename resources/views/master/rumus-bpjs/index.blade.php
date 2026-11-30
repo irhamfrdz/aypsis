@@ -279,7 +279,7 @@
         </div>
     @endif
 
-    <p class="text-sm text-gray-500">Rumus yang sama ditampilkan satu kali. Edit, hapus dan pengaturan diskon tetap berlaku per tipe seperti sebelumnya.</p>
+    <p class="text-sm text-gray-500">Rumus yang sama ditampilkan satu kali. Diskon cukup diubah satu kali untuk semua data dalam baris rumus yang sama. Edit, hapus, dan diskon berlaku untuk seluruh data dalam baris yang tergabung.</p>
 
     @php
         $groupRows = function($collection) {
@@ -370,24 +370,10 @@
                                 @include('master.rumus-bpjs.partials.effective-periods', ['groupItems' => $groupItems])
                             </td>
                             <td class="px-4 py-3 text-center">
-                                @if($displayGroup->count() > 1)
-                                    <details class="text-left">
-                                        <summary class="cursor-pointer text-xs font-medium text-indigo-600">Pengaturan per tipe</summary>
-                                @endif
-                                @foreach($displayGroup as $actionItems)
-                                    @php
-                                        $item = $actionItems->first();
-                                        $allIds = $actionItems->pluck('id')->implode(',');
-                                        $groupNames = $actionItems->pluck('group_name')->unique()->values()->toArray();
-                                    @endphp
-                                    <div class="py-1">
-                                        @if($displayGroup->count() > 1)
-                                            <div class="mb-1 text-xs font-medium text-gray-500">{{ $item->tipe ?: '-' }}</div>
-                                        @endif
-
                                 <div class="flex justify-center items-center gap-2">
                                     <button type="button"
                                             onclick="handleEditClick(this)"
+                                            data-shared="{{ $displayGroup->count() > 1 ? 1 : 0 }}"
                                             data-rumus="{{ json_encode($item) }}"
                                             data-groups="{{ json_encode($groupNames) }}"
                                             data-ids="{{ $allIds }}"
@@ -395,7 +381,7 @@
                                         <i class="fas fa-edit text-xs"></i>
                                     </button>
                                     <form action="{{ route('master-rumus-bpjs.destroy', $item->id) }}" method="POST"
-                                          onsubmit="return confirm('Hapus data rumus cabang ini? (Semua group terkait akan dihapus)');">
+                                          onsubmit="return confirm('Hapus semua data rumus dalam baris ini? (Seluruh group dan tipe terkait akan dihapus)');">
                                         @csrf @method('DELETE')
                                         <input type="hidden" name="ids" value="{{ $allIds }}">
                                         <button type="submit"
@@ -404,11 +390,6 @@
                                         </button>
                                     </form>
                                 </div>
-                                    </div>
-                                @endforeach
-                                @if($displayGroup->count() > 1)
-                                    </details>
-                                @endif
                                 @php
                                     $item = $groupItems->first();
                                     $allIds = $groupItems->pluck('id')->implode(',');
@@ -510,21 +491,6 @@
                                 {{ $item->biaya_persen ? 'Rp ' . number_format((float)$item->biaya_persen, 0, ',', '.') : '—' }}
                             </td>
                             <td class="px-4 py-3 text-center">
-                                @if($displayGroup->count() > 1)
-                                    <details class="text-left">
-                                        <summary class="cursor-pointer text-xs font-medium text-indigo-600">Pengaturan per tipe</summary>
-                                @endif
-                                @foreach($displayGroup as $actionItems)
-                                    @php
-                                        $item = $actionItems->first();
-                                        $allIds = $actionItems->pluck('id')->implode(',');
-                                        $groupNames = $actionItems->pluck('group_name')->unique()->values()->toArray();
-                                    @endphp
-                                    <div class="py-1">
-                                        @if($displayGroup->count() > 1)
-                                            <div class="mb-1 text-xs font-medium text-gray-500">{{ $item->tipe ?: '-' }}</div>
-                                        @endif
-
                                 <div class="inline-flex flex-col items-center gap-1" id="diskon-cell-{{ $item->id }}">
                                     <select onchange="handleTableDiskonStatusChange(this, '{{ $allIds }}')"
                                             class="diskon-status-select text-xs border border-gray-300 rounded-lg shadow-sm py-1 px-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors duration-150 {{ ($item->diskon_status ?? 'tidak_ada') === 'ada' ? 'bg-amber-50 text-amber-900 border-amber-300 font-semibold' : 'bg-white text-gray-600' }}">
@@ -549,17 +515,12 @@
                                                 data-ids="{{ $allIds }}"
                                                 data-load-url="{{ route('master-rumus-bpjs.discount-employees', $item->id) }}"
                                                 data-save-url="{{ route('master-rumus-bpjs.discount-exclusions', $item->id) }}">
-                                            Pengecualian karyawan (<span class="bpjs-discount-exclusions-count">{{ $actionItems->flatMap(fn ($record) => $record->diskon_pengecualian ?? [])->unique()->count() }}</span>)
+                                            Pengecualian karyawan (<span class="bpjs-discount-exclusions-count">{{ $groupItems->flatMap(fn ($record) => $record->diskon_pengecualian ?? [])->unique()->count() }}</span>)
                                         </button>
                                     </div>
                                     @endcan
                                     <span class="save-status-msg text-[10px] text-emerald-600 hidden font-semibold">✓ Tersimpan</span>
                                 </div>
-                                    </div>
-                                @endforeach
-                                @if($displayGroup->count() > 1)
-                                    </details>
-                                @endif
                                 @php
                                     $item = $groupItems->first();
                                     $allIds = $groupItems->pluck('id')->implode(',');
@@ -571,24 +532,10 @@
                                 @include('master.rumus-bpjs.partials.effective-periods', ['groupItems' => $groupItems])
                             </td>
                             <td class="px-4 py-3 text-center">
-                                @if($displayGroup->count() > 1)
-                                    <details class="text-left">
-                                        <summary class="cursor-pointer text-xs font-medium text-indigo-600">Pengaturan per tipe</summary>
-                                @endif
-                                @foreach($displayGroup as $actionItems)
-                                    @php
-                                        $item = $actionItems->first();
-                                        $allIds = $actionItems->pluck('id')->implode(',');
-                                        $groupNames = $actionItems->pluck('group_name')->unique()->values()->toArray();
-                                    @endphp
-                                    <div class="py-1">
-                                        @if($displayGroup->count() > 1)
-                                            <div class="mb-1 text-xs font-medium text-gray-500">{{ $item->tipe ?: '-' }}</div>
-                                        @endif
-
                                 <div class="flex justify-center items-center gap-2">
                                     <button type="button"
                                             onclick="handleEditClick(this)"
+                                            data-shared="{{ $displayGroup->count() > 1 ? 1 : 0 }}"
                                             data-rumus="{{ json_encode($item) }}"
                                             data-groups="{{ json_encode($groupNames) }}"
                                             data-ids="{{ $allIds }}"
@@ -596,7 +543,7 @@
                                         <i class="fas fa-edit text-xs"></i>
                                     </button>
                                     <form action="{{ route('master-rumus-bpjs.destroy', $item->id) }}" method="POST"
-                                          onsubmit="return confirm('Hapus data rumus cabang ini? (Semua group terkait akan dihapus)');">
+                                          onsubmit="return confirm('Hapus semua data rumus dalam baris ini? (Seluruh group dan tipe terkait akan dihapus)');">
                                         @csrf @method('DELETE')
                                         <input type="hidden" name="ids" value="{{ $allIds }}">
                                         <button type="submit"
@@ -605,11 +552,6 @@
                                         </button>
                                     </form>
                                 </div>
-                                    </div>
-                                @endforeach
-                                @if($displayGroup->count() > 1)
-                                    </details>
-                                @endif
                                 @php
                                     $item = $groupItems->first();
                                     $allIds = $groupItems->pluck('id')->implode(',');
@@ -716,21 +658,6 @@
                                 @else <span class="text-gray-300">—</span> @endif
                             </td>
                             <td class="px-3 py-3 text-center">
-                                @if($displayGroup->count() > 1)
-                                    <details class="text-left">
-                                        <summary class="cursor-pointer text-xs font-medium text-indigo-600">Pengaturan per tipe</summary>
-                                @endif
-                                @foreach($displayGroup as $actionItems)
-                                    @php
-                                        $item = $actionItems->first();
-                                        $allIds = $actionItems->pluck('id')->implode(',');
-                                        $groupNames = $actionItems->pluck('group_name')->unique()->values()->toArray();
-                                    @endphp
-                                    <div class="py-1">
-                                        @if($displayGroup->count() > 1)
-                                            <div class="mb-1 text-xs font-medium text-gray-500">{{ $item->tipe ?: '-' }}</div>
-                                        @endif
-
                                 <div class="inline-flex flex-col items-center gap-1" id="diskon-cell-{{ $item->id }}">
                                     <select onchange="handleTableDiskonStatusChange(this, '{{ $allIds }}')"
                                             class="diskon-status-select text-xs border border-gray-300 rounded-lg shadow-sm py-1 px-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors duration-150 {{ ($item->diskon_status ?? 'tidak_ada') === 'ada' ? 'bg-amber-50 text-amber-900 border-amber-300 font-semibold' : 'bg-white text-gray-600' }}">
@@ -755,17 +682,12 @@
                                                 data-ids="{{ $allIds }}"
                                                 data-load-url="{{ route('master-rumus-bpjs.discount-employees', $item->id) }}"
                                                 data-save-url="{{ route('master-rumus-bpjs.discount-exclusions', $item->id) }}">
-                                            Pengecualian karyawan (<span class="bpjs-discount-exclusions-count">{{ $actionItems->flatMap(fn ($record) => $record->diskon_pengecualian ?? [])->unique()->count() }}</span>)
+                                            Pengecualian karyawan (<span class="bpjs-discount-exclusions-count">{{ $groupItems->flatMap(fn ($record) => $record->diskon_pengecualian ?? [])->unique()->count() }}</span>)
                                         </button>
                                     </div>
                                     @endcan
                                     <span class="save-status-msg text-[10px] text-emerald-600 hidden font-semibold">✓ Tersimpan</span>
                                 </div>
-                                    </div>
-                                @endforeach
-                                @if($displayGroup->count() > 1)
-                                    </details>
-                                @endif
                                 @php
                                     $item = $groupItems->first();
                                     $allIds = $groupItems->pluck('id')->implode(',');
@@ -777,24 +699,10 @@
                                 @include('master.rumus-bpjs.partials.effective-periods', ['groupItems' => $groupItems])
                             </td>
                             <td class="px-3 py-3 text-center">
-                                @if($displayGroup->count() > 1)
-                                    <details class="text-left">
-                                        <summary class="cursor-pointer text-xs font-medium text-indigo-600">Pengaturan per tipe</summary>
-                                @endif
-                                @foreach($displayGroup as $actionItems)
-                                    @php
-                                        $item = $actionItems->first();
-                                        $allIds = $actionItems->pluck('id')->implode(',');
-                                        $groupNames = $actionItems->pluck('group_name')->unique()->values()->toArray();
-                                    @endphp
-                                    <div class="py-1">
-                                        @if($displayGroup->count() > 1)
-                                            <div class="mb-1 text-xs font-medium text-gray-500">{{ $item->tipe ?: '-' }}</div>
-                                        @endif
-
                                 <div class="flex justify-center items-center gap-2">
                                     <button type="button"
                                             onclick="handleEditClick(this)"
+                                            data-shared="{{ $displayGroup->count() > 1 ? 1 : 0 }}"
                                             data-rumus="{{ json_encode($item) }}"
                                             data-groups="{{ json_encode($groupNames) }}"
                                             data-ids="{{ $allIds }}"
@@ -802,7 +710,7 @@
                                         <i class="fas fa-edit text-xs"></i>
                                     </button>
                                     <form action="{{ route('master-rumus-bpjs.destroy', $item->id) }}" method="POST"
-                                          onsubmit="return confirm('Hapus data rumus cabang ini? (Semua group terkait akan dihapus)');">
+                                          onsubmit="return confirm('Hapus semua data rumus dalam baris ini? (Seluruh group dan tipe terkait akan dihapus)');">
                                         @csrf @method('DELETE')
                                         <input type="hidden" name="ids" value="{{ $allIds }}">
                                         <button type="submit"
@@ -811,11 +719,6 @@
                                         </button>
                                     </form>
                                 </div>
-                                    </div>
-                                @endforeach
-                                @if($displayGroup->count() > 1)
-                                    </details>
-                                @endif
                                 @php
                                     $item = $groupItems->first();
                                     $allIds = $groupItems->pluck('id')->implode(',');
@@ -920,24 +823,10 @@
                                 @include('master.rumus-bpjs.partials.effective-periods', ['groupItems' => $groupItems])
                             </td>
                             <td class="px-3 py-3 text-center">
-                                @if($displayGroup->count() > 1)
-                                    <details class="text-left">
-                                        <summary class="cursor-pointer text-xs font-medium text-indigo-600">Pengaturan per tipe</summary>
-                                @endif
-                                @foreach($displayGroup as $actionItems)
-                                    @php
-                                        $item = $actionItems->first();
-                                        $allIds = $actionItems->pluck('id')->implode(',');
-                                        $groupNames = $actionItems->pluck('group_name')->unique()->values()->toArray();
-                                    @endphp
-                                    <div class="py-1">
-                                        @if($displayGroup->count() > 1)
-                                            <div class="mb-1 text-xs font-medium text-gray-500">{{ $item->tipe ?: '-' }}</div>
-                                        @endif
-
                                 <div class="flex justify-center items-center gap-2">
                                     <button type="button"
                                             onclick="handleEditClick(this)"
+                                            data-shared="{{ $displayGroup->count() > 1 ? 1 : 0 }}"
                                             data-rumus="{{ json_encode($item) }}"
                                             data-groups="{{ json_encode($groupNames) }}"
                                             data-ids="{{ $allIds }}"
@@ -945,7 +834,7 @@
                                         <i class="fas fa-edit text-xs"></i>
                                     </button>
                                     <form action="{{ route('master-rumus-bpjs.destroy', $item->id) }}" method="POST"
-                                          onsubmit="return confirm('Hapus data rumus cabang ini? (Semua group terkait akan dihapus)');">
+                                          onsubmit="return confirm('Hapus semua data rumus dalam baris ini? (Seluruh group dan tipe terkait akan dihapus)');">
                                         @csrf @method('DELETE')
                                         <input type="hidden" name="ids" value="{{ $allIds }}">
                                         <button type="submit"
@@ -954,11 +843,6 @@
                                         </button>
                                     </form>
                                 </div>
-                                    </div>
-                                @endforeach
-                                @if($displayGroup->count() > 1)
-                                    </details>
-                                @endif
                                 @php
                                     $item = $groupItems->first();
                                     $allIds = $groupItems->pluck('id')->implode(',');
@@ -1341,6 +1225,8 @@
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="existing_ids" id="edit_existing_ids" value="">
+                <input type="hidden" name="shared_edit" id="edit_shared" value="0">
+                <p id="edit_shared_notice" class="hidden mx-6 mt-4 rounded-lg bg-blue-50 p-3 text-sm text-blue-800">Perubahan rumus diterapkan ke semua data dalam baris ini. Group, tipe, cabang, dan cakupan karyawan masing-masing tetap.</p>
                 <div class="px-6 py-4 max-h-[70vh] overflow-y-auto space-y-4">
 
                     {{-- Jenis --}}
@@ -1614,7 +1500,7 @@
             const data = JSON.parse(btn.getAttribute('data-rumus'));
             const groupNames = JSON.parse(btn.getAttribute('data-groups') || '[]');
             const allIds = btn.getAttribute('data-ids');
-            openRumusEditModal(data, groupNames, allIds);
+            openRumusEditModal(data, groupNames, allIds, btn.getAttribute('data-shared') === '1');
         } catch (e) {
             console.error('Error opening edit modal:', e);
             alert('Form edit gagal dibuka. Silakan muat ulang halaman lalu coba kembali.');
@@ -1848,7 +1734,11 @@
 
     // ── Edit Modal ────────────────────────────────────────────────────────────
 
-    function openRumusEditModal(data, groupNames, allIds) {
+    function openRumusEditModal(data, groupNames, allIds, shared = false) {
+        document.getElementById('edit_shared').value = shared ? '1' : '0';
+        document.getElementById('edit_shared_notice').classList.toggle('hidden', !shared);
+        document.querySelectorAll('#edit_jenis, #edit_group_name, #edit_tipe, #edit_cabang_bpjs, #editForm .formula-employee-scope input, #editForm .formula-employee-scope select').forEach(input => { input.disabled = shared; });
+        document.querySelector('#editForm .formula-employee-scope').classList.toggle('hidden', shared);
         document.getElementById('editForm').action = `/master-rumus-bpjs/${data.id}`;
         document.getElementById('edit_existing_ids').value = allIds || data.id;
         document.getElementById('edit_jenis').value = data.jenis;

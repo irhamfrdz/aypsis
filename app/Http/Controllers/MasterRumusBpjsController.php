@@ -171,10 +171,13 @@ class MasterRumusBpjsController extends Controller
         $records = MasterRumusBpjs::whereIn('id', $ids)->get();
         $key = fn ($record) => [$record->jenis, $record->jamsostekCategory(),
             strtoupper(trim($record->tipe ?? '')), strtoupper(trim($record->cabang_bpjs ?? ''))];
+        $sharedDisplay = \App\Services\BpjsFormulaGroups::display(
+            $records->map(fn ($record) => collect([$record]))
+        )->count() === 1;
         if (! in_array((string) $id, $ids, true) || count($ids) !== $records->count()
             || $primary->jenis !== 'jamsostek' || $primary->jamsostekCategory() === 'ppu'
-            || $records->contains(fn ($record) => $key($record) !== $key($primary))
-            || (count($ids) > 1 && empty($primary->cabang_bpjs))) {
+            || (! $sharedDisplay && ($records->contains(fn ($record) => $key($record) !== $key($primary))
+                || (count($ids) > 1 && empty($primary->cabang_bpjs))))) {
             throw ValidationException::withMessages(['existing_ids' => 'Group rumus diskon tidak valid. Muat ulang halaman.']);
         }
 
@@ -396,6 +399,13 @@ class MasterRumusBpjsController extends Controller
 
     public function update(Request $request, $id)
     {
+        $request->validate(['shared_edit' => 'nullable|boolean']);
+        if ($request->boolean('shared_edit')) {
+            // Shared rows keep every original group/type combination intact.
+            foreach (['group_name', 'tipe', 'jenis', 'cabang_bpjs', 'employee_targets'] as $field) {
+                $request->request->remove($field);
+            }
+        }
         $request->validate([
             'employee_targets' => 'nullable|json',
             'jenis' => 'sometimes|required|in:jkn,jamsostek',
