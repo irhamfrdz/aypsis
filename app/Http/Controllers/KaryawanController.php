@@ -1193,7 +1193,9 @@ class KaryawanController extends Controller
         // Generate next NIK for auto-fill (Optional, but user want to remove automatic feature)
         $nextNik = ''; // Karyawan::generateNextNik();
 
-        return view('master-karyawan.create', compact('divisis', 'departemens', 'pekerjaans', 'pajaks', 'cabangs', 'banks', 'pekerjaanByDivisi', 'nextNik', 'pelamar', 'posisis', 'typeGajiSubGroups', 'jamsostekRumusOptions', 'jknRumusOptions'));
+        $picAbsensiOptions = Karyawan::whereHas('user')->orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']);
+
+        return view('master-karyawan.create', compact('picAbsensiOptions', 'divisis', 'departemens', 'pekerjaans', 'pajaks', 'cabangs', 'banks', 'pekerjaanByDivisi', 'nextNik', 'pelamar', 'posisis', 'typeGajiSubGroups', 'jamsostekRumusOptions', 'jknRumusOptions'));
     }
 
     /**
@@ -1274,6 +1276,7 @@ class KaryawanController extends Controller
             'sim_berlaku_sampai' => 'nullable|date',
             'cabang' => 'required|string|max:255',
             'nik_supervisor' => 'nullable|string|max:255',
+            'pic_absensi_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('karyawans', 'id')->where(fn ($query) => $query->whereIn('id', \App\Models\User::query()->select('karyawan_id')->whereNotNull('karyawan_id')))],
             'supervisor' => 'nullable|string|max:255',
             'family_members' => 'nullable|array',
             'family_members.*.hubungan' => 'nullable|string|max:255',
@@ -1489,7 +1492,9 @@ class KaryawanController extends Controller
             $pekerjaanByDivisi[$divisi][] = $pekerjaan->nama_pekerjaan;
         }
 
-        return view('master-karyawan.edit', compact('karyawan', 'divisis', 'departemens', 'pekerjaans', 'pajaks', 'cabangs', 'banks', 'pekerjaanByDivisi', 'posisis', 'typeGajiSubGroups', 'jamsostekRumusOptions', 'jknRumusOptions'));
+        $picAbsensiOptions = Karyawan::whereHas('user')->orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']);
+
+        return view('master-karyawan.edit', compact('picAbsensiOptions', 'karyawan', 'divisis', 'departemens', 'pekerjaans', 'pajaks', 'cabangs', 'banks', 'pekerjaanByDivisi', 'posisis', 'typeGajiSubGroups', 'jamsostekRumusOptions', 'jknRumusOptions'));
     }
 
     /**
@@ -1599,6 +1604,7 @@ class KaryawanController extends Controller
             'sim_berlaku_sampai' => 'nullable|date',
             'cabang' => 'required|string|max:255',
             'nik_supervisor' => 'nullable|string|max:255',
+            'pic_absensi_id' => ['nullable', 'integer', \Illuminate\Validation\Rule::exists('karyawans', 'id')->where(fn ($query) => $query->whereIn('id', \App\Models\User::query()->select('karyawan_id')->whereNotNull('karyawan_id')))],
             'supervisor' => 'nullable|string|max:255',
             'family_members' => 'nullable|array',
             'family_members.*.id' => 'nullable|integer|exists:karyawan_family_members,id',

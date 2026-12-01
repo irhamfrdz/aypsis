@@ -367,6 +367,18 @@
                 </div>
 
                 <div>
+                    <label for="pic_absensi_id" class="{{ $labelClasses }}">PIC Persetujuan Absensi</label>
+                    <select name="pic_absensi_id" id="pic_absensi_id" class="{{ $selectClasses }}" aria-describedby="pic-absensi-help">
+                        <option value="">-- Pilih PIC Persetujuan Absensi --</option>
+                        @foreach($picAbsensiOptions as $pic)
+                            <option value="{{ $pic->id }}" @selected((string) old('pic_absensi_id') === (string) $pic->id)>{{ $pic->nama_lengkap }} ({{ $pic->nik }})</option>
+                        @endforeach
+                    </select>
+                    <p id="pic-absensi-help" class="text-xs text-gray-500 mt-1">Permintaan absensi di luar area, izin, dan cuti hanya masuk ke PIC ini. PIC harus memiliki akun dan izin Persetujuan Absensi. Jika kosong, permintaan belum memiliki penerima.</p>
+                    @error('pic_absensi_id')<p class="text-xs text-red-600 mt-1">{{ $message }}</p>@enderror
+                </div>
+
+                <div>
                     <label for="supervisor" class="{{ $labelClasses }}">Nama Supervisor</label>
                     <input type="text" name="supervisor" id="supervisor" class="{{ $inputClasses }}" placeholder="Nama supervisor">
                 </div>

@@ -486,6 +486,7 @@ Route::middleware([
             foreach ($items as $item) {
                 $type = $item['type'] ?? '';
                 $id = $item['id'] ?? '';
+                \App\Services\AttendanceApprovalAccess::authorizePermission(auth()->user(), $type, (int) $id, false);
 
                 if ($type === 'cutis') {
                     $data = DB::table('cutis')
@@ -581,6 +582,7 @@ Route::middleware([
         })->name('persetujuan-absensi.print-multiple')->middleware('can:approval-absensi-view');
 
         Route::get('persetujuan-absensi/print/{type}/{id}', function ($type, $id) {
+            \App\Services\AttendanceApprovalAccess::authorizePermission(auth()->user(), $type, (int) $id, false);
             if ($type === 'cutis') {
                 $data = DB::table('cutis')
                     ->leftJoin('karyawans', 'cutis.karyawan_id', '=', 'karyawans.id')
@@ -785,61 +787,21 @@ Route::middleware([
         // API Endpoints for Persetujuan Absensi (Protected by Auth)
         Route::prefix('api')->group(function () {
             Route::get('/admin/pending-attendance', function () {
-                $user = auth()->user();
-                $karyawanUser = $user->karyawan;
-
-                $canApproveAll = false;
-                $userNik = null;
-                if ($karyawanUser) {
-                    $userNik = $karyawanUser->nik;
-                    $pekerjaan = strtoupper($karyawanUser->pekerjaan ?? '');
-                    if (in_array($pekerjaan, ['HRD', 'IT'])) {
-                        $canApproveAll = true;
-                    }
-                }
-                if ($user->hasRole('super-admin') || $user->isSuperAdmin()) {
-                    $canApproveAll = true;
-                }
-
-                $rows = DB::table('absensis as a')
-                    ->leftJoin('karyawans as k', function ($join) {
-                        $join->on('a.karyawan_id', '=', 'k.id')
-                            ->orOn('a.nik', '=', 'k.nik');
-                    })
-                    ->select('a.*', 'k.nama_lengkap', 'k.divisi', 'k.pekerjaan')
-                    ->where('a.status', 'PERSETUJUAN')
-                    ->when(! $canApproveAll, function ($query) use ($userNik) {
-                        $query->where('k.nik_supervisor', $userNik);
-                    })
-                    ->orderBy('a.waktu', 'desc')
-                    ->get();
+                abort_unless(auth()->user()->can('approval-absensi-view'), 403);
+                $rows = \App\Services\AttendanceApprovalAccess::pendingQuery(auth()->user())
+                    ->orderBy('a.waktu', 'desc')->get();
 
                 return response()->json($rows);
             });
 
             Route::get('/admin/pending-permissions', function () {
                 $user = auth()->user();
-                $karyawanUser = $user->karyawan;
-
-                $canApproveAll = false;
-                $userNik = null;
-                if ($karyawanUser) {
-                    $userNik = $karyawanUser->nik;
-                    $pekerjaan = strtoupper($karyawanUser->pekerjaan ?? '');
-                    if (in_array($pekerjaan, ['HRD', 'IT'])) {
-                        $canApproveAll = true;
-                    }
-                }
-                if ($user->hasRole('super-admin') || $user->isSuperAdmin()) {
-                    $canApproveAll = true;
-                }
+                abort_unless($user->can('approval-absensi-view'), 403);
 
                 $cutis = DB::table('cutis')
                     ->leftJoin('karyawans', 'cutis.karyawan_id', '=', 'karyawans.id')
                     ->whereIn('cutis.status', ['PENDING', 'Pending', 'pending', 'Menunggu Persetujuan', 'Menunggu', 'menunggu', 'Pending SPV', 'PENDING SPV', 'Pending HRD', 'PENDING HRD'])
-                    ->when(! $canApproveAll, function ($query) use ($userNik) {
-                        $query->where('karyawans.nik_supervisor', $userNik);
-                    })
+                    ->tap(fn ($query) => \App\Services\AttendanceApprovalAccess::scopeEmployee($query, $user))
                     ->select(
                         'cutis.id',
                         'cutis.karyawan_id',
@@ -861,9 +823,7 @@ Route::middleware([
                 $lupas = DB::table('persetujuan_absensi_lupas')
                     ->leftJoin('karyawans', 'persetujuan_absensi_lupas.karyawan_id', '=', 'karyawans.id')
                     ->whereIn('persetujuan_absensi_lupas.status', ['pending'])
-                    ->when(! $canApproveAll, function ($query) use ($userNik) {
-                        $query->where('karyawans.nik_supervisor', $userNik);
-                    })
+                    ->tap(fn ($query) => \App\Services\AttendanceApprovalAccess::scopeEmployee($query, $user))
                     ->select(
                         'persetujuan_absensi_lupas.id',
                         'persetujuan_absensi_lupas.karyawan_id',
@@ -883,11 +843,12 @@ Route::middleware([
                     );
 
                 $rows = DB::table('permohonan_izins')
-                    ->leftJoin('karyawans', 'permohonan_izins.nik', '=', 'karyawans.nik')
-                    ->whereIn('permohonan_izins.status', ['PENDING', 'Pending', 'pending', 'Menunggu Persetujuan', 'Menunggu', 'menunggu', 'Pending SPV', 'PENDING SPV', 'Pending HRD', 'PENDING HRD'])
-                    ->when(! $canApproveAll, function ($query) use ($userNik) {
-                        $query->where('karyawans.nik_supervisor', $userNik);
+                    ->leftJoin('karyawans', function ($join) {
+                        $join->on('permohonan_izins.karyawan_id', '=', 'karyawans.id')
+                            ->orWhere(fn ($query) => $query->whereNull('permohonan_izins.karyawan_id')->whereColumn('permohonan_izins.nik', 'karyawans.nik'));
                     })
+                    ->whereIn('permohonan_izins.status', ['PENDING', 'Pending', 'pending', 'Menunggu Persetujuan', 'Menunggu', 'menunggu', 'Pending SPV', 'PENDING SPV', 'Pending HRD', 'PENDING HRD'])
+                    ->tap(fn ($query) => \App\Services\AttendanceApprovalAccess::scopeEmployee($query, $user))
                     ->select(
                         'permohonan_izins.id',
                         'permohonan_izins.karyawan_id',
@@ -927,20 +888,7 @@ Route::middleware([
 
             Route::get('/admin/history-permissions', function () {
                 $user = auth()->user();
-                $karyawanUser = $user->karyawan;
-
-                $canApproveAll = false;
-                $userNik = null;
-                if ($karyawanUser) {
-                    $userNik = $karyawanUser->nik;
-                    $pekerjaan = strtoupper($karyawanUser->pekerjaan ?? '');
-                    if (in_array($pekerjaan, ['HRD', 'IT'])) {
-                        $canApproveAll = true;
-                    }
-                }
-                if ($user->hasRole('super-admin') || $user->isSuperAdmin()) {
-                    $canApproveAll = true;
-                }
+                abort_unless($user->can('approval-absensi-view'), 403);
 
                 $filter = request('filter_jenis');
                 $queries = collect();
@@ -950,9 +898,7 @@ Route::middleware([
                         DB::table('cutis')
                             ->leftJoin('karyawans', 'cutis.karyawan_id', '=', 'karyawans.id')
                             ->whereNotIn('cutis.status', ['PENDING', 'Pending', 'pending', 'Menunggu Persetujuan', 'Menunggu', 'menunggu', 'Pending SPV', 'PENDING SPV', 'Pending HRD', 'PENDING HRD'])
-                            ->when(! $canApproveAll, function ($query) use ($userNik) {
-                                $query->where('karyawans.nik_supervisor', $userNik);
-                            })
+                            ->tap(fn ($query) => \App\Services\AttendanceApprovalAccess::scopeEmployee($query, $user))
                             ->select(
                                 'cutis.id',
                                 'cutis.karyawan_id',
@@ -978,9 +924,7 @@ Route::middleware([
                         DB::table('persetujuan_absensi_lupas')
                             ->leftJoin('karyawans', 'persetujuan_absensi_lupas.karyawan_id', '=', 'karyawans.id')
                             ->whereNotIn('persetujuan_absensi_lupas.status', ['pending'])
-                            ->when(! $canApproveAll, function ($query) use ($userNik) {
-                                $query->where('karyawans.nik_supervisor', $userNik);
-                            })
+                            ->tap(fn ($query) => \App\Services\AttendanceApprovalAccess::scopeEmployee($query, $user))
                             ->select(
                                 'persetujuan_absensi_lupas.id',
                                 'persetujuan_absensi_lupas.karyawan_id',
@@ -1003,11 +947,12 @@ Route::middleware([
 
                 if (! $filter || ! in_array($filter, ['cuti', 'lupa', 'lembur'])) {
                     $izinQuery = DB::table('permohonan_izins')
-                        ->leftJoin('karyawans', 'permohonan_izins.nik', '=', 'karyawans.nik')
+                        ->leftJoin('karyawans', function ($join) {
+                        $join->on('permohonan_izins.karyawan_id', '=', 'karyawans.id')
+                            ->orWhere(fn ($query) => $query->whereNull('permohonan_izins.karyawan_id')->whereColumn('permohonan_izins.nik', 'karyawans.nik'));
+                    })
                         ->whereNotIn('permohonan_izins.status', ['PENDING', 'Pending', 'pending', 'Menunggu Persetujuan', 'Menunggu', 'menunggu', 'Pending SPV', 'PENDING SPV', 'Pending HRD', 'PENDING HRD'])
-                        ->when(! $canApproveAll, function ($query) use ($userNik) {
-                            $query->where('karyawans.nik_supervisor', $userNik);
-                        })
+                        ->tap(fn ($query) => \App\Services\AttendanceApprovalAccess::scopeEmployee($query, $user))
                         ->select(
                             'permohonan_izins.id',
                             'permohonan_izins.karyawan_id',
@@ -1037,9 +982,7 @@ Route::middleware([
                         DB::table('persetujuan_absensi_lemburs')
                             ->leftJoin('karyawans', 'persetujuan_absensi_lemburs.karyawan_id', '=', 'karyawans.id')
                             ->whereNotIn('persetujuan_absensi_lemburs.status', ['pending'])
-                            ->when(! $canApproveAll, function ($query) use ($userNik) {
-                                $query->where('karyawans.nik_supervisor', $userNik);
-                            })
+                            ->tap(fn ($query) => \App\Services\AttendanceApprovalAccess::scopeEmployee($query, $user))
                             ->select(
                                 'persetujuan_absensi_lemburs.id',
                                 'persetujuan_absensi_lemburs.karyawan_id',
@@ -1084,6 +1027,7 @@ Route::middleware([
 
             Route::post('/attendance/approve', function (\Illuminate\Http\Request $request) {
                 $data = $request->validate(['attendance_id' => 'required|integer']);
+                \App\Services\AttendanceApprovalAccess::authorizePending(auth()->user(), (int) $data['attendance_id']);
 
                 $updateData = [
                     'status' => 'HADIR',
@@ -1097,13 +1041,14 @@ Route::middleware([
                     $updateData['admin_lampiran'] = '/uploads/admin_attachments/'.$filename;
                 }
 
-                DB::table('absensis')->where('id', $data['attendance_id'])->update($updateData);
+                abort_if(DB::table('absensis')->where('id', $data['attendance_id'])->where('status', 'PERSETUJUAN')->update($updateData) === 0, 409, 'Permintaan ini sudah diproses.');
 
                 return response()->json(['message' => 'Absensi berhasil disetujui, status berubah menjadi HADIR.']);
             });
 
             Route::post('/attendance/reject', function (\Illuminate\Http\Request $request) {
                 $data = $request->validate(['attendance_id' => 'required|integer']);
+                \App\Services\AttendanceApprovalAccess::authorizePending(auth()->user(), (int) $data['attendance_id']);
 
                 $updateData = [
                     'status' => 'DITOLAK',
@@ -1117,166 +1062,168 @@ Route::middleware([
                     $updateData['admin_lampiran'] = '/uploads/admin_attachments/'.$filename;
                 }
 
-                DB::table('absensis')->where('id', $data['attendance_id'])->update($updateData);
+                abort_if(DB::table('absensis')->where('id', $data['attendance_id'])->where('status', 'PERSETUJUAN')->update($updateData) === 0, 409, 'Permintaan ini sudah diproses.');
 
                 return response()->json(['message' => 'Absensi berhasil ditolak, status berubah menjadi DITOLAK.']);
             });
 
             Route::post('/admin/permissions/approve', function (\Illuminate\Http\Request $request) {
-                $data = $request->validate([
-                    'permission_id' => 'required|integer',
-                    'tabel_sumber' => 'nullable|string',
-                ]);
+                return DB::transaction(function () use ($request) {
+                    $data = $request->validate([
+                        'permission_id' => 'required|integer',
+                        'tabel_sumber' => ['nullable', \Illuminate\Validation\Rule::in(\App\Services\AttendanceApprovalAccess::PERMISSION_TABLES)],
+                    ]);
 
-                $table = $data['tabel_sumber'] ?? 'permohonan_izins';
+                    $table = $data['tabel_sumber'] ?? 'permohonan_izins';
+                    $permission = \App\Services\AttendanceApprovalAccess::authorizePermission(auth()->user(), $table, (int) $data['permission_id']);
 
-                $permission = DB::table($table)->where('id', $data['permission_id'])->first();
-                if (! $permission) {
-                    return response()->json(['error' => 'Permohonan tidak ditemukan.'], 404);
-                }
 
-                // Jika permohonan sebelumnya belum APPROVED dan jenisnya adalah tahunan
-                $jenis = $table === 'cutis' ? $permission->jenis_cuti : ($table === 'persetujuan_absensi_lupas' ? $permission->tipe_absen : $permission->jenis_izin);
-                if (strtoupper($permission->status) !== 'APPROVED' && strtolower((string) $jenis) === 'tahunan') {
-                    $karyawan_id = $permission->karyawan_id;
-                    $tahun = date('Y', strtotime($permission->tanggal_mulai));
+                    // Jika permohonan sebelumnya belum APPROVED dan jenisnya adalah tahunan
+                    $jenis = $table === 'cutis' ? $permission->jenis_cuti : ($table === 'persetujuan_absensi_lupas' ? $permission->tipe_absen : $permission->jenis_izin);
+                    if (strtoupper($permission->status) !== 'APPROVED' && strtolower((string) $jenis) === 'tahunan') {
+                        $karyawan_id = $permission->karyawan_id;
+                        $tahun = date('Y', strtotime($permission->tanggal_mulai));
 
-                    $start = \Carbon\Carbon::parse($permission->tanggal_mulai)->startOfDay();
-                    $end = \Carbon\Carbon::parse($permission->tanggal_selesai)->startOfDay();
-                    $diffDays = $start->diffInDays($end) + 1;
+                        $start = \Carbon\Carbon::parse($permission->tanggal_mulai)->startOfDay();
+                        $end = \Carbon\Carbon::parse($permission->tanggal_selesai)->startOfDay();
+                        $diffDays = $start->diffInDays($end) + 1;
 
-                    $saldo = \App\Models\SaldoCuti::where('karyawan_id', $karyawan_id)
-                        ->where('tahun', $tahun)
-                        ->first();
-
-                    if ($saldo) {
-                        $saldo->cuti_terpakai += $diffDays;
-                        $saldo->sisa_cuti = $saldo->total_cuti - $saldo->cuti_terpakai;
-                        $saldo->save();
-                    } else {
-                        \App\Models\SaldoCuti::create([
-                            'karyawan_id' => $karyawan_id,
-                            'tahun' => $tahun,
-                            'total_cuti' => 12,
-                            'cuti_terpakai' => $diffDays,
-                            'sisa_cuti' => 12 - $diffDays,
-                        ]);
-                    }
-                }
-
-                $updateData = [
-                    'status' => $table === 'persetujuan_absensi_lupas' ? 'approved' : 'APPROVED',
-                    'updated_at' => now(),
-                ];
-
-                if ($request->hasFile('admin_lampiran')) {
-                    $file = $request->file('admin_lampiran');
-                    $filename = time().'_approve_izin_'.uniqid().'.'.$file->getClientOriginalExtension();
-                    $file->move(public_path('uploads/admin_attachments'), $filename);
-                    $updateData['admin_lampiran'] = '/uploads/admin_attachments/'.$filename;
-                }
-
-                DB::table($table)->where('id', $data['permission_id'])->update($updateData);
-
-                // SYNC KE ABSENSI UNTUK LUPA ABSEN & LEMBUR
-                $karyawan = \App\Models\Karyawan::find($permission->karyawan_id);
-                if ($karyawan && strtoupper($permission->status) !== 'APPROVED' && $permission->status !== 'approved') {
-                    if ($table === 'persetujuan_absensi_lupas') {
-                        $waktuDateTime = \Carbon\Carbon::parse($permission->tanggal)->format('Y-m-d').' '.\Carbon\Carbon::parse($permission->waktu)->format('H:i:s');
-
-                        $tanggalAbsen = \Carbon\Carbon::parse($permission->tanggal);
-                        $startDateObj = $tanggalAbsen->copy()->setTime(6, 0, 0);
-                        $endDateObj = $tanggalAbsen->copy()->addDays(1)->setTime(5, 59, 59);
-
-                        // Mapping tipe absen ke format absensis yang standar
-                        $mappedTipe = $permission->tipe_absen;
-                        if (strtolower($mappedTipe) === 'mulai lembur') {
-                            $mappedTipe = 'lembur_masuk';
-                        } elseif (strtolower($mappedTipe) === 'selesai lembur') {
-                            $mappedTipe = 'lembur_pulang';
-                        } elseif (strtolower($mappedTipe) === 'check in') {
-                            $mappedTipe = 'masuk';
-                        } elseif (strtolower($mappedTipe) === 'pulang') {
-                            $mappedTipe = 'pulang';
-                        }
-
-                        $existingLog = \App\Models\Absensi::where('nik', $karyawan->nik)
-                            ->where('tipe', $mappedTipe)
-                            ->whereBetween('waktu', [$startDateObj, $endDateObj])
+                        $saldo = \App\Models\SaldoCuti::where('karyawan_id', $karyawan_id)
+                            ->where('tahun', $tahun)
                             ->first();
 
-                        if ($existingLog) {
-                            $existingLog->update([
-                                'waktu' => $waktuDateTime,
-                                'keterangan' => 'Lupa Absen: '.$permission->alasan,
-                                'status' => 'Valid',
-                                'device' => 'Manual Approval',
-                            ]);
+                        if ($saldo) {
+                            $saldo->cuti_terpakai += $diffDays;
+                            $saldo->sisa_cuti = $saldo->total_cuti - $saldo->cuti_terpakai;
+                            $saldo->save();
                         } else {
-                            \App\Models\Absensi::create([
-                                'karyawan_id' => $karyawan->id,
-                                'nik' => $karyawan->nik,
-                                'waktu' => $waktuDateTime,
-                                'tipe' => $mappedTipe,
-                                'keterangan' => 'Lupa Absen: '.$permission->alasan,
-                                'status' => 'Valid',
-                                'device' => 'Manual Approval',
+                            \App\Models\SaldoCuti::create([
+                                'karyawan_id' => $karyawan_id,
+                                'tahun' => $tahun,
+                                'total_cuti' => 12,
+                                'cuti_terpakai' => $diffDays,
+                                'sisa_cuti' => 12 - $diffDays,
                             ]);
                         }
-                    } elseif ($table === 'persetujuan_absensi_lemburs') {
-                        $waktuMasuk = \Carbon\Carbon::parse($permission->tanggal)->setTimeFromTimeString($permission->jam_mulai);
-                        $waktuPulang = \Carbon\Carbon::parse($permission->tanggal)->setTimeFromTimeString($permission->jam_selesai);
+                    }
 
-                        if ($waktuPulang->lt($waktuMasuk)) {
-                            $waktuPulang->addDay();
-                        }
+                    $updateData = [
+                        'status' => $table === 'persetujuan_absensi_lupas' ? 'approved' : 'APPROVED',
+                        'updated_at' => now(),
+                    ];
 
-                        \App\Models\Absensi::create([
-                            'karyawan_id' => $karyawan->id,
-                            'nik' => $karyawan->nik ?? '-',
-                            'waktu' => $waktuMasuk,
-                            'tipe' => 'lembur_masuk',
-                            'keterangan' => "Disetujui dari form lembur: {$permission->keterangan}",
-                        ]);
+                    if ($request->hasFile('admin_lampiran')) {
+                        $file = $request->file('admin_lampiran');
+                        $filename = time().'_approve_izin_'.uniqid().'.'.$file->getClientOriginalExtension();
+                        $file->move(public_path('uploads/admin_attachments'), $filename);
+                        $updateData['admin_lampiran'] = '/uploads/admin_attachments/'.$filename;
+                    }
 
-                        if ($permission->jam_selesai) {
+                    DB::table($table)->where('id', $data['permission_id'])->update($updateData);
+
+                    // SYNC KE ABSENSI UNTUK LUPA ABSEN & LEMBUR
+                    $karyawan = \App\Models\Karyawan::find($permission->karyawan_id);
+                    if ($karyawan && strtoupper($permission->status) !== 'APPROVED' && $permission->status !== 'approved') {
+                        if ($table === 'persetujuan_absensi_lupas') {
+                            $waktuDateTime = \Carbon\Carbon::parse($permission->tanggal)->format('Y-m-d').' '.\Carbon\Carbon::parse($permission->waktu)->format('H:i:s');
+
+                            $tanggalAbsen = \Carbon\Carbon::parse($permission->tanggal);
+                            $startDateObj = $tanggalAbsen->copy()->setTime(6, 0, 0);
+                            $endDateObj = $tanggalAbsen->copy()->addDays(1)->setTime(5, 59, 59);
+
+                            // Mapping tipe absen ke format absensis yang standar
+                            $mappedTipe = $permission->tipe_absen;
+                            if (strtolower($mappedTipe) === 'mulai lembur') {
+                                $mappedTipe = 'lembur_masuk';
+                            } elseif (strtolower($mappedTipe) === 'selesai lembur') {
+                                $mappedTipe = 'lembur_pulang';
+                            } elseif (strtolower($mappedTipe) === 'check in') {
+                                $mappedTipe = 'masuk';
+                            } elseif (strtolower($mappedTipe) === 'pulang') {
+                                $mappedTipe = 'pulang';
+                            }
+
+                            $existingLog = \App\Models\Absensi::where('nik', $karyawan->nik)
+                                ->where('tipe', $mappedTipe)
+                                ->whereBetween('waktu', [$startDateObj, $endDateObj])
+                                ->first();
+
+                            if ($existingLog) {
+                                $existingLog->update([
+                                    'waktu' => $waktuDateTime,
+                                    'keterangan' => 'Lupa Absen: '.$permission->alasan,
+                                    'status' => 'Valid',
+                                    'device' => 'Manual Approval',
+                                ]);
+                            } else {
+                                \App\Models\Absensi::create([
+                                    'karyawan_id' => $karyawan->id,
+                                    'nik' => $karyawan->nik,
+                                    'waktu' => $waktuDateTime,
+                                    'tipe' => $mappedTipe,
+                                    'keterangan' => 'Lupa Absen: '.$permission->alasan,
+                                    'status' => 'Valid',
+                                    'device' => 'Manual Approval',
+                                ]);
+                            }
+                        } elseif ($table === 'persetujuan_absensi_lemburs') {
+                            $waktuMasuk = \Carbon\Carbon::parse($permission->tanggal)->setTimeFromTimeString($permission->jam_mulai);
+                            $waktuPulang = \Carbon\Carbon::parse($permission->tanggal)->setTimeFromTimeString($permission->jam_selesai);
+
+                            if ($waktuPulang->lt($waktuMasuk)) {
+                                $waktuPulang->addDay();
+                            }
+
                             \App\Models\Absensi::create([
                                 'karyawan_id' => $karyawan->id,
                                 'nik' => $karyawan->nik ?? '-',
-                                'waktu' => $waktuPulang,
-                                'tipe' => 'lembur_pulang',
+                                'waktu' => $waktuMasuk,
+                                'tipe' => 'lembur_masuk',
                                 'keterangan' => "Disetujui dari form lembur: {$permission->keterangan}",
                             ]);
+
+                            if ($permission->jam_selesai) {
+                                \App\Models\Absensi::create([
+                                    'karyawan_id' => $karyawan->id,
+                                    'nik' => $karyawan->nik ?? '-',
+                                    'waktu' => $waktuPulang,
+                                    'tipe' => 'lembur_pulang',
+                                    'keterangan' => "Disetujui dari form lembur: {$permission->keterangan}",
+                                ]);
+                            }
                         }
                     }
-                }
 
-                return response()->json(['message' => 'Permohonan berhasil disetujui.']);
+                    return response()->json(['message' => 'Permohonan berhasil disetujui.']);
+                });
             });
 
             Route::post('/admin/permissions/reject', function (\Illuminate\Http\Request $request) {
-                $data = $request->validate([
-                    'permission_id' => 'required|integer',
-                    'tabel_sumber' => 'nullable|string',
-                ]);
+                return DB::transaction(function () use ($request) {
+                    $data = $request->validate([
+                        'permission_id' => 'required|integer',
+                        'tabel_sumber' => ['nullable', \Illuminate\Validation\Rule::in(\App\Services\AttendanceApprovalAccess::PERMISSION_TABLES)],
+                    ]);
 
-                $table = $data['tabel_sumber'] ?? 'permohonan_izins';
+                    $table = $data['tabel_sumber'] ?? 'permohonan_izins';
+                    $permission = \App\Services\AttendanceApprovalAccess::authorizePermission(auth()->user(), $table, (int) $data['permission_id']);
 
-                $updateData = [
-                    'status' => $table === 'persetujuan_absensi_lupas' ? 'rejected' : 'REJECTED',
-                    'updated_at' => now(),
-                ];
+                    $updateData = [
+                        'status' => $table === 'persetujuan_absensi_lupas' ? 'rejected' : 'REJECTED',
+                        'updated_at' => now(),
+                    ];
 
-                if ($request->hasFile('admin_lampiran')) {
-                    $file = $request->file('admin_lampiran');
-                    $filename = time().'_reject_izin_'.uniqid().'.'.$file->getClientOriginalExtension();
-                    $file->move(public_path('uploads/admin_attachments'), $filename);
-                    $updateData['admin_lampiran'] = '/uploads/admin_attachments/'.$filename;
-                }
+                    if ($request->hasFile('admin_lampiran')) {
+                        $file = $request->file('admin_lampiran');
+                        $filename = time().'_reject_izin_'.uniqid().'.'.$file->getClientOriginalExtension();
+                        $file->move(public_path('uploads/admin_attachments'), $filename);
+                        $updateData['admin_lampiran'] = '/uploads/admin_attachments/'.$filename;
+                    }
 
-                DB::table($table)->where('id', $data['permission_id'])->update($updateData);
+                    DB::table($table)->where('id', $data['permission_id'])->update($updateData);
 
-                return response()->json(['message' => 'Permohonan ditolak.']);
+                    return response()->json(['message' => 'Permohonan ditolak.']);
+                });
             });
         });
 

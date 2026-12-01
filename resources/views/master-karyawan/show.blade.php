@@ -370,6 +370,10 @@
                 <p class="font-semibold text-gray-600">Supervisor</p>
                 <p class="text-gray-800">{{ $karyawan->supervisor ?? '-' }}</p>
             </div>
+            <div>
+                <p class="font-semibold text-gray-600">PIC Persetujuan Absensi</p>
+                <p class="text-gray-800">{{ $karyawan->picAbsensi ? $karyawan->picAbsensi->nama_lengkap.' ('.$karyawan->picAbsensi->nik.')' : 'Belum ditetapkan' }}</p>
+            </div>
 
             <div>
                 <p class="font-semibold text-gray-600">Kantor Cabang AYP</p>
