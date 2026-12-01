@@ -125,8 +125,26 @@ class DashboardController extends Controller
                 return $q->where('supir', request('supir'));
             })
             ->orderBy('tanggal_surat_jalan', 'desc')
-            ->paginate($perPage)
-            ->appends(request()->all());
+            ->get();
+
+        $driverService = app(\App\Services\DashboardDriverService::class);
+        $bongkarans = $driverService->bongkaran($hariIni);
+        $pendingBongkarans = $bongkarans->filter(fn ($sj) => ! $driverService->completed($sj, $hariIni));
+        $selectedBongkarans = $pendingBongkarans->filter(function ($sj) use ($supirNonAypNames) {
+            return ! request('supir') || (request('supir') === 'NON_AYP'
+                ? in_array($sj->supir, $supirNonAypNames) : $sj->supir === request('supir'));
+        });
+        $allPending = $suratJalanBelumTandaTerima->toBase()->concat($selectedBongkarans)
+            ->sortByDesc('tanggal_surat_jalan')->values();
+        $perPage = max(1, min(100, (int) $perPage));
+        $page = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
+        $suratJalanBelumTandaTerima = new \Illuminate\Pagination\LengthAwarePaginator(
+            $allPending->forPage($page, $perPage)->values(), $allPending->count(), $perPage, $page,
+            ['path' => request()->url(), 'query' => request()->query()]
+        );
+        $lastBongkaran = \App\Models\SuratJalanBongkaran::whereNotIn('status', ['cancelled', 'draft'])
+            ->whereDate('tanggal_surat_jalan', '<=', $hariIni)
+            ->select('supir', DB::raw('MAX(tanggal_surat_jalan) as last_date'))->groupBy('supir')->get()->keyBy('supir');
 
         // Rekap jumlah surat jalan per supir yang belum selesai approval pelabuhan
         $pendingTandaTerima = \App\Models\SuratJalan::leftJoin('uang_jalans', 'surat_jalans.id', '=', 'uang_jalans.surat_jalan_id')
@@ -140,6 +158,16 @@ class DashboardController extends Controller
             ->select('surat_jalans.supir', DB::raw('count(surat_jalans.id) as total'), DB::raw('MIN(uang_jalans.tanggal_uang_jalan) as oldest_uang_jalan'))
             ->groupBy('surat_jalans.supir')
             ->get();
+
+        $bongkaranCounts = $pendingBongkarans->groupBy('supir')->map(fn ($rows, $supir) => (object) [
+            'supir' => $supir, 'total' => $rows->count(),
+            'oldest_uang_jalan' => $rows->min(fn ($sj) => $sj->uangJalan?->tanggal_uang_jalan?->toDateString()),
+        ]);
+        $pendingTandaTerima = $pendingTandaTerima->toBase()->concat($bongkaranCounts)->groupBy('supir')
+            ->map(fn ($rows, $supir) => (object) [
+                'supir' => $supir, 'total' => $rows->sum('total'),
+                'oldest_uang_jalan' => $rows->pluck('oldest_uang_jalan')->filter()->min(),
+            ])->values();
 
         // Ambil semua supir Jakarta untuk melihat siapa yang tidak kerja
         $supirJakarta = DB::table('karyawans')
@@ -163,41 +191,13 @@ class DashboardController extends Controller
             ->get()
             ->keyBy('nama_panggilan');
 
-        // Rekap Mutasi Uang Jalan (Debit & Kredit) hanya dari siklus gantung terakhir (setelah saldo sempat 0)
-        $oldestUnsettledSubquery = DB::table('surat_jalans as sj')
-            ->join('uang_jalans as uj', 'sj.id', '=', 'uj.surat_jalan_id')
-            ->whereNotIn('sj.status', ['cancelled', 'draft'])
-            ->where('sj.status_pembayaran_uang_jalan', 'dibayar')
-            ->whereDate('sj.tanggal_surat_jalan', '<=', $hariIni)
-            ->whereNotExists(function ($q) use ($hariIni) {
-                $q->select(DB::raw(1))
-                    ->from('tanda_terimas as tt')
-                    ->whereColumn('tt.surat_jalan_id', 'sj.id')
-                    ->where('tt.approval_pelabuhan_status', 'approved')
-                    ->whereDate('tt.created_at', '<=', $hariIni);
-            })
-            ->select('sj.supir', DB::raw('MIN(DATE(uj.tanggal_uang_jalan)) as oldest_date'))
-            ->groupBy('sj.supir');
-
-        $mutasiAllDrivers = DB::table('uang_jalans')
-            ->join('surat_jalans', 'uang_jalans.surat_jalan_id', '=', 'surat_jalans.id')
-            ->joinSub($oldestUnsettledSubquery, 'ou', function ($join) {
-                $join->on('surat_jalans.supir', '=', 'ou.supir')
-                    ->whereColumn(DB::raw('DATE(uang_jalans.tanggal_uang_jalan)'), '>=', 'ou.oldest_date');
-            })
-            ->whereNotIn('surat_jalans.status', ['cancelled', 'draft'])
-            ->where('surat_jalans.status_pembayaran_uang_jalan', 'dibayar')
-            ->whereNull('uang_jalans.deleted_at')
-            ->select(
-                'surat_jalans.supir',
-                DB::raw("SUM(CASE WHEN DATE(uang_jalans.tanggal_uang_jalan) <= '{$hariIni->format('Y-m-d')}' THEN uang_jalans.jumlah_total ELSE 0 END) as total_debit"),
-                DB::raw("SUM(CASE WHEN DATE(uang_jalans.tanggal_uang_jalan) < '{$hariIni->format('Y-m-d')}' THEN uang_jalans.jumlah_total ELSE 0 END) as debit_sebelumnya"),
-                DB::raw("SUM(CASE WHEN DATE(uang_jalans.tanggal_uang_jalan) <= '{$hariIni->format('Y-m-d')}' AND EXISTS (SELECT 1 FROM tanda_terimas WHERE tanda_terimas.surat_jalan_id = surat_jalans.id AND tanda_terimas.approval_pelabuhan_status = 'approved' AND DATE(tanda_terimas.created_at) <= '{$hariIni->format('Y-m-d')}') THEN uang_jalans.jumlah_total ELSE 0 END) as total_kredit"),
-                DB::raw("SUM(CASE WHEN DATE(uang_jalans.tanggal_uang_jalan) < '{$hariIni->format('Y-m-d')}' AND EXISTS (SELECT 1 FROM tanda_terimas WHERE tanda_terimas.surat_jalan_id = surat_jalans.id AND tanda_terimas.approval_pelabuhan_status = 'approved' AND DATE(tanda_terimas.created_at) < '{$hariIni->format('Y-m-d')}') THEN uang_jalans.jumlah_total ELSE 0 END) as kredit_sebelumnya")
-            )
-            ->groupBy('surat_jalans.supir')
-            ->get()
-            ->keyBy('supir');
+        foreach ($supirJakarta as $nama => $data) {
+            $bDate = $lastBongkaran->get($nama)?->last_date;
+            if ($bDate && (! $data->terakhir_surat_jalan || $bDate > $data->terakhir_surat_jalan)) {
+                $data->terakhir_surat_jalan = $bDate;
+            }
+        }
+        $mutasiAllDrivers = $driverService->mutasi($hariIni);
 
         $rekapSupirBelumTandaTerima = collect();
 
@@ -271,7 +271,7 @@ class DashboardController extends Controller
                     'nama_lengkap' => $pending->supir,
                     'total' => $pending->total,
                     'oldest_uang_jalan' => $pending->oldest_uang_jalan,
-                    'terakhir_surat_jalan' => $lastSj,
+                    'terakhir_surat_jalan' => max($lastSj ?? '', $lastBongkaran->get($pending->supir)?->last_date ?? '') ?: null,
                     'is_jakarta' => false,
                     'is_customer' => false,
                     'is_vendor' => false,
@@ -315,7 +315,7 @@ class DashboardController extends Controller
                 'nama_lengkap' => 'SUPIR NON-AYP',
                 'total' => $totalPendingNonAyp,
                 'oldest_uang_jalan' => $oldestUjNonAyp,
-                'terakhir_surat_jalan' => $terakhirSjNonAyp,
+                'terakhir_surat_jalan' => max($terakhirSjNonAyp ?? '', $lastBongkaran->whereIn('supir', $supirNonAypNames)->max('last_date') ?? '') ?: null,
                 'is_jakarta' => false,
                 'is_customer' => false,
                 'is_vendor' => false,

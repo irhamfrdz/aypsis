@@ -364,7 +364,7 @@
                     <i class="fas fa-users mr-2 text-indigo-600"></i>
                     Rekap Supir Menunggu Approval Tanda Terima & Status Kerja
                 </h3>
-                <p class="text-xs text-indigo-600">Total {{ $rekapSupirBelumTandaTerima->sum('total') }} surat jalan belum disetujui di pelabuhan. Status warna juga menandakan berapa lama supir tidak mendapat Surat Jalan.</p>
+                <p class="text-xs text-indigo-600">Total {{ $rekapSupirBelumTandaTerima->sum('total') }} surat jalan muat/bongkaran belum selesai tanda terima. Status warna juga menandakan berapa lama supir tidak mendapat Surat Jalan.</p>
             </div>
             @if(request('supir'))
                 <a href="{{ route('dashboard', request()->except(['supir', 'page'])) }}" class="text-xs bg-white text-indigo-600 px-2 py-1 rounded border border-indigo-200 hover:bg-indigo-50 transition-colors">
@@ -495,7 +495,7 @@
                     <i class="fas fa-exclamation-circle mr-1 text-red-600"></i>
                     Surat Jalan Menunggu Approval Tanda Terima
                 </h3>
-                <p class="text-xs text-red-600">Daftar surat jalan yang tanda terimanya belum disetujui di pelabuhan (Sudah Bayar Uang Jalan)</p>
+                <p class="text-xs text-red-600">Surat jalan muat/bongkaran yang sudah dibayar uang jalannya dan belum selesai tanda terima.</p>
             </div>
             
             <form method="GET" action="{{ route('dashboard') }}" class="flex items-center gap-2">
@@ -542,6 +542,7 @@
                         <tr class="{{ $rowClass }} transition-colors duration-150">
                             <td class="px-3 py-2 whitespace-nowrap {{ $textClassPrimary }}">
                                 {{ $sj->no_surat_jalan }}
+                                @if($sj->dashboard_bongkaran)<span class="ml-1 text-xs text-indigo-600">Bongkaran</span>@endif
                                 @if($isLebihDari3Hari)
                                     <i class="fas fa-exclamation-triangle ml-1 text-red-500" title="Lebih dari 3 hari"></i>
                                 @endif
@@ -550,16 +551,16 @@
                                 {{ optional($sj->uangJalan)->tanggal_uang_jalan ? $sj->uangJalan->tanggal_uang_jalan->format('d/m/Y') : '-' }}
                             </td>
                             <td class="px-3 py-2 whitespace-nowrap {{ $textClassSecondary }}">
-                                {{ $sj->pengirimRelation->nama ?? $sj->pengirim }}
+                                {{ $sj->dashboard_bongkaran ? $sj->pengirim : ($sj->pengirimRelation->nama ?? $sj->pengirim) }}
                             </td>
                              <td class="px-3 py-2 whitespace-nowrap {{ $textClassSecondary }}">
-                                {{ $sj->tujuanPengirimanRelation->nama ?? $sj->order->tujuan_kirim ?? $sj->tujuan_pengiriman }}
+                                {{ $sj->dashboard_bongkaran ? $sj->tujuan_pengiriman : ($sj->tujuanPengirimanRelation->nama ?? $sj->order->tujuan_kirim ?? $sj->tujuan_pengiriman) }}
                             </td>
                             <td class="px-3 py-2 whitespace-nowrap {{ $textClassPrimary }}">
                                 {{ $sj->supir }}
                             </td>
                             <td class="px-3 py-2 whitespace-nowrap text-center">
-                                <a href="{{ route('surat-jalan.show', $sj->id) }}" class="text-blue-600 hover:text-blue-900 text-xs font-medium">
+                                <a href="{{ route($sj->dashboard_bongkaran ? 'surat-jalan-bongkaran.show' : 'surat-jalan.show', $sj->id) }}" class="text-blue-600 hover:text-blue-900 text-xs font-medium">
                                     Detail
                                 </a>
                             </td>
@@ -567,7 +568,7 @@
                     @empty
                         <tr>
                             <td colspan="6" class="px-3 py-4 text-center text-gray-500 italic">
-                                Semua surat jalan sudah disetujui di pelabuhan.
+                                Semua surat jalan sudah selesai tanda terima.
                             </td>
                         </tr>
                     @endforelse
