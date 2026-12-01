@@ -92,9 +92,17 @@
             return;
         }
         status.textContent = 'Memuat pilihan kontainer RC...';
+        const locations = [...new Set([...section.querySelectorAll('.pelindo-lokasi-select')].map(select => select.value).filter(Boolean))];
+        if (locations.length !== 1) {
+            status.textContent = 'Pilih satu lokasi tagihan sebelum menambahkan RC.';
+            guard.setCustomValidity(status.textContent);
+            return;
+        }
+        const tier = locations[0] === 'Tanjung Pinang' ? 'masa 1' : 'masa 1b';
         const url = new URL(pelindoRcUrl, window.location.origin);
         url.searchParams.set('kapal', kapal);
         url.searchParams.set('voyage', voyage);
+        url.searchParams.set('lokasi', locations[0]);
         try {
             const response = await fetch(url, { headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error('Pilihan kontainer RC tidak dapat dimuat.');
@@ -104,7 +112,7 @@
             const available = (data.containers || []).some(container => !container.error);
             guard.setCustomValidity(available ? '' : 'Tidak ada kontainer dengan tarif RC yang tersedia. Hapus Tagihan RC untuk melanjutkan.');
             addButton.disabled = !available;
-            status.textContent = available ? 'Pilih kontainer yang akan dikenakan biaya RC.' : 'Tidak ada kontainer dengan tarif masa 1b yang tersedia pada kapal/voyage ini.';
+            status.textContent = available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
             (previous.length ? previous : ['']).forEach(value => addPelindoRcRow(section, value));
         } catch (error) {
             if (panel.dataset.requestId === requestId) {
@@ -664,6 +672,10 @@
             resetPelindoJumlah(tagihan);
             const section = tagihan.closest('.pelindo-section');
             if (!section.querySelector('.pelindo-penumpukan-panel').classList.contains('hidden')) loadPelindoPenumpukan(section);
+            if (!section.querySelector('.pelindo-rc-panel').classList.contains('hidden')) {
+                const selected = [...section.querySelectorAll('.pelindo-rc-select')].map(select => select.value).filter(Boolean);
+                loadPelindoRc(section, selected);
+            }
         } else if (event.target.matches('.pelindo-barang-select')) {
             const row = event.target.closest('.pelindo-barang-row');
             delete row.dataset.autoBarang;

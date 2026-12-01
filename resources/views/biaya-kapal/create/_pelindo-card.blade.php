@@ -43,7 +43,7 @@
             <h5 class="text-sm font-semibold text-gray-800">Tagihan RC</h5>
             <button type="button" class="pelindo-remove-rc text-sm text-red-600 hover:text-red-800">Hapus Tagihan RC</button>
         </div>
-        <p class="mt-2 text-xs text-gray-500">Pilih kontainer sesuai kapal dan voyage. Biaya RC memakai tarif masa 1b Jakarta, satu kali per kontainer.</p>
+        <p class="mt-2 text-xs text-gray-500">Pilih kontainer sesuai kapal dan voyage. Biaya RC memakai tarif masa 1b Jakarta atau masa 1 Tanjung Pinang sesuai lokasi, satu kali per kontainer.</p>
         <p class="pelindo-rc-status mt-2 text-xs text-gray-600" role="status"></p>
         <label class="sr-only">Status pemuatan RC<select class="pelindo-rc-guard" disabled><option value="1">Siap</option></select></label>
         <div class="pelindo-rc-rows mt-3 space-y-2"></div>

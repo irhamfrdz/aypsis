@@ -270,11 +270,12 @@ class BiayaKapalController extends Controller
                     array_push($pelindoDetailsToSave, ...$quote['lines']);
                 }
                 if (! empty($section['rc'])) {
-                    if (collect($section['tagihans'])->contains(fn ($tagihan) => $tagihan['lokasi'] !== 'Jakarta')) {
-                        throw ValidationException::withMessages(["pelindo_sections.$index.rc" => 'Tagihan RC menggunakan tarif masa 1b lokasi Jakarta.']);
+                    $rcLocations = collect($section['tagihans'])->pluck('lokasi')->unique()->values();
+                    if ($rcLocations->count() !== 1 || ! in_array($rcLocations->first(), ['Jakarta', 'Tanjung Pinang'], true)) {
+                        throw ValidationException::withMessages(["pelindo_sections.$index.rc" => 'Pilih satu lokasi RC: Jakarta atau Tanjung Pinang.']);
                     }
                     try {
-                        $rc = app(\App\Services\PelindoRcService::class)->quote($section['kapal'], $section['voyage'], $section['rc']);
+                        $rc = app(\App\Services\PelindoRcService::class)->quote($section['kapal'], $section['voyage'], $section['rc'], $rcLocations->first());
                     } catch (ValidationException $e) {
                         throw ValidationException::withMessages(["pelindo_sections.$index.rc" => $e->validator->errors()->first()]);
                     }
@@ -459,9 +460,9 @@ class BiayaKapalController extends Controller
 
     public function getPelindoRc(Request $request)
     {
-        $data = $request->validate(['kapal' => 'required|string|max:255', 'voyage' => 'required|string|max:255']);
+        $data = $request->validate(['kapal' => 'required|string|max:255', 'voyage' => 'required|string|max:255', 'lokasi' => 'nullable|in:Jakarta,Tanjung Pinang']);
 
-        return response()->json(['containers' => app(\App\Services\PelindoRcService::class)->containers($data['kapal'], $data['voyage'])]);
+        return response()->json(['containers' => app(\App\Services\PelindoRcService::class)->containers($data['kapal'], $data['voyage'], $data['lokasi'] ?? 'Jakarta')]);
     }
 
     /**
