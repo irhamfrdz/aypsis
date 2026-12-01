@@ -372,30 +372,7 @@ class BiayaBensinController extends Controller
      */
     public function destroy(Request $request, string $id)
     {
-        DB::transaction(function () use ($id, $request) {
-            $item = BiayaBensin::lockForUpdate()->findOrFail($id);
-            $oldValues = $item->toArray();
-
-            if (filled($item->nomor_kartu)) {
-                app(BiayaBensinCardService::class)->removeUsage($item, $item->nomor_kartu);
-            }
-            $item->delete();
-
-            AuditLog::create([
-                'user_id' => Auth::id(),
-                'user_name' => Auth::user()->name,
-                'auditable_type' => 'App\Models\BiayaBensin',
-                'auditable_id' => $id,
-                'action' => 'deleted',
-                'module' => 'biaya_bensin',
-                'description' => 'Menghapus data biaya bensin',
-                'old_values' => $oldValues,
-                'new_values' => null,
-                'ip_address' => $request->ip(),
-                'user_agent' => $request->userAgent(),
-                'url' => $request->fullUrl(),
-            ]);
-        });
+        app(BiayaBensinCardService::class)->deleteExpense((int) $id, $request);
 
         return redirect()->route('biaya-bensin.index')->with('success', 'Biaya bensin berhasil dihapus.');
     }

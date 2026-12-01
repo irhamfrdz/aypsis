@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Controllers\MasterKartuBensinBatamController;
+use App\Http\Controllers\BiayaBensinController;
 use App\Models\BiayaBensin;
 use App\Models\MasterKartuBensinBatam;
 use App\Services\BiayaBensinCardService;
@@ -48,27 +49,80 @@ class BiayaBensinCardAdjustmentTest extends TestCase
             $table->string('auditable_type');
             $table->unsignedBigInteger('auditable_id');
             $table->string('action');
+            $table->unsignedBigInteger('user_id')->nullable();
+            foreach (['user_name', 'module', 'description', 'old_values', 'ip_address', 'user_agent', 'url'] as $column) {
+                $table->text($column)->nullable();
+            }
             $table->json('new_values')->nullable();
             $table->timestamp('created_at')->nullable();
         });
         // nomor_transaksi is deliberately absent: it is an accessor on BiayaBensin.
-        Schema::create('biaya_bensin', fn (Blueprint $table) => $table->id());
+        Schema::create('biaya_bensin', function (Blueprint $table) {
+            $table->id();
+            $table->string('nomor_kartu')->nullable();
+        });
     }
 
-    public function test_history_delete_checks_bbs_id_and_preserves_linked_expense_and_balance(): void
+    public function test_history_delete_removes_linked_expense_and_rebases_balance_once(): void
     {
-        DB::table('biaya_bensin')->insert(['id' => 14]);
-        $card = $this->card('LINKED', 70000);
+        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => 'LINKED']);
+        $card = $this->card('LINKED', 60000);
         $history = $this->history($card, 'BBS-000014', 'berkurang', 30000, 100000, 70000);
+        $later = $this->history($card, 'BBS-000015', 'berkurang', 10000, 70000, 60000);
 
+        MasterKartuBensinBatam::withoutEvents(fn () =>
+            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $history->id)
+        );
+        $this->assertDatabaseMissing('biaya_bensin', ['id' => 14]);
+        $this->assertDatabaseMissing('master_kartu_bensin_batam_histories', ['id' => $history->id]);
+        $this->assertSame('90000.00', $card->fresh()->saldo);
+        $this->assertSame('100000.00', $later->fresh()->saldo_sebelum);
+        $this->assertSame('90000.00', $later->fresh()->saldo_sesudah);
+        $this->assertDatabaseHas('audit_logs', ['auditable_type' => BiayaBensin::class, 'auditable_id' => 14, 'action' => 'deleted']);
+    }
+
+    public function test_history_delete_rolls_back_when_balance_is_inconsistent(): void
+    {
+        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => 'BROKEN']);
+        $card = $this->card('BROKEN', 60000);
+        $history = $this->history($card, 'BBS-000014', 'berkurang', 30000, 100000, 70000);
         try {
             (new MasterKartuBensinBatamController)->destroyHistory($card->id, $history->id);
-            $this->fail('Linked fuel usage must not be deleted through card history.');
+            $this->fail('An inconsistent card balance must prevent deletion.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('tidak cocok', $e->getMessage());
+        }
+        $this->assertDatabaseHas('biaya_bensin', ['id' => 14]);
+        $this->assertDatabaseHas('master_kartu_bensin_batam_histories', ['id' => $history->id]);
+        $this->assertSame('60000.00', $card->fresh()->saldo);
+    }
+
+    public function test_expense_page_uses_the_same_deletion_and_restores_card_balance(): void
+    {
+        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => 'DIRECT']);
+        $card = $this->card('DIRECT', 70000);
+        $this->history($card, 'BBS-000014', 'berkurang', 30000, 100000, 70000);
+        $response = MasterKartuBensinBatam::withoutEvents(fn () =>
+            (new BiayaBensinController)->destroy(\Illuminate\Http\Request::create('/biaya-bensin/14', 'DELETE'), '14')
+        );
+        $this->assertSame(route('biaya-bensin.index'), $response->getTargetUrl());
+        $this->assertDatabaseMissing('biaya_bensin', ['id' => 14]);
+        $this->assertSame(0, $card->histories()->count());
+        $this->assertSame('100000.00', $card->fresh()->saldo);
+    }
+
+    public function test_history_cannot_delete_an_expense_from_a_different_card(): void
+    {
+        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => 'OTHER']);
+        $card = $this->card('LINKED', 70000);
+        $history = $this->history($card, 'BBS-000014', 'berkurang', 30000, 100000, 70000);
+        try {
+            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $history->id);
+            $this->fail('An expense belonging to another card must not be deleted.');
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('history', $e->errors());
         }
         $this->assertDatabaseHas('biaya_bensin', ['id' => 14]);
-        $this->assertDatabaseHas('master_kartu_bensin_batam_histories', ['id' => $history->id]);
         $this->assertSame('70000.00', $card->fresh()->saldo);
     }
 

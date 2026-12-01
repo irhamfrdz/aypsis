@@ -8,6 +8,7 @@ use App\Models\Karyawan;
 use App\Models\MasterKartuBensinBatam;
 use App\Models\MasterKartuBensinBatamHistory;
 use App\Models\Mobil;
+use App\Services\BiayaBensinCardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -269,12 +270,23 @@ class MasterKartuBensinBatamController extends Controller
                 ? (int) $matches[1]
                 : null;
 
-            if ($log->tipe === 'berkurang' && (
-                ($biayaBensinId && BiayaBensin::whereKey($biayaBensinId)->exists())
-                || (! $log->nomor_transaksi && str_starts_with((string) $log->keterangan, 'Pengisian bensin Kendaraan '))
-            )) {
+            $expense = $biayaBensinId
+                ? BiayaBensin::lockForUpdate()->find($biayaBensinId)
+                : null;
+            if ($expense) {
+                if ((string) $expense->nomor_kartu !== (string) $card->nomor_kartu) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'history' => 'Kartu pada biaya bensin berbeda dengan kartu riwayat ini. Periksa biaya bensin terkait terlebih dahulu.',
+                    ]);
+                }
+                app(BiayaBensinCardService::class)->deleteExpense($expense->id, request());
+
+                return;
+            }
+            if ($log->tipe === 'berkurang' && ! $log->nomor_transaksi
+                && str_starts_with((string) $log->keterangan, 'Pengisian bensin Kendaraan ')) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
-                    'history' => 'Riwayat pemakaian yang terhubung ke biaya bensin tidak dapat dihapus. Hapus atau ubah biaya bensin terkait terlebih dahulu.',
+                    'history' => 'Riwayat lama belum memiliki nomor transaksi biaya bensin. Periksa biaya bensin terkait terlebih dahulu.',
                 ]);
             }
 

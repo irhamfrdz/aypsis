@@ -236,7 +236,7 @@
                                 @endif
                                 @endcan
                                 @can('master-kartu-bensin-batam-delete')
-                                <form action="{{ route('master-kartu-bensin-batam.history.destroy', [$card->id, $log->id]) }}" method="POST" onsubmit="return confirm('Hapus riwayat ini? Saldo kartu dan riwayat berikutnya akan disesuaikan.')">
+                                <form action="{{ route('master-kartu-bensin-batam.history.destroy', [$card->id, $log->id]) }}" method="POST" onsubmit="return confirm('Hapus transaksi ini? Jika terhubung ke biaya bensin, data biaya bensin terkait juga akan dihapus. Saldo kartu dan riwayat berikutnya akan disesuaikan.')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="inline-flex items-center gap-1 text-red-600 hover:text-red-800" aria-label="Hapus riwayat {{ $log->nomor_transaksi ?? $log->id }}">

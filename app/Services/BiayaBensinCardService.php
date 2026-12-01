@@ -7,10 +7,38 @@ use App\Models\AuditLog;
 use App\Models\MasterKartuBensinBatam;
 use App\Models\MasterKartuBensinBatamHistory;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class BiayaBensinCardService
 {
+    public function deleteExpense(int $id, Request $request): void
+    {
+        DB::transaction(function () use ($id, $request) {
+            $item = BiayaBensin::lockForUpdate()->findOrFail($id);
+            $oldValues = $item->toArray();
+            if (filled($item->nomor_kartu)) {
+                $this->removeUsage($item, $item->nomor_kartu);
+            }
+            $item->delete();
+            AuditLog::create([
+                'user_id' => auth()->id(),
+                'user_name' => auth()->user()?->name ?? 'System',
+                'auditable_type' => BiayaBensin::class,
+                'auditable_id' => $id,
+                'action' => 'deleted',
+                'module' => 'biaya_bensin',
+                'description' => 'Menghapus data biaya bensin',
+                'old_values' => $oldValues,
+                'new_values' => null,
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+                'url' => $request->fullUrl(),
+            ]);
+        });
+    }
+
     public function removeUsage(BiayaBensin $item, string $cardNumber): void
     {
         $card = MasterKartuBensinBatam::where('nomor_kartu', $cardNumber)->lockForUpdate()->first();
