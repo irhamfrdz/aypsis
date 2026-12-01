@@ -264,8 +264,13 @@ class MasterKartuBensinBatamController extends Controller
             $card = MasterKartuBensinBatam::lockForUpdate()->findOrFail($id);
             $log = $card->histories()->lockForUpdate()->findOrFail($historyId);
 
+            // Nomor BBS is generated from the ID by an accessor, not a database column.
+            $biayaBensinId = preg_match('/^BBS-(\d+)$/', (string) $log->nomor_transaksi, $matches)
+                ? (int) $matches[1]
+                : null;
+
             if ($log->tipe === 'berkurang' && (
-                ($log->nomor_transaksi && BiayaBensin::where('nomor_transaksi', $log->nomor_transaksi)->exists())
+                ($biayaBensinId && BiayaBensin::whereKey($biayaBensinId)->exists())
                 || (! $log->nomor_transaksi && str_starts_with((string) $log->keterangan, 'Pengisian bensin Kendaraan '))
             )) {
                 throw \Illuminate\Validation\ValidationException::withMessages([

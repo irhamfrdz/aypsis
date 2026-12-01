@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\MasterKartuBensinBatamController;
 use App\Models\BiayaBensin;
 use App\Models\MasterKartuBensinBatam;
 use App\Services\BiayaBensinCardService;
@@ -26,6 +27,7 @@ class BiayaBensinCardAdjustmentTest extends TestCase
             $table->string('provider');
             $table->string('status');
             $table->decimal('saldo', 15, 2);
+            $table->unsignedBigInteger('updated_by')->nullable();
             $table->timestamps();
         });
         Schema::create('master_kartu_bensin_batam_histories', function (Blueprint $table) {
@@ -49,6 +51,51 @@ class BiayaBensinCardAdjustmentTest extends TestCase
             $table->json('new_values')->nullable();
             $table->timestamp('created_at')->nullable();
         });
+        // nomor_transaksi is deliberately absent: it is an accessor on BiayaBensin.
+        Schema::create('biaya_bensin', fn (Blueprint $table) => $table->id());
+    }
+
+    public function test_history_delete_checks_bbs_id_and_preserves_linked_expense_and_balance(): void
+    {
+        DB::table('biaya_bensin')->insert(['id' => 14]);
+        $card = $this->card('LINKED', 70000);
+        $history = $this->history($card, 'BBS-000014', 'berkurang', 30000, 100000, 70000);
+
+        try {
+            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $history->id);
+            $this->fail('Linked fuel usage must not be deleted through card history.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('history', $e->errors());
+        }
+        $this->assertDatabaseHas('biaya_bensin', ['id' => 14]);
+        $this->assertDatabaseHas('master_kartu_bensin_batam_histories', ['id' => $history->id]);
+        $this->assertSame('70000.00', $card->fresh()->saldo);
+    }
+
+    public function test_orphaned_bbs_history_can_be_deleted_and_later_balances_are_rebased(): void
+    {
+        DB::table('biaya_bensin')->insert(['id' => 15]);
+        $card = $this->card('ORPHAN', 60000);
+        $history = $this->history($card, 'BBS-000014', 'berkurang', 30000, 100000, 70000);
+        $later = $this->history($card, 'BBS-000015', 'berkurang', 10000, 70000, 60000);
+
+        $response = MasterKartuBensinBatam::withoutEvents(fn () =>
+            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $history->id)
+        );
+        $this->assertSame(route('master-kartu-bensin-batam.history', $card->id), $response->getTargetUrl());
+        $this->assertDatabaseMissing('master_kartu_bensin_batam_histories', ['id' => $history->id]);
+        $this->assertSame('90000.00', $card->fresh()->saldo);
+        $this->assertSame('100000.00', $later->fresh()->saldo_sebelum);
+        $this->assertSame('90000.00', $later->fresh()->saldo_sesudah);
+        $this->assertDatabaseHas('biaya_bensin', ['id' => 15]);
+    }
+
+    public function test_legacy_fuel_usage_without_a_number_remains_protected(): void
+    {
+        $card = $this->card('LEGACY', 70000);
+        $history = $this->history($card, null, 'berkurang', 30000, 100000, 70000);
+        $this->expectException(ValidationException::class);
+        (new MasterKartuBensinBatamController)->destroyHistory($card->id, $history->id);
     }
 
     private function card(string $number, int $balance): MasterKartuBensinBatam
