@@ -14,6 +14,14 @@
     let pelindoNextRcIndex = Date.now();
     const pelindoRcOptions = new WeakMap();
 
+    function destroyPelindoRcSelects(root) {
+        if (typeof jQuery === 'undefined' || !jQuery.fn.select2) return;
+        jQuery(root).find('.pelindo-rc-select').each(function () {
+            jQuery(this).off('.pelindoRc');
+            if (jQuery(this).hasClass('select2-hidden-accessible')) jQuery(this).select2('destroy');
+        });
+    }
+
     function updatePelindoRc(section) {
         const panel = section.querySelector('.pelindo-rc-panel');
         const rows = [...panel.querySelectorAll('.pelindo-rc-row')];
@@ -66,6 +74,19 @@
         remove.innerHTML = '<i class="fas fa-trash text-xs" aria-hidden="true"></i>';
         row.append(select, amount, remove);
         panel.querySelector('.pelindo-rc-rows').append(row);
+        if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
+            jQuery(select).select2({
+                width: '100%',
+                placeholder: '-- Cari / Pilih Nomor Kontainer RC --',
+                minimumResultsForSearch: 0,
+                language: { noResults: () => 'Nomor kontainer tidak ditemukan' },
+                matcher: (params, data) => {
+                    if (!data.id || data.element?.disabled) return null;
+                    const term = (params.term || '').replace(/\s+/g, '').toUpperCase();
+                    return String(data.id).toUpperCase().includes(term) ? data : null;
+                }
+            }).on('change.pelindoRc', () => updatePelindoRc(section));
+        }
         updatePelindoRc(section);
     }
 
@@ -78,6 +99,7 @@
         panel.dataset.requestId = requestId;
         panel.dataset.cents = '0';
         panel.classList.remove('hidden');
+        destroyPelindoRcSelects(panel);
         panel.querySelector('.pelindo-rc-rows').replaceChildren();
         panel.querySelector('.pelindo-rc-total').textContent = '';
         pelindoRcOptions.delete(section);
@@ -537,6 +559,7 @@
         }
         if (event.target.closest('.pelindo-remove-rc-row')) {
             const section = event.target.closest('.pelindo-section');
+            destroyPelindoRcSelects(event.target.closest('.pelindo-rc-row'));
             event.target.closest('.pelindo-rc-row').remove();
             if (!section.querySelector('.pelindo-rc-row')) addPelindoRcRow(section);
             else updatePelindoRc(section);
@@ -549,6 +572,7 @@
             panel.dataset.cents = '0';
             panel.dataset.oldRc = '[]';
             panel.classList.add('hidden');
+            destroyPelindoRcSelects(panel);
             panel.querySelector('.pelindo-rc-rows').replaceChildren();
             panel.querySelector('.pelindo-rc-guard').setCustomValidity('');
             pelindoRcOptions.delete(section);
@@ -628,6 +652,7 @@
         }
 
         if (event.target.closest('.pelindo-remove-kapal')) {
+            destroyPelindoRcSelects(event.target.closest('.pelindo-section'));
             event.target.closest('.pelindo-section').remove();
             refreshPelindoSections();
             updatePelindoNominal();

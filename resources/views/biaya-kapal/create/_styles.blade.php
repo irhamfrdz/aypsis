@@ -1,4 +1,9 @@
 <style>
+    .pelindo-rc-row > .select2-container {
+        flex: 1 1 0%;
+        min-width: 0;
+        width: auto !important;
+    }
     /* Select2 Styling */
     .select2-container {
         width: 100% !important;
