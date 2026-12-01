@@ -44,7 +44,7 @@ class SuratJalan extends Model
         'waktu_berangkat',
         'tujuan_pengiriman',
         'tanggal_muat',
-        'jam_berangkat',
+        'tanggal_berangkat',
         'term',
         'aktifitas',
         'rit',
@@ -83,6 +83,7 @@ class SuratJalan extends Model
     protected $casts = [
         'tanggal_surat_jalan' => 'date',
         'tanggal_muat' => 'date',
+        'tanggal_berangkat' => 'date',
         'tanggal_tanda_terima' => 'date',
         'tanggal_checkpoint' => 'date',
         'input_date' => 'datetime',

@@ -246,8 +246,8 @@
                             <p class="text-sm text-gray-900">{{ $suratJalan->formatted_tanggal_muat }}</p>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-600">Jam Berangkat</label>
-                            <p class="text-sm text-gray-900">{{ $suratJalan->jam_berangkat ?? 'N/A' }}</p>
+                            <label class="block text-sm font-medium text-gray-600">Tanggal Berangkat</label>
+                            <p class="text-sm text-gray-900">{{ $suratJalan->tanggal_berangkat?->format('d-m-Y') ?? 'N/A' }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-600">Waktu Berangkat</label>
