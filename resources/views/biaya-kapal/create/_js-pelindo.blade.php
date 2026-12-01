@@ -203,6 +203,20 @@
         return namaKapal.replace(/\./g, '').replace(/\s+/g, ' ').trim().toUpperCase();
     }
 
+    function comparePelindoVoyagesNewestFirst(a, b) {
+        const parse = value => {
+            const match = String(value).trim().match(/(\d+)[A-Z]+(\d{2}(?:\d{2})?)$/i);
+            return match ? { year: Number(match[2]) + (match[2].length === 2 ? 2000 : 0), sequence: Number(match[1]) } : null;
+        };
+        const left = parse(a);
+        const right = parse(b);
+        if (left && right) {
+            const difference = right.year - left.year || right.sequence - left.sequence;
+            if (difference) return difference;
+        }
+        return String(b).localeCompare(String(a), 'id', { numeric: true, sensitivity: 'base' });
+    }
+
     function updatePelindoVoyages(section) {
         const kapalSelect = section.querySelector('.pelindo-kapal-select');
         const voyageSelect = section.querySelector('.pelindo-voyage-select');
@@ -212,7 +226,7 @@
         ));
         const voyages = [...new Set(pelindoManifestVoyages
             .filter(item => normalizePelindoKapal(item.nama_kapal) === normalizePelindoKapal(kapalSelect.value))
-            .map(item => item.no_voyage))];
+            .map(item => item.no_voyage))].sort(comparePelindoVoyagesNewestFirst);
         voyages.forEach(voyage => voyageSelect.add(new Option(voyage, voyage)));
         if (voyages.includes(previous)) voyageSelect.value = previous;
         delete voyageSelect.dataset.oldValue;
