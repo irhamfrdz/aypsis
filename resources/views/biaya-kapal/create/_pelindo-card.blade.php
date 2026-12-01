@@ -64,7 +64,7 @@
         <div class="mt-3 overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="bg-blue-50 text-xs text-gray-600">
-                    <tr><th class="p-2">Kontainer</th><th class="p-2">Ukuran</th><th class="p-2">Status</th><th class="p-2">Masuk CY SUNKEL</th><th class="p-2">Naik Kapal</th><th class="p-2">Hari</th><th class="p-2">Masa 1b</th><th class="p-2">Masa 2</th><th class="p-2 text-right">Biaya</th></tr>
+                    <tr><th class="p-2">Kontainer</th><th class="p-2">Ukuran</th><th class="p-2">Status</th><th class="pelindo-penumpukan-label-masuk p-2">Masuk CY SUNKEL</th><th class="pelindo-penumpukan-label-selesai p-2">Naik Kapal</th><th class="p-2">Hari</th><th class="pelindo-penumpukan-label-masa p-2">Masa 1b</th><th class="p-2">Masa 2</th><th class="p-2 text-right">Biaya</th></tr>
                 </thead>
                 <tbody class="pelindo-penumpukan-rows divide-y divide-gray-100"></tbody>
             </table>

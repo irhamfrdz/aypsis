@@ -138,14 +138,24 @@
             return;
         }
         status.textContent = 'Memuat pergerakan kontainer...';
+        const locations = [...new Set([...section.querySelectorAll('.pelindo-lokasi-select')].map(select => select.value).filter(Boolean))];
+        if (locations.length !== 1) {
+            status.textContent = 'Pilih satu lokasi tagihan sebelum menambahkan penumpukan.';
+            voyageSelect.setCustomValidity(status.textContent);
+            return;
+        }
         const url = new URL(pelindoPenumpukanUrl, window.location.origin);
         url.searchParams.set('kapal', kapal);
         url.searchParams.set('voyage', voyage);
+        url.searchParams.set('lokasi', locations[0]);
         try {
             const response = await fetch(url, { headers: { Accept: 'application/json' } });
             const data = await response.json();
             if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || data.message || 'Gagal memuat kontainer penumpukan.');
             if (!section.isConnected || panel.dataset.requestId !== requestId) return;
+            panel.querySelector('.pelindo-penumpukan-label-masuk').textContent = data.label_masuk || 'Masuk CY SUNKEL';
+            panel.querySelector('.pelindo-penumpukan-label-selesai').textContent = data.label_selesai || 'Naik Kapal';
+            panel.querySelector('.pelindo-penumpukan-label-masa').textContent = data.masa_pertama === 'masa 1' ? 'Masa 1' : 'Masa 1b';
             (data.containers || []).forEach(container => {
                 const tr = document.createElement('tr');
                 [container.nomor_kontainer, container.size || '-', container.status_kontainer,
@@ -647,6 +657,8 @@
             });
             updatePelindoBarang(tagihan);
             resetPelindoJumlah(tagihan);
+            const section = tagihan.closest('.pelindo-section');
+            if (!section.querySelector('.pelindo-penumpukan-panel').classList.contains('hidden')) loadPelindoPenumpukan(section);
         } else if (event.target.matches('.pelindo-barang-select')) {
             const row = event.target.closest('.pelindo-barang-row');
             delete row.dataset.autoBarang;

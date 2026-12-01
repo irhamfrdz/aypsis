@@ -193,7 +193,7 @@ class BiayaKapalController extends Controller
 
                 $selectedJenisTagihan = [];
                 foreach ($section['tagihans'] as $tagihanIndex => $tagihan) {
-                    if (in_array(strtolower(trim($tagihan['jenis_tagihan'])), ['masa 1b', 'masa 2', 'penumpukan', 'rc'], true)) {
+                    if (in_array(strtolower(trim($tagihan['jenis_tagihan'])), ['masa 1', 'masa 1b', 'masa 2', 'penumpukan', 'rc'], true)) {
                         throw ValidationException::withMessages([
                             "pelindo_sections.$index.tagihans.$tagihanIndex.jenis_tagihan" => 'Gunakan tombol Tagihan Penumpukan atau Tagihan RC untuk menghitung biaya per kontainer.',
                         ]);
@@ -251,11 +251,12 @@ class BiayaKapalController extends Controller
                     }
                 }
                 if ($request->boolean("pelindo_sections.$index.penumpukan")) {
-                    if (collect($section['tagihans'])->contains(fn ($tagihan) => $tagihan['lokasi'] !== 'Jakarta')) {
-                        throw ValidationException::withMessages(["pelindo_sections.$index.penumpukan" => 'Penumpukan CY SUNKEL menggunakan tarif lokasi Jakarta.']);
+                    $locations = collect($section['tagihans'])->pluck('lokasi')->unique()->values();
+                    if ($locations->count() !== 1 || ! in_array($locations->first(), ['Jakarta', 'Tanjung Pinang'], true)) {
+                        throw ValidationException::withMessages(["pelindo_sections.$index.penumpukan" => 'Pilih satu lokasi penumpukan: Jakarta atau Tanjung Pinang.']);
                     }
                     try {
-                        $quote = app(\App\Services\PelindoPenumpukanService::class)->quote($section['kapal'], $section['voyage']);
+                        $quote = app(\App\Services\PelindoPenumpukanService::class)->quote($section['kapal'], $section['voyage'], $locations->first());
                     } catch (ValidationException $e) {
                         throw ValidationException::withMessages(["pelindo_sections.$index.penumpukan" => $e->validator->errors()->first()]);
                     }
@@ -449,10 +450,11 @@ class BiayaKapalController extends Controller
         $data = $request->validate([
             'kapal' => 'required|string|max:255',
             'voyage' => 'required|string|max:255',
+            'lokasi' => 'nullable|in:Jakarta,Tanjung Pinang',
         ]);
 
         return response()->json(app(\App\Services\PelindoPenumpukanService::class)
-            ->quote($data['kapal'], $data['voyage']));
+            ->quote($data['kapal'], $data['voyage'], $data['lokasi'] ?? 'Jakarta'));
     }
 
     public function getPelindoRc(Request $request)
@@ -468,7 +470,7 @@ class BiayaKapalController extends Controller
     public function create()
     {
         $pelindoBarangOptions = PricelistPelindo::aktif()
-            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?)', ['masa 1b', 'masa 2'])
+            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?, ?)', ['masa 1', 'masa 1b', 'masa 2'])
             ->whereNotNull('status_kontainer')
             ->where('status_kontainer', '!=', '')
             ->whereNotNull('kegiatan')
@@ -4269,7 +4271,7 @@ class BiayaKapalController extends Controller
         ]);
 
         $pelindoBarangOptions = PricelistPelindo::aktif()
-            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?)', ['masa 1b', 'masa 2'])
+            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?, ?)', ['masa 1', 'masa 1b', 'masa 2'])
             ->whereNotNull('status_kontainer')->where('status_kontainer', '!=', '')
             ->whereNotNull('kegiatan')->where('kegiatan', '!=', '')
             ->whereNotNull('lokasi')->where('lokasi', '!=', '')
