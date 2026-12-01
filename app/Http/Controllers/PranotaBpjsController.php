@@ -346,8 +346,8 @@ class PranotaBpjsController extends Controller
 
     public function edit(PranotaBpjsHeader $pranota_bpj)
     {
-        if (! in_array($pranota_bpj->status, ['draft', 'partial'], true)) {
-            return redirect()->route('pranota-bpjs.index')->with('error', 'Hanya pranota berstatus Draft atau Partial yang dapat diedit.');
+        if (! in_array($pranota_bpj->status, ['draft', 'unpaid', 'partial'], true)) {
+            return redirect()->route('pranota-bpjs.index')->with('error', 'Hanya pranota berstatus Draft, Unpaid atau Partial yang dapat diedit.');
         }
 
         $pranota_bpj->load('details');
@@ -409,8 +409,8 @@ class PranotaBpjsController extends Controller
 
     public function update(Request $request, PranotaBpjsHeader $pranota_bpj)
     {
-        if (! in_array($pranota_bpj->status, ['draft', 'partial'], true)) {
-            return redirect()->route('pranota-bpjs.index')->with('error', 'Hanya pranota berstatus Draft atau Partial yang dapat diedit.');
+        if (! in_array($pranota_bpj->status, ['draft', 'unpaid', 'partial'], true)) {
+            return redirect()->route('pranota-bpjs.index')->with('error', 'Hanya pranota berstatus Draft, Unpaid atau Partial yang dapat diedit.');
         }
 
         $this->decodeDetails($request);
@@ -464,7 +464,7 @@ class PranotaBpjsController extends Controller
             DB::beginTransaction();
 
             $pranota_bpj = PranotaBpjsHeader::whereKey($pranota_bpj->id)->lockForUpdate()->firstOrFail();
-            if (! in_array($pranota_bpj->status, ['draft', 'partial'], true)) {
+            if (! in_array($pranota_bpj->status, ['draft', 'unpaid', 'partial'], true)) {
                 DB::rollBack();
 
                 return redirect()->route('pranota-bpjs.index')->with('error', 'Pranota sudah diproses dan tidak dapat diedit.');
@@ -479,7 +479,7 @@ class PranotaBpjsController extends Controller
             ]);
 
             // Preserve the detail IDs referenced by partial payments.
-            if ($pranota_bpj->status === 'draft') {
+            if (in_array($pranota_bpj->status, ['draft', 'unpaid'], true)) {
                 $pranota_bpj->details()->delete();
             }
 
@@ -575,15 +575,15 @@ class PranotaBpjsController extends Controller
 
     public function destroy(PranotaBpjsHeader $pranota_bpj)
     {
-        if ($pranota_bpj->status != 'draft') {
-            return redirect()->route('pranota-bpjs.index')->with('error', 'Hanya pranota berstatus Draft yang dapat dihapus.');
+        if (! in_array($pranota_bpj->status, ['draft', 'unpaid'], true)) {
+            return redirect()->route('pranota-bpjs.index')->with('error', 'Hanya pranota berstatus Draft atau Unpaid yang dapat dihapus.');
         }
 
         try {
             DB::beginTransaction();
             // Hapus permanen detail terlebih dahulu
             $pranota_bpj = PranotaBpjsHeader::whereKey($pranota_bpj->id)->lockForUpdate()->firstOrFail();
-            if ($pranota_bpj->status !== 'draft') {
+            if (! in_array($pranota_bpj->status, ['draft', 'unpaid'], true)) {
                 DB::rollBack();
 
                 return redirect()->route('pranota-bpjs.index')->with('error', 'Pranota sudah diproses dan tidak dapat dihapus.');

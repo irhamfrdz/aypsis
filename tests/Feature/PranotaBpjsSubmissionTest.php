@@ -12,6 +12,23 @@ use Tests\TestCase;
 
 class PranotaBpjsSubmissionTest extends TestCase
 {
+    public function test_unpaid_pranota_can_be_deleted_but_paid_and_partial_are_preserved(): void
+    {
+        $this->createPranotaSchema();
+        $controller = new PranotaBpjsController;
+        foreach (['unpaid', 'paid', 'partial'] as $status) {
+            $header = PranotaBpjsHeader::create([
+                'nomor_pranota' => 'DELETE-'.$status,
+                'tanggal_pranota' => '2026-12-01',
+                'periode_bulan' => 12,
+                'periode_tahun' => 2026,
+                'status' => $status,
+            ]);
+            $controller->destroy($header);
+            $this->assertSame($status !== 'unpaid', PranotaBpjsHeader::withTrashed()->whereKey($header->id)->exists());
+        }
+    }
+
     public function test_stopped_employees_are_saved_with_zero_amounts_on_create_and_update(): void
     {
         $this->createPranotaSchema();
