@@ -57,19 +57,19 @@
     @unless($isTemplate) @error('pelindo_sections.'.$index.'.penumpukan') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror @endunless
     <div class="pelindo-penumpukan-panel mt-4 hidden rounded-lg border border-blue-200 bg-white p-3">
         <div class="flex items-center justify-between gap-3">
-            <h5 class="text-sm font-semibold text-gray-800">Penumpukan CY SUNKEL → Naik Kapal</h5>
+            <h5 class="pelindo-penumpukan-title text-sm font-semibold text-gray-800">Penumpukan</h5>
             <button type="button" class="pelindo-remove-penumpukan text-sm text-red-600 hover:text-red-800">Hapus Penumpukan</button>
         </div>
         <p class="pelindo-penumpukan-status mt-2 text-xs text-gray-600" role="status"></p>
         <div class="mt-3 overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="bg-blue-50 text-xs text-gray-600">
-                    <tr><th class="p-2">Kontainer</th><th class="p-2">Ukuran</th><th class="p-2">Status</th><th class="pelindo-penumpukan-label-masuk p-2">Masuk CY SUNKEL</th><th class="pelindo-penumpukan-label-selesai p-2">Naik Kapal</th><th class="p-2">Hari</th><th class="pelindo-penumpukan-label-masa p-2">Masa 1b</th><th class="p-2">Masa 2</th><th class="p-2 text-right">Biaya</th></tr>
+                    <tr><th class="p-2">No</th><th class="p-2">Kontainer</th><th class="p-2">Ukuran</th><th class="p-2">Status</th><th class="pelindo-penumpukan-label-masuk p-2">Masuk CY SUNKEL</th><th class="pelindo-penumpukan-label-selesai p-2">Naik Kapal</th><th class="p-2">Hari</th><th class="pelindo-penumpukan-label-masa p-2">Masa 1b</th><th class="p-2">Masa 2</th><th class="p-2 text-right">Biaya</th></tr>
                 </thead>
                 <tbody class="pelindo-penumpukan-rows divide-y divide-gray-100"></tbody>
             </table>
         </div>
-        <p class="mt-3 text-xs text-gray-500">Hari 1–5: masa 1b. Mulai hari ke-6: masa 2. Tanpa hari gratis; tanggal masuk dan naik kapal dihitung.</p>
+        <p class="pelindo-penumpukan-rule mt-3 text-xs text-gray-500">Hari 1&ndash;5: masa pertama. Mulai hari ke-6: masa 2. Tanpa hari gratis; tanggal masuk dan selesai dihitung.</p>
         <p class="pelindo-penumpukan-total mt-2 text-right text-sm font-semibold text-gray-800"></p>
     </div>
 </div>

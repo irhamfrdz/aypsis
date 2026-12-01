@@ -153,18 +153,23 @@
             const data = await response.json();
             if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || data.message || 'Gagal memuat kontainer penumpukan.');
             if (!section.isConnected || panel.dataset.requestId !== requestId) return;
+            const isPinang = data.lokasi === 'Tanjung Pinang';
+            panel.querySelector('.pelindo-penumpukan-title').textContent = isPinang
+                ? 'Penumpukan Gudang Pelabuhan Pinang \u2192 Gudang Customer Tanjung Pinang'
+                : 'Penumpukan CY SUNKEL \u2192 Naik Kapal';
+            panel.querySelector('.pelindo-penumpukan-rule').textContent = `Hari 1\u20135: ${isPinang ? 'masa 1' : 'masa 1b'}. Mulai hari ke-6: masa 2. Tanpa hari gratis; tanggal masuk dan ${isPinang ? 'masuk customer' : 'naik kapal'} dihitung.`;
             panel.querySelector('.pelindo-penumpukan-label-masuk').textContent = data.label_masuk || 'Masuk CY SUNKEL';
             panel.querySelector('.pelindo-penumpukan-label-selesai').textContent = data.label_selesai || 'Naik Kapal';
             panel.querySelector('.pelindo-penumpukan-label-masa').textContent = data.masa_pertama === 'masa 1' ? 'Masa 1' : 'Masa 1b';
-            (data.containers || []).forEach(container => {
+            (data.containers || []).forEach((container, rowIndex) => {
                 const tr = document.createElement('tr');
-                [container.nomor_kontainer, container.size || '-', container.status_kontainer,
+                [rowIndex + 1, container.nomor_kontainer, container.size || '-', container.status_kontainer,
                     container.tanggal_masuk, container.tanggal_naik_kapal, container.lama_hari,
                     `${container.hari_masa_1b} hari × ${rupiah(container.tarif_masa_1b)}`,
                     `${container.hari_masa_2} hari × ${rupiah(container.tarif_masa_2)}`,
                     rupiah(container.biaya_cents / 100)].forEach((value, index) => {
                     const td = document.createElement('td');
-                    td.className = index === 8 ? 'p-2 text-right whitespace-nowrap' : 'p-2 whitespace-nowrap';
+                    td.className = index === 9 ? 'p-2 text-right whitespace-nowrap' : 'p-2 whitespace-nowrap';
                     td.textContent = String(value);
                     tr.append(td);
                 });
