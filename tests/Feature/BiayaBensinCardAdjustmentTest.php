@@ -111,19 +111,64 @@ class BiayaBensinCardAdjustmentTest extends TestCase
         $this->assertSame('100000.00', $card->fresh()->saldo);
     }
 
-    public function test_history_cannot_delete_an_expense_from_a_different_card(): void
+    public function test_history_deletion_uses_actual_card_when_saved_expense_card_differs(): void
     {
-        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => 'OTHER']);
-        $card = $this->card('LINKED', 70000);
-        $history = $this->history($card, 'BBS-000014', 'berkurang', 30000, 100000, 70000);
+        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => '20000063108']);
+        $savedCard = $this->card('20000063108', 1000000);
+        $actualCard = $this->card('20000095491', 300000);
+        $history = $this->history($actualCard, 'BBS-000014', 'berkurang', 200000, 0, -200000);
+        $later = $this->history($actualCard, null, 'bertambah', 500000, -200000, 300000);
+
+        MasterKartuBensinBatam::withoutEvents(fn () =>
+            (new MasterKartuBensinBatamController)->destroyHistory($actualCard->id, $history->id)
+        );
+        $this->assertDatabaseMissing('biaya_bensin', ['id' => 14]);
+        $this->assertDatabaseMissing('master_kartu_bensin_batam_histories', ['id' => $history->id]);
+        $this->assertSame('500000.00', $actualCard->fresh()->saldo);
+        $this->assertSame('0.00', $later->fresh()->saldo_sebelum);
+        $this->assertSame('500000.00', $later->fresh()->saldo_sesudah);
+        $this->assertSame('1000000.00', $savedCard->fresh()->saldo);
+    }
+
+    public function test_deletion_removes_all_usage_and_reversals_after_a_card_change(): void
+    {
+        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => 'NEW']);
+        $old = $this->card('OLD', 500000);
+        $current = $this->card('NEW', 240000);
+        $history = $this->history($old, 'BBS-000014', 'berkurang', 200000, 500000, 300000);
+        $this->history($old, 'BBS-000014', 'bertambah', 200000, 300000, 500000);
+        $this->history($current, 'BBS-000014', 'berkurang', 250000, 500000, 250000);
+        $unrelated = $this->history($current, 'BBS-000015', 'berkurang', 10000, 250000, 240000);
+
+        MasterKartuBensinBatam::withoutEvents(fn () =>
+            (new MasterKartuBensinBatamController)->destroyHistory($old->id, $history->id)
+        );
+        $this->assertDatabaseMissing('biaya_bensin', ['id' => 14]);
+        $this->assertDatabaseMissing('master_kartu_bensin_batam_histories', ['nomor_transaksi' => 'BBS-000014']);
+        $this->assertSame('500000.00', $old->fresh()->saldo);
+        $this->assertSame('490000.00', $current->fresh()->saldo);
+        $this->assertSame('500000.00', $unrelated->fresh()->saldo_sebelum);
+    }
+
+    public function test_error_on_second_card_rolls_back_deletion_on_first_card(): void
+    {
+        DB::table('biaya_bensin')->insert(['id' => 14, 'nomor_kartu' => 'NEW']);
+        $old = $this->card('OLD', 300000);
+        $current = $this->card('NEW', 100000);
+        $history = $this->history($old, 'BBS-000014', 'berkurang', 200000, 500000, 300000);
+        $this->history($current, 'BBS-000014', 'berkurang', 250000, 500000, 250000);
         try {
-            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $history->id);
-            $this->fail('An expense belonging to another card must not be deleted.');
-        } catch (ValidationException $e) {
-            $this->assertArrayHasKey('history', $e->errors());
+            MasterKartuBensinBatam::withoutEvents(fn () =>
+                (new MasterKartuBensinBatamController)->destroyHistory($old->id, $history->id)
+            );
+            $this->fail('Inconsistent balance on the second card must roll back the entire deletion.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('tidak cocok', $e->getMessage());
         }
         $this->assertDatabaseHas('biaya_bensin', ['id' => 14]);
-        $this->assertSame('70000.00', $card->fresh()->saldo);
+        $this->assertSame(2, DB::table('master_kartu_bensin_batam_histories')->count());
+        $this->assertSame('300000.00', $old->fresh()->saldo);
+        $this->assertSame('100000.00', $current->fresh()->saldo);
     }
 
     public function test_orphaned_bbs_history_can_be_deleted_and_later_balances_are_rebased(): void

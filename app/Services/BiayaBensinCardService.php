@@ -18,8 +18,34 @@ class BiayaBensinCardService
         DB::transaction(function () use ($id, $request) {
             $item = BiayaBensin::lockForUpdate()->findOrFail($id);
             $oldValues = $item->toArray();
-            if (filled($item->nomor_kartu)) {
-                $this->removeUsage($item, $item->nomor_kartu);
+            // The saved card number may have changed without moving its original history.
+            // Reverse the cards that actually contain this expense's usage.
+            $created = AuditLog::where('auditable_type', BiayaBensin::class)
+                ->where('auditable_id', $item->id)->where('action', 'created')->first();
+            $cardIds = MasterKartuBensinBatamHistory::where('nomor_transaksi', $item->nomor_transaksi)
+                ->pluck('master_kartu_bensin_batam_id')->unique();
+            $candidates = MasterKartuBensinBatam::where(function ($query) use ($cardIds, $item, $created) {
+                $query->whereIn('id', $cardIds)
+                    ->orWhereIn('nomor_kartu', array_filter([
+                        $item->nomor_kartu, data_get($created?->new_values, 'nomor_kartu'),
+                    ]));
+            })->orderBy('id')->lockForUpdate()->get();
+            if ($cardIds->diff($candidates->pluck('id'))->isNotEmpty()) {
+                throw new RuntimeException('Kartu riwayat biaya bensin tidak ditemukan.');
+            }
+            $removed = false;
+            foreach ($candidates as $card) {
+                $histories = $card->histories()->orderBy('id')->lockForUpdate()->get();
+                if ($this->relatedHistoryIds($item, $histories, $card->nomor_kartu) === []) {
+                    continue;
+                }
+                $this->removeUsage($item, $card->nomor_kartu);
+                $removed = true;
+            }
+            if (! $removed && filled($item->nomor_kartu)) {
+                throw ValidationException::withMessages([
+                    'nomor_kartu' => "Riwayat pemakaian {$item->nomor_transaksi} tidak ditemukan. Data biaya bensin tidak dihapus.",
+                ]);
             }
             $item->delete();
             AuditLog::create([
@@ -47,26 +73,7 @@ class BiayaBensinCardService
         }
 
         $histories = $card->histories()->orderBy('id')->lockForUpdate()->get();
-        $relatedIds = $histories->where('nomor_transaksi', $item->nomor_transaksi)->pluck('id')->all();
-
-        // Riwayat lama belum menyimpan nomor transaksi; cocokkan dengan audit saat dibuat.
-        $created = AuditLog::where('auditable_type', BiayaBensin::class)
-            ->where('auditable_id', $item->id)->where('action', 'created')->first();
-        $initial = $created?->new_values;
-        if ($created && data_get($initial, 'nomor_kartu') === $cardNumber) {
-            $legacy = $histories->filter(fn (MasterKartuBensinBatamHistory $history) =>
-                blank($history->nomor_transaksi)
-                && $history->tipe === 'berkurang'
-                && (int) $history->created_by === (int) data_get($initial, 'created_by')
-                && abs($history->created_at->diffInSeconds($created->created_at)) <= 60
-                && abs((float) $history->nominal - (float) data_get($initial, 'biaya')) < 0.01
-                && str_starts_with((string) $history->keterangan, 'Pengisian bensin Kendaraan ')
-            );
-            if ($legacy->count() > 1) {
-                throw new RuntimeException("Riwayat lama {$item->nomor_transaksi} tidak tunggal.");
-            }
-            $relatedIds = array_merge($relatedIds, $legacy->pluck('id')->all());
-        }
+        $relatedIds = $this->relatedHistoryIds($item, $histories, $cardNumber);
 
         if ($relatedIds === []) {
             throw ValidationException::withMessages([
@@ -106,6 +113,32 @@ class BiayaBensinCardService
             $balance = $nextBalance;
         }
         $card->update(['saldo' => $balance]);
+    }
+
+    private function relatedHistoryIds(BiayaBensin $item, \Illuminate\Support\Collection $histories, string $cardNumber): array
+    {
+        $relatedIds = $histories->where('nomor_transaksi', $item->nomor_transaksi)->pluck('id')->all();
+
+        // Riwayat lama belum menyimpan nomor transaksi; cocokkan dengan audit saat dibuat.
+        $created = AuditLog::where('auditable_type', BiayaBensin::class)
+            ->where('auditable_id', $item->id)->where('action', 'created')->first();
+        $initial = $created?->new_values;
+        if ($created && data_get($initial, 'nomor_kartu') === $cardNumber) {
+            $legacy = $histories->filter(fn (MasterKartuBensinBatamHistory $history) =>
+                blank($history->nomor_transaksi)
+                && $history->tipe === 'berkurang'
+                && (int) $history->created_by === (int) data_get($initial, 'created_by')
+                && abs($history->created_at->diffInSeconds($created->created_at)) <= 60
+                && abs((float) $history->nominal - (float) data_get($initial, 'biaya')) < 0.01
+                && str_starts_with((string) $history->keterangan, 'Pengisian bensin Kendaraan ')
+            );
+            if ($legacy->count() > 1) {
+                throw new RuntimeException("Riwayat lama {$item->nomor_transaksi} tidak tunggal.");
+            }
+            $relatedIds = array_merge($relatedIds, $legacy->pluck('id')->all());
+        }
+
+        return array_values(array_unique($relatedIds));
     }
 
     public function adjust(

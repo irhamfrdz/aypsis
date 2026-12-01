@@ -274,11 +274,6 @@ class MasterKartuBensinBatamController extends Controller
                 ? BiayaBensin::lockForUpdate()->find($biayaBensinId)
                 : null;
             if ($expense) {
-                if ((string) $expense->nomor_kartu !== (string) $card->nomor_kartu) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'history' => 'Kartu pada biaya bensin berbeda dengan kartu riwayat ini. Periksa biaya bensin terkait terlebih dahulu.',
-                    ]);
-                }
                 app(BiayaBensinCardService::class)->deleteExpense($expense->id, request());
 
                 return;
