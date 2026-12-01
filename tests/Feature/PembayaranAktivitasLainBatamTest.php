@@ -206,6 +206,7 @@ class PembayaranAktivitasLainBatamTest extends TestCase
         $payload = [
             'tanggal' => '2026-10-28',
             'jenis_aktivitas' => 'Pembayaran Lain Lain',
+            'lokasi' => 'jakarta',
             'penerima' => 'Penerima',
             'keterangan' => 'Biaya lain',
             'jumlah' => 999,
@@ -281,6 +282,7 @@ class PembayaranAktivitasLainBatamTest extends TestCase
         $this->post(route('pembayaran-aktivitas-lain.store'), [
             'tanggal' => '2026-10-28',
             'jenis_aktivitas' => 'Pembayaran Lain Lain',
+            'lokasi' => 'jakarta',
             'penerima' => 'Penerima',
             'keterangan' => 'Pengembalian biaya',
             'debit_kredit' => 'debit',
@@ -309,6 +311,7 @@ class PembayaranAktivitasLainBatamTest extends TestCase
         $payload = [
             'tanggal' => '2026-10-30',
             'jenis_aktivitas' => 'Pembayaran Lain Lain',
+            'lokasi' => 'jakarta',
             'penerima' => 'Penerima',
             'keterangan' => 'Biaya dan koreksi',
             'akun_bank_id' => $bank,

@@ -22,6 +22,19 @@
 
 return [
     'modules' => [
+        'pembayaran-aktivitas-atb' => [
+            'name' => 'Pembayaran Aktivitas ATB',
+            'description' => 'Pembayaran langsung aktivitas ATB dan pencatatan jurnal kas bank',
+            'required' => true,
+            'sub_modules' => [
+                'pembayaran-aktivitas-atb-view' => 'Lihat Pembayaran Aktivitas ATB',
+                'pembayaran-aktivitas-atb-create' => 'Buat Pembayaran Aktivitas ATB',
+                'pembayaran-aktivitas-atb-update' => 'Ubah Pembayaran Aktivitas ATB',
+                'pembayaran-aktivitas-atb-delete' => 'Hapus Pembayaran Aktivitas ATB',
+                'pembayaran-aktivitas-atb-approve' => 'Setujui Pembayaran Aktivitas ATB',
+                'pembayaran-aktivitas-atb-print' => 'Cetak Pembayaran Aktivitas ATB',
+            ],
+        ],
         'pengisian-tanggal-dokumen' => [
             'name' => 'Pengisian Tanggal Dokumen',
             'description' => 'Akses dan kelola tanggal dokumen',

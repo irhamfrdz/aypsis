@@ -50,6 +50,7 @@ use App\Http\Controllers\PajakController;
 use App\Http\Controllers\PekerjaanController;
 use App\Http\Controllers\PelamarKaryawanController;
 use App\Http\Controllers\PembayaranAktivitasLainController;
+use App\Http\Controllers\PembayaranAktivitasAtbController;
 use App\Http\Controllers\PembayaranAktivitasLainnyaController;
 use App\Http\Controllers\PembayaranObController;
 use App\Http\Controllers\PembayaranPranotaCatController;
@@ -6729,6 +6730,36 @@ Route::prefix('pembayaran-aktivitas-lain')->name('pembayaran-aktivitas-lain.')->
         ->middleware('can:pembayaran-aktivitas-lain-view');
     Route::get('/{pembayaranAktivitasLain}/print', [PembayaranAktivitasLainController::class, 'print'])->name('print')
         ->middleware('can:pembayaran-aktivitas-lain-view');
+});
+
+// Pembayaran Aktivitas ATB (pembayaran langsung)
+Route::prefix('pembayaran-aktivitas-atb')->name('pembayaran-aktivitas-atb.')->middleware(['auth'])->group(function () {
+    Route::get('/', [PembayaranAktivitasAtbController::class, 'index'])->name('index')
+        ->middleware('can:pembayaran-aktivitas-atb-view');
+    Route::get('/create', [PembayaranAktivitasAtbController::class, 'create'])->name('create')
+        ->middleware('can:pembayaran-aktivitas-atb-create');
+    Route::post('/', [PembayaranAktivitasAtbController::class, 'store'])->name('store')
+        ->middleware('can:pembayaran-aktivitas-atb-create');
+    Route::get('/print', [PembayaranAktivitasAtbController::class, 'printIndex'])->name('print.index')
+        ->middleware('can:pembayaran-aktivitas-atb-view');
+    Route::get('/{pembayaranAktivitasAtb}', [PembayaranAktivitasAtbController::class, 'show'])->name('show')
+        ->middleware('can:pembayaran-aktivitas-atb-view');
+    Route::get('/{pembayaranAktivitasAtb}/edit', [PembayaranAktivitasAtbController::class, 'edit'])->name('edit')
+        ->middleware('can:pembayaran-aktivitas-atb-update');
+    Route::put('/{pembayaranAktivitasAtb}', [PembayaranAktivitasAtbController::class, 'update'])->name('update')
+        ->middleware('can:pembayaran-aktivitas-atb-update');
+    Route::patch('/{pembayaranAktivitasAtb}/update-jumlah', [PembayaranAktivitasAtbController::class, 'updateJumlah'])->name('update-jumlah')
+        ->middleware('can:pembayaran-aktivitas-atb-update');
+    Route::patch('/{pembayaranAktivitasAtb}/update-nomor-accurate', [PembayaranAktivitasAtbController::class, 'updateNomorAccurate'])->name('update-nomor-accurate')
+        ->middleware('can:pembayaran-aktivitas-atb-update');
+    Route::delete('/{pembayaranAktivitasAtb}', [PembayaranAktivitasAtbController::class, 'destroy'])->name('destroy')
+        ->middleware('can:pembayaran-aktivitas-atb-delete');
+    Route::post('/{pembayaranAktivitasAtb}/approve', [PembayaranAktivitasAtbController::class, 'approve'])->name('approve')
+        ->middleware('can:pembayaran-aktivitas-atb-approve');
+    Route::post('/{pembayaranAktivitasAtb}/mark-as-paid', [PembayaranAktivitasAtbController::class, 'markAsPaid'])->name('mark-as-paid')
+        ->middleware('can:pembayaran-aktivitas-atb-approve');
+    Route::get('/{pembayaranAktivitasAtb}/print', [PembayaranAktivitasAtbController::class, 'print'])->name('print')
+        ->middleware('can:pembayaran-aktivitas-atb-view');
 });
 
 // Pembayaran Aktivitas Lainnya routes

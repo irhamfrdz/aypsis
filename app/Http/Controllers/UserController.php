@@ -369,6 +369,15 @@ class UserController extends Controller
                 continue;
             }
 
+            if (str_starts_with($permissionName, 'pembayaran-aktivitas-atb-')) {
+                $action = substr($permissionName, strlen('pembayaran-aktivitas-atb-'));
+                if (in_array($action, ['view', 'create', 'update', 'delete', 'approve', 'print'], true)) {
+                    $matrixPermissions['pembayaran-aktivitas-atb'][$action] = true;
+                }
+
+                continue;
+            }
+
             if (str_starts_with($permissionName, 'invoice-atb-')) {
                 $action = substr($permissionName, strlen('invoice-atb-'));
                 if (in_array($action, ['view', 'create', 'update', 'delete'], true)) {
@@ -1935,6 +1944,19 @@ class UserController extends Controller
         foreach ($matrixPermissions as $module => $actions) {
             // Skip if no actions are selected for this module
             if (! is_array($actions)) {
+                continue;
+            }
+
+            if ($module === 'pembayaran-aktivitas-atb') {
+                foreach (['view', 'create', 'update', 'delete', 'approve', 'print'] as $action) {
+                    if (isset($actions[$action]) && in_array($actions[$action], ['1', 1, true], true)) {
+                        $permissionId = Permission::where('name', 'pembayaran-aktivitas-atb-'.$action)->value('id');
+                        if ($permissionId) {
+                            $permissionIds[] = $permissionId;
+                        }
+                    }
+                }
+
                 continue;
             }
 

@@ -5046,6 +5046,17 @@
                                 <td class="empty-cell"></td>
                                 <td class="empty-cell"></td>
                             </tr>
+                            {{-- Pembayaran Aktivitas ATB --}}
+                            <tr class="submodule-row" data-parent="aktivitas-lainnya">
+                                <td class="submodule">
+                                    <span class="module-icon"><i class="fas fa-money-bill-wave"></i></span>
+                                    Pembayaran Aktivitas ATB
+                                </td>
+                                @foreach(['view', 'create', 'update', 'delete', 'approve', 'print'] as $action)
+                                    <td><input type="checkbox" name="permissions[pembayaran-aktivitas-atb][{{ $action }}]" value="1" class="permission-checkbox" @checked(old("permissions.pembayaran-aktivitas-atb.$action", $userMatrixPermissions['pembayaran-aktivitas-atb'][$action] ?? false))></td>
+                                @endforeach
+                                <td class="empty-cell"></td>
+                            </tr>
 
                     </table>
                 </div>
