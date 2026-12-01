@@ -1,0 +1,154 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\PelindoRcService;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class PelindoRcTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        DB::purge('sqlite');
+        Schema::create('manifests', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_kapal');
+            $table->string('no_voyage');
+            $table->string('nomor_kontainer');
+            $table->string('size_kontainer')->nullable();
+            $table->string('tipe_kontainer')->nullable();
+            $table->string('nama_barang')->nullable();
+        });
+        Schema::create('pricelist_pelindos', function (Blueprint $table) {
+            $table->id();
+            $table->string('kegiatan');
+            $table->string('lokasi');
+            $table->string('ukuran')->nullable();
+            $table->string('status_kontainer')->nullable();
+            $table->decimal('tarif', 15, 2);
+            $table->string('status');
+        });
+        foreach ([['20', 'full', 7650], ['20', 'empty', 3850], ['40', 'full', 15250], ['40', 'empty', 7650]] as [$size, $status, $tarif]) {
+            DB::table('pricelist_pelindos')->insert([
+                'kegiatan' => 'masa 1b', 'lokasi' => 'Jakarta', 'ukuran' => $size,
+                'status_kontainer' => $status, 'tarif' => $tarif, 'status' => 'aktif',
+            ]);
+        }
+        foreach ([['AYPU1234567', '20ft', 'BARANG'], ['AYPU2345678', '20ft', 'EMPTY'], ['AYPU3456789', '40ft', 'BARANG'], ['AYPU4567890', '40ft', 'EMPTY']] as [$number, $size, $name]) {
+            $this->manifest($number, $size, $name);
+        }
+    }
+
+    private function manifest(string $number, string $size = '20ft', string $name = 'BARANG', string $ship = 'KM. ALKEN PESONA', string $voyage = 'AS21JB26'): void
+    {
+        DB::table('manifests')->insert([
+            'nama_kapal' => $ship, 'no_voyage' => $voyage, 'nomor_kontainer' => $number,
+            'size_kontainer' => $size, 'tipe_kontainer' => 'fcl', 'nama_barang' => $name,
+        ]);
+    }
+
+    public function test_candidates_are_unique_and_match_the_selected_ship_and_voyage(): void
+    {
+        $this->manifest('AYPU1234567');
+        $this->manifest('CARGO');
+        $this->manifest('AYPU5678901', ship: 'KM OTHER');
+        $this->manifest('AYPU6789012', voyage: 'OTHER');
+        $candidates = app(PelindoRcService::class)->containers('KM ALKEN PESONA', 'AS21JB26');
+        $this->assertCount(4, $candidates);
+        $this->assertSame(['7650.00', '3850.00', '15250.00', '7650.00'], array_column($candidates, 'tarif'));
+    }
+
+    public function test_charges_masa_1b_once_per_selected_container_only(): void
+    {
+        $quote = app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567', 'AYPU3456789']);
+        $this->assertSame(2290000, $quote['total_cents']);
+        $this->assertCount(2, $quote['lines']);
+        $this->assertSame([1, 1], array_column($quote['lines'], 'jumlah'));
+        $this->assertSame('RC', $quote['lines'][0]['jenis_tagihan']);
+        $this->assertSame('masa 1b', $quote['lines'][0]['rc']['sumber_tarif']);
+        $this->assertSame('AYPU3456789', $quote['lines'][1]['rc']['nomor_kontainer']);
+    }
+
+    public function test_duplicate_selection_is_rejected(): void
+    {
+        $this->expectException(ValidationException::class);
+        app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567', 'AYPU1234567']);
+    }
+
+    public function test_container_from_another_voyage_is_rejected(): void
+    {
+        $this->manifest('AYPU5678901', voyage: 'OTHER');
+        $this->expectException(ValidationException::class);
+        app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU5678901']);
+    }
+
+    public function test_missing_tariff_is_marked_unavailable_and_cannot_be_billed(): void
+    {
+        DB::table('pricelist_pelindos')->where('ukuran', '20')->where('status_kontainer', 'full')->delete();
+        $service = app(PelindoRcService::class);
+        $this->assertNotNull($service->containers('KM ALKEN PESONA', 'AS21JB26')[0]['error']);
+        $this->expectException(ValidationException::class);
+        $service->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567']);
+    }
+
+    public function test_conflicting_manifest_status_is_not_silently_billed(): void
+    {
+        $this->manifest('AYPU1234567', name: 'EMPTY');
+        $this->expectException(ValidationException::class);
+        app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567']);
+    }
+
+    public function test_controller_recalculates_rc_and_persists_container_and_price_snapshots(): void
+    {
+        Schema::create('klasifikasi_biayas', function (Blueprint $table) {
+            $table->id();
+            $table->string('kode');
+            $table->string('nama');
+        });
+        Schema::create('biaya_kapal_pelindos', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('biaya_kapal_id');
+            $table->string('nama_kapal');
+            $table->string('no_voyage');
+            $table->string('jenis_tagihan');
+            $table->string('lokasi');
+            $table->string('status_kontainer');
+            $table->string('ukuran')->nullable();
+            $table->decimal('jumlah', 15, 3);
+            $table->decimal('biaya', 15, 2);
+            $table->timestamps();
+        });
+        $migration = require database_path('migrations/2026_11_30_170000_add_rc_to_biaya_kapal_pelindos_table.php');
+        $migration->up();
+        DB::table('klasifikasi_biayas')->insert(['kode' => 'PEL', 'nama' => 'Tagihan Pelindo']);
+        $dermaga = DB::table('pricelist_pelindos')->insertGetId([
+            'kegiatan' => 'Dermaga', 'lokasi' => 'Jakarta', 'ukuran' => '20',
+            'status_kontainer' => 'full', 'tarif' => 70000, 'status' => 'aktif',
+        ]);
+        DB::table('pricelist_pelindos')->insert(['kegiatan' => 'Kebersihan', 'lokasi' => 'Jakarta', 'tarif' => 525, 'status' => 'aktif']);
+        $sections = [[
+            'kapal' => 'KM ALKEN PESONA', 'voyage' => 'AS21JB26', 'rc' => ['AYPU1234567', 'AYPU3456789'],
+            'tagihans' => [['jenis_tagihan' => 'Dermaga', 'lokasi' => 'Jakarta', 'barangs' => [['barang' => $dermaga, 'jumlah' => 1]]]],
+        ]];
+        $request = Request::create('/', 'POST', ['pelindo_sections' => $sections, 'nominal' => 1, 'rc_total' => 1]);
+        $method = new \ReflectionMethod(\App\Http\Controllers\BiayaKapalController::class, 'preparePelindoSections');
+        [$validated, $details] = $method->invoke(app(\App\Http\Controllers\BiayaKapalController::class), $request, ['jenis_biaya' => 'PEL', 'pelindo_sections' => $sections]);
+        $this->assertSame('103425.00', $validated['nominal']);
+        foreach ($details as $detail) {
+            \App\Models\BiayaKapalPelindo::create(['biaya_kapal_id' => 1] + $detail);
+        }
+        $stored = \App\Models\BiayaKapalPelindo::where('jenis_tagihan', 'RC')->get();
+        $this->assertCount(2, $stored);
+        $this->assertSame('AYPU1234567', $stored[0]->rc['nomor_kontainer']);
+        $this->assertSame('masa 1b', $stored[1]->rc['sumber_tarif']);
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('biaya_kapal_pelindos', 'rc'));
+    }
+}

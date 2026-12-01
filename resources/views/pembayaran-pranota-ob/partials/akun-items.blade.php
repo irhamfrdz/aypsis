@@ -10,7 +10,7 @@
     <div class="flex items-center justify-between">
         <div>
             <h4 class="text-sm font-semibold text-gray-800">Rincian Akun Biaya</h4>
-            <p class="text-xs text-gray-500">Isi nominal biaya sebelum potongan DP. Jumlah biaya harus sama dengan total biaya ditambah penyesuaian. Nominal Piutang Lain-Lain mengurangi pembayaran dari Bank/Kas.</p>
+            <p class="text-xs text-gray-500">Isi nominal biaya sebelum potongan DP. Jumlah biaya harus sama dengan total biaya ditambah penyesuaian. Potongan utang supir otomatis dicatat ke Piutang Lain-Lain; nominal yang sudah diisi pada akun tersebut tidak dipotong dua kali.</p>
         </div>
         <button type="button" id="add-akun-item" class="text-xs text-indigo-600 hover:text-indigo-800">+ Tambah Akun</button>
     </div>
@@ -64,6 +64,12 @@ document.addEventListener('DOMContentLoaded', function () {
     const rowTemplate = list.querySelector('.akun-item-row').cloneNode(true);
     const dp = Number(section.dataset.dp) || 0;
     const format = value => 'Rp ' + value.toLocaleString('id-ID');
+    window.pranotaObDriverDebt = () => {
+        try {
+            return JSON.parse(document.getElementById('breakdown_supir_hidden')?.value || '[]')
+                .reduce((sum, row) => sum + Math.max(0, Number(row.potongan_utang) || 0), 0);
+        } catch (_) { return 0; }
+    };
     function initializeSearchableAccounts(root = section) {
         if (typeof jQuery === 'undefined' || typeof jQuery.fn.select2 === 'undefined') return;
 
@@ -101,7 +107,7 @@ document.addEventListener('DOMContentLoaded', function () {
             row.querySelector('.akun-item-nominal').name = `akun_items[${index}][nominal]`;
             row.querySelector('.akun-item-memo').name = `akun_items[${index}][memo]`;
         });
-        const piutang = rows.reduce((sum, row) => sum + (row.querySelector('.akun-item-select option:checked')?.dataset.piutangLainLain === '1' ? (Number(row.querySelector('.akun-item-nominal').value) || 0) : 0), 0);
+        const piutang = Math.max(window.pranotaObDriverDebt(), rows.reduce((sum, row) => sum + (row.querySelector('.akun-item-select option:checked')?.dataset.piutangLainLain === '1' ? (Number(row.querySelector('.akun-item-nominal').value) || 0) : 0), 0));
         const total = rows.reduce((sum, row) => sum + (row.querySelector('.akun-item-select option:checked')?.dataset.piutangLainLain === '1' ? 0 : (Number(row.querySelector('.akun-item-nominal').value) || 0)), 0);
         document.getElementById('akun-total').textContent = format(total);
         if (document.getElementById('akun-piutang')) document.getElementById('akun-piutang').textContent = format(piutang);

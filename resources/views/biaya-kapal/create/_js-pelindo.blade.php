@@ -4,12 +4,115 @@
     const pelindoPalkaOptions = @json($pelindoPalkaOptions);
     const pelindoJumlahUrl = @json(route('biaya-kapal.pelindo-jumlah'));
     const pelindoPenumpukanUrl = @json(route('biaya-kapal.pelindo-penumpukan'));
+    const pelindoRcUrl = @json(route('biaya-kapal.pelindo-rc'));
     const pelindoWrapper = document.getElementById('pelindo_wrapper');
     const pelindoSectionsContainer = document.getElementById('pelindo_sections_container');
     const pelindoCountCache = new Map();
     let pelindoNextSectionIndex = Date.now();
     let pelindoNextTagihanIndex = Date.now();
     let pelindoNextBarangIndex = Date.now();
+    let pelindoNextRcIndex = Date.now();
+    const pelindoRcOptions = new WeakMap();
+
+    function updatePelindoRc(section) {
+        const panel = section.querySelector('.pelindo-rc-panel');
+        const rows = [...panel.querySelectorAll('.pelindo-rc-row')];
+        const selected = rows.map(row => row.querySelector('select').value).filter(Boolean);
+        let totalCents = 0;
+        rows.forEach(row => {
+            const select = row.querySelector('select');
+            const option = select.selectedOptions[0];
+            const duplicate = select.value && selected.filter(value => value === select.value).length > 1;
+            const available = option?.dataset.available === '1';
+            select.setCustomValidity(duplicate ? 'Kontainer RC ini sudah dipilih.' : select.value && !available ? 'Kontainer atau tarif RC tidak tersedia untuk kapal/voyage ini.' : '');
+            [...select.options].forEach(item => {
+                item.disabled = item.value !== '' && (item.dataset.available !== '1' || (item.value !== select.value && selected.includes(item.value)));
+            });
+            const cents = available ? Math.round(Number(option.dataset.tarif) * 100) : 0;
+            totalCents += cents;
+            row.querySelector('.pelindo-rc-biaya').textContent = 'Rp ' + (cents / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        });
+        panel.dataset.cents = String(totalCents);
+        panel.querySelector('.pelindo-rc-total').textContent = 'Total RC: Rp ' + (totalCents / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        updatePelindoNominal();
+    }
+
+    function addPelindoRcRow(section, previous = '') {
+        const panel = section.querySelector('.pelindo-rc-panel');
+        const row = document.createElement('div');
+        row.className = 'pelindo-rc-row flex items-center gap-2';
+        const select = document.createElement('select');
+        select.name = `pelindo_sections[${section.dataset.sectionIndex}][rc][${pelindoNextRcIndex++}]`;
+        select.className = 'pelindo-rc-select min-w-0 flex-1 rounded border border-gray-300 px-2 py-1.5 text-sm';
+        select.setAttribute('aria-label', 'Kontainer RC');
+        select.required = true;
+        select.disabled = !(selectedJenisBiaya.nama || '').toLowerCase().includes('tagihan pelindo');
+        select.add(new Option('-- Pilih Kontainer RC --', ''));
+        (pelindoRcOptions.get(section) || []).forEach(container => {
+            const label = `${container.nomor_kontainer} — ${container.size || '-'}ft ${container.status_kontainer} — ${container.error || 'Rp ' + Number(container.tarif).toLocaleString('id-ID')}`;
+            const option = new Option(label, container.nomor_kontainer);
+            option.dataset.available = container.error ? '0' : '1';
+            option.dataset.tarif = container.tarif ?? '';
+            select.add(option);
+        });
+        if (previous && ![...select.options].some(option => option.value === previous)) select.add(new Option(previous + ' — tidak tersedia pada manifest', previous));
+        select.value = previous;
+        const amount = document.createElement('span');
+        amount.className = 'pelindo-rc-biaya w-32 flex-shrink-0 text-right text-sm font-semibold';
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'pelindo-remove-rc-row rounded bg-red-500 px-2 py-1.5 text-sm text-white hover:bg-red-600';
+        remove.setAttribute('aria-label', 'Hapus kontainer RC');
+        remove.innerHTML = '<i class="fas fa-trash text-xs" aria-hidden="true"></i>';
+        row.append(select, amount, remove);
+        panel.querySelector('.pelindo-rc-rows').append(row);
+        updatePelindoRc(section);
+    }
+
+    async function loadPelindoRc(section, previous = []) {
+        const panel = section.querySelector('.pelindo-rc-panel');
+        const guard = panel.querySelector('.pelindo-rc-guard');
+        const status = panel.querySelector('.pelindo-rc-status');
+        const addButton = panel.querySelector('.pelindo-add-rc-row');
+        const requestId = String((Number(panel.dataset.requestId) || 0) + 1);
+        panel.dataset.requestId = requestId;
+        panel.dataset.cents = '0';
+        panel.classList.remove('hidden');
+        panel.querySelector('.pelindo-rc-rows').replaceChildren();
+        panel.querySelector('.pelindo-rc-total').textContent = '';
+        pelindoRcOptions.delete(section);
+        addButton.disabled = true;
+        guard.disabled = false;
+        guard.setCustomValidity('Tunggu data RC selesai dimuat atau hapus Tagihan RC.');
+        updatePelindoNominal();
+        const kapal = section.querySelector('.pelindo-kapal-select').value;
+        const voyage = section.querySelector('.pelindo-voyage-select').value;
+        if (!kapal || !voyage) {
+            status.textContent = 'Pilih kapal dan voyage terlebih dahulu.';
+            return;
+        }
+        status.textContent = 'Memuat pilihan kontainer RC...';
+        const url = new URL(pelindoRcUrl, window.location.origin);
+        url.searchParams.set('kapal', kapal);
+        url.searchParams.set('voyage', voyage);
+        try {
+            const response = await fetch(url, { headers: { Accept: 'application/json' } });
+            if (!response.ok) throw new Error('Pilihan kontainer RC tidak dapat dimuat.');
+            const data = await response.json();
+            if (!section.isConnected || panel.dataset.requestId !== requestId) return;
+            pelindoRcOptions.set(section, data.containers || []);
+            const available = (data.containers || []).some(container => !container.error);
+            guard.setCustomValidity(available ? '' : 'Tidak ada kontainer dengan tarif RC yang tersedia. Hapus Tagihan RC untuk melanjutkan.');
+            addButton.disabled = !available;
+            status.textContent = available ? 'Pilih kontainer yang akan dikenakan biaya RC.' : 'Tidak ada kontainer dengan tarif masa 1b yang tersedia pada kapal/voyage ini.';
+            (previous.length ? previous : ['']).forEach(value => addPelindoRcRow(section, value));
+        } catch (error) {
+            if (panel.dataset.requestId === requestId) {
+                status.textContent = error.message + ' Klik Tambah Tagihan RC untuk mencoba lagi.';
+                guard.setCustomValidity(error.message + ' Muat ulang atau hapus Tagihan RC untuk melanjutkan.');
+            }
+        }
+    }
 
     async function loadPelindoPenumpukan(section) {
         const panel = section.querySelector('.pelindo-penumpukan-panel');
@@ -314,7 +417,10 @@
         const penumpukanCents = [...pelindoSectionsContainer.querySelectorAll('.pelindo-section')]
             .filter(section => section.querySelector('.pelindo-penumpukan-enabled').value === '1')
             .reduce((sum, section) => sum + (Number(section.querySelector('.pelindo-penumpukan-panel').dataset.cents) || 0), 0);
-        const subtotalCents = barangCents + extraCents + penumpukanCents;
+        const rcCents = [...pelindoSectionsContainer.querySelectorAll('.pelindo-rc-panel')]
+            .filter(panel => !panel.classList.contains('hidden'))
+            .reduce((sum, panel) => sum + (Number(panel.dataset.cents) || 0), 0);
+        const subtotalCents = barangCents + extraCents + penumpukanCents + rcCents;
         const adjustmentInput = document.getElementById('pelindo_adjustment');
         const adjustmentCents = (Number(adjustmentInput.value.replace(/\./g, '')) || 0) * 100;
         const grandTotalCents = subtotalCents + adjustmentCents;
@@ -394,6 +500,38 @@
     });
 
     pelindoSectionsContainer.addEventListener('click', function (event) {
+        if (event.target.closest('.pelindo-add-rc')) {
+            const section = event.target.closest('.pelindo-section');
+            const panel = section.querySelector('.pelindo-rc-panel');
+            if (panel.classList.contains('hidden') || !pelindoRcOptions.has(section)) loadPelindoRc(section);
+            else addPelindoRcRow(section);
+            return;
+        }
+        if (event.target.closest('.pelindo-add-rc-row')) {
+            const section = event.target.closest('.pelindo-section');
+            if (pelindoRcOptions.has(section)) addPelindoRcRow(section);
+            return;
+        }
+        if (event.target.closest('.pelindo-remove-rc-row')) {
+            const section = event.target.closest('.pelindo-section');
+            event.target.closest('.pelindo-rc-row').remove();
+            if (!section.querySelector('.pelindo-rc-row')) addPelindoRcRow(section);
+            else updatePelindoRc(section);
+            return;
+        }
+        if (event.target.closest('.pelindo-remove-rc')) {
+            const section = event.target.closest('.pelindo-section');
+            const panel = section.querySelector('.pelindo-rc-panel');
+            panel.dataset.requestId = String((Number(panel.dataset.requestId) || 0) + 1);
+            panel.dataset.cents = '0';
+            panel.dataset.oldRc = '[]';
+            panel.classList.add('hidden');
+            panel.querySelector('.pelindo-rc-rows').replaceChildren();
+            panel.querySelector('.pelindo-rc-guard').setCustomValidity('');
+            pelindoRcOptions.delete(section);
+            updatePelindoNominal();
+            return;
+        }
         if (event.target.closest('.pelindo-add-penumpukan')) {
             loadPelindoPenumpukan(event.target.closest('.pelindo-section'));
             return;
@@ -480,11 +618,15 @@
             updatePelindoVoyages(section);
             resetPelindoJumlah(section);
             if (!section.querySelector('.pelindo-penumpukan-panel').classList.contains('hidden')) loadPelindoPenumpukan(section);
+            if (!section.querySelector('.pelindo-rc-panel').classList.contains('hidden')) loadPelindoRc(section);
         } else if (event.target.matches('.pelindo-voyage-select')) {
             section.querySelectorAll('.pelindo-tagihan').forEach(tagihan => updatePelindoBarang(tagihan, true));
             resetPelindoJumlah(section);
             section.querySelectorAll('.pelindo-barang-row').forEach(updatePelindoJumlah);
             if (!section.querySelector('.pelindo-penumpukan-panel').classList.contains('hidden')) loadPelindoPenumpukan(section);
+            if (!section.querySelector('.pelindo-rc-panel').classList.contains('hidden')) loadPelindoRc(section);
+        } else if (event.target.matches('.pelindo-rc-select')) {
+            updatePelindoRc(section);
         } else if (event.target.matches('.pelindo-jenis-tagihan-select')) {
             const tagihan = event.target.closest('.pelindo-tagihan');
             tagihan.querySelectorAll('.pelindo-barang-select').forEach(select => {
@@ -535,6 +677,8 @@
             updatePelindoJumlah(row);
         });
         if (section.querySelector('.pelindo-penumpukan-enabled').value === '1') loadPelindoPenumpukan(section);
+        const oldRc = JSON.parse(section.querySelector('.pelindo-rc-panel').dataset.oldRc || '[]');
+        if (oldRc.length) loadPelindoRc(section, oldRc);
     });
     refreshPelindoSections();
 

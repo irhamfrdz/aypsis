@@ -366,10 +366,13 @@
                 return;
             }
             const dp = Number(document.getElementById('akun-items-section').dataset.dp) || 0;
-            const kas = rows.reduce((sum, row) => sum + (row.querySelector('select option:checked')?.dataset.piutangLainLain === '1' ? -1 : 1) * Number(row.querySelector('input').value), 0) - dp;
+            const manualPiutang = rows.reduce((sum, row) => sum + (row.querySelector('select option:checked')?.dataset.piutangLainLain === '1' ? Number(row.querySelector('input').value) : 0), 0);
+            const otomatisPiutang = Math.max(0, (window.pranotaObDriverDebt?.() || 0) - manualPiutang);
+            const kas = rows.reduce((sum, row) => sum + (row.querySelector('select option:checked')?.dataset.piutangLainLain === '1' ? -1 : 1) * Number(row.querySelector('input').value), 0) - dp - otomatisPiutang;
             const biayaSide = direction === 'credit' ? 'DEBIT' : 'KREDIT';
             const kasSide = direction === 'credit' ? 'KREDIT' : 'DEBIT';
             const lines = rows.map(row => `${row.querySelector('select option:checked').dataset.piutangLainLain === '1' ? kasSide : biayaSide} ${row.querySelector('select option:checked').textContent.trim()}: Rp ${Number(row.querySelector('input').value).toLocaleString('id-ID')}`);
+            if (otomatisPiutang > 0) lines.push(`${kasSide} Piutang Lain-Lain (potongan utang supir): Rp ${otomatisPiutang.toLocaleString('id-ID')}`);
             if (dp > 0) lines.push(`${kasSide} Potongan DP (${document.querySelector('#akun_dp_id option:checked')?.textContent.trim() || 'pilih akun'}): Rp ${dp.toLocaleString('id-ID')}`);
             lines.push(`${kasSide} ${bankOption.textContent.trim()}: Rp ${kas.toLocaleString('id-ID')}`);
             journalContent.style.whiteSpace = 'pre-line';
@@ -457,7 +460,7 @@
             }
             
             // Update total pembayaran
-            if (breakdown.length) document.getElementById('akun-items-section').dataset.baseTotal = totalGrandTotal;
+            if (breakdown.length) document.getElementById('akun-items-section').dataset.baseTotal = totalGrandTotal + totalPotUtang;
             window.updatePranotaObAkunItems?.();
         }
 
@@ -467,6 +470,7 @@
                     sum + (row.querySelector('select option:checked')?.dataset.piutangLainLain === '1' ? Number(row.querySelector('.akun-item-nominal').value) || 0 : 0), 0);
             }
             const base = Number(document.getElementById('akun-items-section').dataset.baseTotal) || 0;
+            piutang = Math.max(piutang, window.pranotaObDriverDebt?.() || 0);
             document.getElementById('total_pembayaran').value = (base - piutang).toLocaleString('id-ID');
             const penyesuaian = parseFloat(document.getElementById('penyesuaian').value.replace(/\./g, '').replace(',', '.')) || 0;
             document.getElementById('total_setelah_penyesuaian').value = (base - piutang + penyesuaian).toLocaleString('id-ID');

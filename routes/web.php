@@ -3107,6 +3107,9 @@ Route::middleware([
         Route::get('biaya-kapal/pelindo-penumpukan', [\App\Http\Controllers\BiayaKapalController::class, 'getPelindoPenumpukan'])
             ->name('biaya-kapal.pelindo-penumpukan')
             ->middleware('can:biaya-kapal-create');
+        Route::get('biaya-kapal/pelindo-rc', [\App\Http\Controllers\BiayaKapalController::class, 'getPelindoRc'])
+            ->name('biaya-kapal.pelindo-rc')
+            ->middleware('can:biaya-kapal-create');
         Route::get('biaya-kapal/get-voyages/{namaKapal}', [\App\Http\Controllers\BiayaKapalController::class, 'getVoyagesByShip'])
             ->name('biaya-kapal.get-voyages');
         Route::get('biaya-kapal/get-voyages-by-date', [\App\Http\Controllers\BiayaKapalController::class, 'getVoyagesByDateRange'])

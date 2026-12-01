@@ -265,7 +265,8 @@ class PembayaranPranotaObController extends Controller
             if ($totalPembayaran < 0) {
                 throw new \Exception('Potongan DP tidak boleh melebihi total biaya pranota.');
             }
-            $akunItems = collect($request->input('akun_items'));
+            $breakdownSupir = json_decode($request->input('breakdown_supir', '[]'), true) ?? [];
+            $akunItems = $this->includeDriverDebt(collect($request->input('akun_items')), $breakdownSupir);
             $coaById = Coa::whereIn('id', $akunItems->pluck('akun_coa_id'))->get()->keyBy('id');
             $piutang = $akunItems->sum(fn ($item) => $coaById[$item['akun_coa_id']]->isPiutangLainLain() ? (float) $item['nominal'] : 0);
             $totalAkun = $akunItems->sum(fn ($item) => $coaById[$item['akun_coa_id']]->isPiutangLainLain() ? 0 : (float) $item['nominal']);
@@ -437,6 +438,8 @@ class PembayaranPranotaObController extends Controller
             if (! empty($breakdownSupir)) {
                 foreach ($breakdownSupir as $breakdown) {
                     $totalPembayaran += (float) ($breakdown['grand_total'] ?? $breakdown['sisa'] ?? 0);
+                    // Debt is credited through the receivable account below, exactly once.
+                    $totalPembayaran += (float) ($breakdown['potongan_utang'] ?? 0);
                 }
             } else {
                 // If no breakdown, keep original total
@@ -444,7 +447,7 @@ class PembayaranPranotaObController extends Controller
                     + $pembayaran->akunItems()->with('akunCoa')->get()
                         ->filter(fn ($item) => $item->akunCoa?->isPiutangLainLain())->sum('nominal');
             }
-            $akunItems = collect($validated['akun_items']);
+            $akunItems = $this->includeDriverDebt(collect($validated['akun_items']), $breakdownSupir);
             $coaById = Coa::whereIn('id', $akunItems->pluck('akun_coa_id'))->get()->keyBy('id');
             $piutang = $akunItems->sum(fn ($item) => $coaById[$item['akun_coa_id']]->isPiutangLainLain() ? (float) $item['nominal'] : 0);
             $totalAkun = $akunItems->sum(fn ($item) => $coaById[$item['akun_coa_id']]->isPiutangLainLain() ? 0 : (float) $item['nominal']);
@@ -551,6 +554,8 @@ class PembayaranPranotaObController extends Controller
 
         DB::beginTransaction();
         try {
+            $pembayaranPranotaOb = PembayaranPranotaOb::lockForUpdate()->findOrFail($pembayaranPranotaOb->id);
+            $this->syncDriverDebt($pembayaranPranotaOb);
             // 1. Delete existing COA transactions for this payment reference
             if (! $this->coaTransactionService->deleteTransactionByReference($pembayaranPranotaOb->nomor_pembayaran)) {
                 throw new \RuntimeException('Gagal menghapus jurnal lama.');
@@ -574,6 +579,53 @@ class PembayaranPranotaObController extends Controller
 
             return redirect()->back()->with('error', 'Gagal sinkronisasi COA: '.$e->getMessage());
         }
+    }
+
+    private function includeDriverDebt(\Illuminate\Support\Collection $items, array $breakdown): \Illuminate\Support\Collection
+    {
+        $debt = collect($breakdown)->sum(fn ($row) => max(0, (float) ($row['potongan_utang'] ?? 0)));
+        $accounts = Coa::whereIn('id', $items->pluck('akun_coa_id'))->get()->keyBy('id');
+        $receivables = $items->filter(fn ($item) => $accounts->get($item['akun_coa_id'])?->isPiutangLainLain());
+        $missing = $debt - $receivables->sum('nominal');
+        if ($missing <= 0.01) {
+            return $items;
+        }
+        if ($receivables->isNotEmpty()) {
+            $key = $receivables->keys()->first();
+            $item = $items[$key];
+            $item['nominal'] = (float) $item['nominal'] + $missing;
+            $items[$key] = $item;
+        } else {
+            $candidates = Coa::all()->filter(fn ($account) => $account->isPiutangLainLain());
+            if ($candidates->count() !== 1) {
+                throw new \RuntimeException('Pilih akun Piutang Lain-Lain untuk mencatat potongan utang supir.');
+            }
+            $items->push(['akun_coa_id' => $candidates->first()->id, 'nominal' => $missing, 'memo' => 'Potongan utang supir']);
+        }
+
+        return $items;
+    }
+
+    private function syncDriverDebt(PembayaranPranotaOb $payment): void
+    {
+        $oldItems = $payment->akunItems()->get(['akun_coa_id', 'nominal', 'memo'])->toArray();
+        if (empty($oldItems)) {
+            return;
+        }
+        $items = $this->includeDriverDebt(collect($oldItems), $payment->breakdown_supir ?? []);
+        $missing = $items->sum('nominal') - collect($oldItems)->sum('nominal');
+        if ($missing <= 0.01) {
+            return;
+        }
+        $accounts = Coa::whereIn('id', $items->pluck('akun_coa_id'))->get()->keyBy('id');
+        $cash = $items->sum(fn ($item) => ($accounts[$item['akun_coa_id']]->isPiutangLainLain() ? -1 : 1) * (float) $item['nominal']) - (float) $payment->dp_amount;
+        $payment->update([
+            'total_pembayaran' => $cash - (float) $payment->penyesuaian,
+            'total_setelah_penyesuaian' => $cash,
+        ]);
+        $payment->akunItems()->delete();
+        $payment->akunItems()->createMany($items->all());
+        $payment->unsetRelation('akunItems');
     }
 
     private function recordPaymentJournal(PembayaranPranotaOb $pembayaran, string $keterangan): void
@@ -707,6 +759,7 @@ class PembayaranPranotaObController extends Controller
             $penyesuaian = $pembayaranPranotaOb->penyesuaian ?? 0;
             $deductions = collect($finalBreakdown)->sum(fn ($row) => (float) $row['potongan_utang'] + (float) $row['potongan_tabungan'] + (float) $row['potongan_bpjs']);
             $potonganUtang = collect($finalBreakdown)->sum(fn ($row) => (float) $row['potongan_utang']);
+            $this->syncDriverDebt($pembayaranPranotaOb);
             $akunItems = $pembayaranPranotaOb->akunItems()->with('akunCoa')->orderBy('id')->get();
             $piutang = $akunItems->sum(fn ($item) => $item->akunCoa?->isPiutangLainLain() ? (float) $item->nominal : 0);
             $totalPembayaran = $newTotal - (float) $pembayaranPranotaOb->dp_amount - $deductions + $potonganUtang - $piutang;

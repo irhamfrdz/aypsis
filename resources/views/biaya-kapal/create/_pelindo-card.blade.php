@@ -35,6 +35,25 @@
         <i class="fas fa-boxes-stacked" aria-hidden="true"></i> Tambah Tagihan Penumpukan
     </button>
     <input type="hidden" class="pelindo-penumpukan-enabled" name="pelindo_sections[{{ $index }}][penumpukan]" value="{{ !empty($section['penumpukan']) ? '1' : '0' }}" disabled>
+    <button type="button" class="pelindo-add-rc mt-3 inline-flex items-center gap-2 rounded-lg bg-blue-500 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-600">
+        <i class="fas fa-plus" aria-hidden="true"></i> Tambah Tagihan RC
+    </button>
+    <div class="pelindo-rc-panel mt-4 hidden rounded-lg border border-blue-200 bg-white p-3" data-old-rc='@json($section["rc"] ?? [])'>
+        <div class="flex items-center justify-between gap-3">
+            <h5 class="text-sm font-semibold text-gray-800">Tagihan RC</h5>
+            <button type="button" class="pelindo-remove-rc text-sm text-red-600 hover:text-red-800">Hapus Tagihan RC</button>
+        </div>
+        <p class="mt-2 text-xs text-gray-500">Pilih kontainer sesuai kapal dan voyage. Biaya RC memakai tarif masa 1b Jakarta, satu kali per kontainer.</p>
+        <p class="pelindo-rc-status mt-2 text-xs text-gray-600" role="status"></p>
+        <label class="sr-only">Status pemuatan RC<select class="pelindo-rc-guard" disabled><option value="1">Siap</option></select></label>
+        <div class="pelindo-rc-rows mt-3 space-y-2"></div>
+        <button type="button" class="pelindo-add-rc-row mt-2 rounded-lg bg-blue-500 px-3 py-1.5 text-xs text-white hover:bg-blue-600"><i class="fas fa-plus mr-1" aria-hidden="true"></i> Tambah Kontainer RC</button>
+        <p class="pelindo-rc-total mt-2 text-right text-sm font-semibold text-gray-800"></p>
+    </div>
+    @unless($isTemplate)
+        @error('pelindo_sections.'.$index.'.rc') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+        @error('pelindo_sections.'.$index.'.rc.*') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+    @endunless
     @unless($isTemplate) @error('pelindo_sections.'.$index.'.penumpukan') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror @endunless
     <div class="pelindo-penumpukan-panel mt-4 hidden rounded-lg border border-blue-200 bg-white p-3">
         <div class="flex items-center justify-between gap-3">

@@ -229,6 +229,44 @@ class PembayaranPranotaObMuatTemasTest extends TestCase
         ], $entries);
     }
 
+    public function test_missing_driver_debt_account_is_added_on_create_and_sync_is_idempotent(): void
+    {
+        auth()->user()->setAttribute('username', 'penguji');
+        DB::table('akun_coa')->insert(['id' => 5, 'nama_akun' => 'Piutang Lain-Lain']);
+        DB::table('pembayaran_obs')->insert(['id' => 1, 'dp_amount' => 60000]);
+        $entries = [];
+        $service = $this->mock(CoaTransactionService::class);
+        $service->shouldReceive('recordTransaction')->times(12)
+            ->andReturnUsing(function ($nama, $debit, $kredit) use (&$entries) {
+                $entries[] = [$nama, $debit, $kredit];
+
+                return new CoaTransaction;
+            });
+        $service->shouldReceive('deleteTransactionByReference')->twice()->andReturn(true);
+        $request = $this->paymentRequest(['1', 'muat_temas:1']);
+        $request->merge([
+            'dp_ids' => [1], 'akun_dp_id' => 4,
+            'breakdown_supir' => json_encode([['nama_supir' => 'SUPIR UJI', 'potongan_utang' => 100000, 'grand_total' => 200000]]),
+        ]);
+        $controller = new PembayaranPranotaObController($service);
+        $controller->store($request);
+        $payment = PembayaranPranotaOb::firstOrFail();
+        $this->assertEquals(200000, $payment->total_setelah_penyesuaian);
+        $this->assertEquals(100000, $payment->akunItems()->where('akun_coa_id', 5)->value('nominal'));
+
+        // Reproduce a saved payment whose bank total ignored the driver deduction.
+        $payment->akunItems()->where('akun_coa_id', 5)->delete();
+        $payment->update(['total_pembayaran' => 300000, 'total_setelah_penyesuaian' => 300000]);
+        $controller->syncCoa($payment);
+        $controller->syncCoa($payment->fresh());
+        $this->assertEquals(200000, $payment->fresh()->total_setelah_penyesuaian);
+        $this->assertEquals(1, $payment->akunItems()->where('akun_coa_id', 5)->count());
+        foreach (array_chunk($entries, 4) as $journal) {
+            $this->assertEquals(array_sum(array_column($journal, 1)), array_sum(array_column($journal, 2)));
+            $this->assertEquals(['Bank', 0, 200000], $journal[3]);
+        }
+    }
+
     public function test_editing_account_memo_updates_its_journal_line(): void
     {
         $payment = PembayaranPranotaOb::create([
