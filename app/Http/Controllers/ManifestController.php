@@ -1374,28 +1374,7 @@ class ManifestController extends Controller
                 ->values()
                 ->toArray();
 
-            $dockItems = [];
-            $otherItems = [];
-            foreach ($voyages as $voyage) {
-                if (strtolower(trim($voyage)) === 'dock') {
-                    $dockItems[] = $voyage;
-                } else {
-                    $otherItems[] = $voyage;
-                }
-            }
-
-            usort($otherItems, function ($a, $b) {
-                $yearA = preg_match('/(\d{2})$/', trim($a), $matchesA) ? (int) $matchesA[1] : 0;
-                $yearB = preg_match('/(\d{2})$/', trim($b), $matchesB) ? (int) $matchesB[1] : 0;
-
-                if ($yearA !== $yearB) {
-                    return $yearB <=> $yearA;
-                }
-
-                return strcmp(strtolower(trim($b)), strtolower(trim($a)));
-            });
-
-            $voyages = array_merge($otherItems, $dockItems);
+            $voyages = \App\Helpers\VoyageHelper::newestFirst($voyages);
 
             return response()->json([
                 'success' => true,

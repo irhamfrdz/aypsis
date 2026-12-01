@@ -518,16 +518,7 @@ class BiayaKapalController extends Controller
             ->map(fn ($item) => ['lokasi' => $item->lokasi, 'tarif' => $item->tarif])
             ->values();
 
-        $pelindoManifestVoyages = Manifest::query()
-            ->select('nama_kapal', 'no_voyage')
-            ->whereNotNull('nama_kapal')
-            ->where('nama_kapal', '!=', '')
-            ->whereNotNull('no_voyage')
-            ->where('no_voyage', '!=', '')
-            ->distinct()
-            ->orderBy('nama_kapal')
-            ->orderBy('no_voyage')
-            ->get();
+        $pelindoManifestVoyages = $this->pelindoManifestVoyages();
 
         // Get list of ships for dropdown
         $kapals = MasterKapal::where('status', 'aktif')
@@ -4306,11 +4297,7 @@ class BiayaKapalController extends Controller
             ->where('status_kontainer', 'palka')
             ->whereNotNull('lokasi')->get(['lokasi', 'tarif'])
             ->map(fn ($item) => ['lokasi' => $item->lokasi, 'tarif' => $item->tarif])->values();
-        $pelindoManifestVoyages = Manifest::query()
-            ->select('nama_kapal', 'no_voyage')
-            ->whereNotNull('nama_kapal')->where('nama_kapal', '!=', '')
-            ->whereNotNull('no_voyage')->where('no_voyage', '!=', '')
-            ->distinct()->orderBy('nama_kapal')->orderBy('no_voyage')->get();
+        $pelindoManifestVoyages = $this->pelindoManifestVoyages();
         $pelindoSections = [];
         foreach ($biayaKapal->pelindoDetails as $detail) {
             $sectionKey = $detail->nama_kapal.'|'.$detail->no_voyage;
@@ -8648,4 +8635,19 @@ class BiayaKapalController extends Controller
 
         return $totals;
     }
+
+    private function pelindoManifestVoyages()
+    {
+        return Manifest::query()->select('nama_kapal', 'no_voyage')
+            ->whereNotNull('nama_kapal')->where('nama_kapal', '!=', '')
+            ->whereNotNull('no_voyage')->where('no_voyage', '!=', '')
+            ->distinct()->orderBy('nama_kapal')->get()
+            ->groupBy(fn ($row) => strtoupper(trim(preg_replace('/\s+/', ' ', str_replace('.', '', $row->nama_kapal)))))
+            ->flatMap(function ($rows) {
+                $ship = $rows->first()->nama_kapal;
+                return collect(\App\Helpers\VoyageHelper::newestFirst($rows->pluck('no_voyage')->all()))
+                    ->map(fn ($voyage) => (object) ['nama_kapal' => $ship, 'no_voyage' => $voyage]);
+            })->values();
+    }
+
 }
