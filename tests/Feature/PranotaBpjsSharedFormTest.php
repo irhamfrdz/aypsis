@@ -48,6 +48,9 @@ class PranotaBpjsSharedFormTest extends TestCase
                 $this->assertSame(0, $xpath->query('//button[@data-bpjs-view]')->length);
                 $this->assertSame(1, $xpath->query('//*[@id="bpjs-journal-panel" and not(@hidden)]')->length);
                 $this->assertSame(1, $xpath->query('//details[contains(@class,"bpjs-picker-panel")]//*[@id="bpjs-employee-picker"]')->length);
+                $this->assertSame(1, $xpath->query('//*[@id="bpjs-employee-picker"]//select[@id="filter-lokasi" and @disabled]')->length);
+                $this->assertSame(1, $xpath->query('//*[@id="filter-lokasi"]')->length);
+                $this->assertSame('', $xpath->query('//*[@id="filter-lokasi"]/option')->item(0)->getAttribute('value'));
             }
         } finally {
             unlink($layout);

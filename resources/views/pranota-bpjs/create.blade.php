@@ -229,7 +229,7 @@
                     <p class="bpjs-picker-title text-sm font-semibold text-gray-800">Pilih dan tambahkan karyawan</p>
                     <button id="employee-picker-reset" type="button" title="Kosongkan semua rincian karyawan dan mulai pemilihan dari awal" class="px-3 py-2 border border-gray-300 rounded-lg text-xs font-semibold text-gray-700 hover:bg-gray-100">Reset Alur &amp; Kosongkan Tabel</button>
                 </div>
-                <p class="text-xs text-gray-500">Pilih JKN atau JAMSOSTEK, pilih Group BPJS, centang karyawan, lalu tambahkan ke rincian.</p>
+                <p class="text-xs text-gray-500">Pilih jenis BPJS, Group BPJS, lalu lokasi untuk menampilkan karyawan yang dapat ditambahkan.</p>
                 <div class="bpjs-picker-fields">
                 <div>
                 <label for="employee-picker-jenis" class="text-xs font-semibold text-gray-700"><span class="bpjs-step-number">1</span> Pilih jenis BPJS</label>
@@ -246,7 +246,13 @@
                 </select>
                 </div>
                 <div>
-                <label for="employee-picker-search" class="text-xs font-semibold text-gray-700"><span class="bpjs-step-number">3</span> Cari dan centang karyawan</label>
+                <label for="filter-lokasi" class="text-xs font-semibold text-gray-700"><span class="bpjs-step-number">3</span> Pilih lokasi</label>
+                <select id="filter-lokasi" disabled class="block w-full rounded-lg border-gray-300 text-sm">
+                    <option value="">-- Pilih Lokasi --</option>
+                </select>
+                </div>
+                <div>
+                <label for="employee-picker-search" class="text-xs font-semibold text-gray-700"><span class="bpjs-step-number">4</span> Cari dan centang karyawan</label>
                 <input id="employee-picker-search" type="search" placeholder="Cari nama / NIK dalam Group" aria-label="Cari karyawan dalam Group" class="block w-full sm:w-80 rounded-lg border-gray-300 text-sm">
                 </div>
                 </div>
@@ -284,13 +290,6 @@
                         </label>
                         <select id="filter-cabang-bpjs" class="text-xs rounded-lg border-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 shadow-2xs py-1.5 px-3 bg-white font-medium cursor-pointer min-w-[180px]">
                             <option value="all">Semua Tipe BPJS</option>
-                        </select>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <label for="filter-lokasi" class="text-xs font-semibold text-gray-700 whitespace-nowrap">Lokasi:</label>
-                        <select id="filter-lokasi" class="text-xs rounded-lg border-gray-300 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 shadow-2xs py-1.5 px-3 bg-white font-medium cursor-pointer min-w-[160px]">
-                            <option value="all">Semua Lokasi</option>
                         </select>
                     </div>
 
@@ -645,16 +644,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     function applyFilter() {
         updateNewEmployeeBadges();
         if (isRefreshing || isGenerating) return;
-        const normalizeLokasi = value => (value || '').trim().toUpperCase();
-        const previousLokasi = filterLokasiSelect.value;
-        const locations = [...new Set([
-            ...karyawans.map(employee => normalizeLokasi(employee.lokasi || 'JKT')),
-            ...Array.from(container.querySelectorAll('tr.detail-row'), row => normalizeLokasi(row.dataset.lokasi))
-        ])].filter(Boolean).sort((a, b) => a.localeCompare(b, 'id'));
-        filterLokasiSelect.replaceChildren(new Option('Semua Lokasi', 'all'));
-        locations.forEach(location => filterLokasiSelect.add(new Option(location, location)));
-        filterLokasiSelect.value = locations.includes(previousLokasi) ? previousLokasi : 'all';
-        const selectedLokasi = filterLokasiSelect.value;
         const selectedGroup = filterGroupSelect ? filterGroupSelect.value : 'all';
         const selectedCabang = filterCabangSelect ? filterCabangSelect.value : 'all';
         const query = searchKaryawanInput ? (searchKaryawanInput.value || '').trim().toLowerCase() : '';
@@ -687,8 +676,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                               cab.toLowerCase().includes(query);
             }
 
-            const matchLokasi = selectedLokasi === 'all' || normalizeLokasi(tr.dataset.lokasi) === selectedLokasi;
-            if (matchGroup && matchSearch && matchLokasi) {
+            if (matchGroup && matchSearch) {
                 tr.classList.remove('hidden');
                 visibleRows++;
                 const rowNumEl = tr.querySelector('.row-number');
@@ -705,7 +693,6 @@ document.addEventListener('DOMContentLoaded', async function() {
 
         // Filter status indicators
         const isFiltered = (selectedGroup !== 'all' && selectedGroup !== '') || 
-                           selectedLokasi !== 'all' ||
                            (selectedCabang !== 'all' && selectedCabang !== '') || 
                            query.length > 0;
         
@@ -1414,7 +1401,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
 
     // Filter event listeners
-    filterLokasiSelect.addEventListener('change', applyFilter);
     if (filterGroupSelect) {
         filterGroupSelect.addEventListener('change', applyFilter);
     }
@@ -1433,7 +1419,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     }
 
     function resetAllFilters() {
-        filterLokasiSelect.value = 'all';
         if (filterGroupSelect) filterGroupSelect.value = 'all';
         if (filterCabangSelect) filterCabangSelect.value = 'all';
         if (searchKaryawanInput) searchKaryawanInput.value = '';
@@ -1507,11 +1492,19 @@ document.addEventListener('DOMContentLoaded', async function() {
         return rumusBpjs.filter(record => record.jenis === pickerJenis.value);
     }
 
-    function pickerCandidates() {
+    const normalizePickerLokasi = employee => String(employee.lokasi || 'JKT').trim().toUpperCase();
+
+    function pickerGroupCandidates() {
         const existing = new Set(Array.from(container.querySelectorAll('tr.detail-row')).map(row => row.dataset.uniqueId));
         return pickerJenis.value && pickerGroup.value ? karyawans.filter(employee =>
             !existing.has(employee.unique_id)
             && BpjsMasterFilters.matches(employee, pickerMasterRecords(), pickerGroup.value)) : [];
+    }
+
+    function pickerCandidates() {
+        if (!filterLokasiSelect.value) return [];
+        return pickerGroupCandidates().filter(employee => filterLokasiSelect.value === 'all'
+            || normalizePickerLokasi(employee) === filterLokasiSelect.value);
     }
 
     function renderEmployeePicker() {
@@ -1521,6 +1514,16 @@ document.addEventListener('DOMContentLoaded', async function() {
         pickerGroup.disabled = !pickerJenis.value;
         BpjsMasterFilters.options(pickerMasterRecords(), 'group_name').forEach(value => pickerGroup.add(new Option(value, value)));
         pickerGroup.value = group;
+        const location = filterLokasiSelect.value;
+        filterLokasiSelect.replaceChildren(new Option('-- Pilih Lokasi --', ''));
+        filterLokasiSelect.disabled = !pickerJenis.value || !pickerGroup.value;
+        if (!filterLokasiSelect.disabled) {
+            filterLokasiSelect.add(new Option('Semua Lokasi', 'all'));
+            [...new Set(pickerGroupCandidates().map(normalizePickerLokasi))].filter(Boolean)
+                .sort((a, b) => a.localeCompare(b, 'id'))
+                .forEach(value => filterLokasiSelect.add(new Option(value, value)));
+            filterLokasiSelect.value = location;
+        }
         const candidates = pickerCandidates();
         const allowed = new Set(candidates.map(employee => employee.unique_id));
         pickedEmployees.forEach(id => { if (!allowed.has(id)) pickedEmployees.delete(id); });
@@ -1563,10 +1566,12 @@ document.addEventListener('DOMContentLoaded', async function() {
         pickerAdd.disabled = !pickedEmployees.size;
         pickerStatus.textContent = !pickerJenis.value ? 'Pilih JKN atau JAMSOSTEK terlebih dahulu.'
             : !pickerGroup.value ? 'Pilih Group BPJS terlebih dahulu.'
+            : !filterLokasiSelect.value ? 'Pilih lokasi terlebih dahulu.'
             : `${visible.length} karyawan tersedia, ${pickedEmployees.size} dipilih. Karyawan yang sudah ada dalam rincian tidak ditampilkan.`;
     }
 
     pickerJenis.addEventListener('change', () => {
+        filterLokasiSelect.value = '';
         pickerGroup.value = '';
         pickerSearch.value = '';
         pickedEmployees.clear();
@@ -1580,15 +1585,22 @@ document.addEventListener('DOMContentLoaded', async function() {
         applyFilter();
     }
     pickerGroup.addEventListener('change', () => {
+        filterLokasiSelect.value = '';
         pickedEmployees.clear();
         renderEmployeePicker();
         syncPickerTableFilter();
+    });
+    filterLokasiSelect.addEventListener('change', () => {
+        pickedEmployees.clear();
+        pickerSearch.value = '';
+        renderEmployeePicker();
     });
     document.getElementById('employee-picker-reset').addEventListener('click', () => {
         if (isGenerating || isRefreshing) return;
         container.replaceChildren();
         rowCount = 0;
         pickerJenis.value = '';
+        filterLokasiSelect.value = '';
         pickerGroup.value = '';
         pickerSearch.value = '';
         pickedEmployees.clear();
