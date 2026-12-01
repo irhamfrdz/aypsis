@@ -254,7 +254,7 @@
 
                                     @can('pranota-bpjs-update')
                                         <a href="{{ route('pranota-bpjs.refresh-data', $pranota->id) }}" title="Update Data" aria-label="Update Data" class="inline-flex items-center justify-center w-7 h-7 rounded bg-amber-50 text-amber-700 hover:bg-amber-100 transition-colors"><i class="fas fa-arrows-rotate text-xs" aria-hidden="true"></i></a>
-                                        @if(in_array($pranota->status, ['draft', 'partial'], true))
+                                        @if(in_array($pranota->status, ['draft', 'unpaid', 'partial'], true))
                                             <a href="{{ route('pranota-bpjs.edit', $pranota->id) }}"
                                                title="Edit"
                                                class="inline-flex items-center justify-center w-7 h-7 rounded bg-yellow-50 hover:bg-yellow-100 text-yellow-600 transition-colors">
@@ -264,7 +264,7 @@
                                     @endcan
 
                                     @can('pranota-bpjs-delete')
-                                        @if($pranota->status == 'draft')
+                                        @if(in_array($pranota->status, ['draft', 'unpaid'], true))
                                             <form action="{{ route('pranota-bpjs.destroy', $pranota->id) }}"
                                                   method="POST" class="inline-block"
                                                   onsubmit="return confirm('Hapus pranota {{ $pranota->nomor_pranota }}?')">

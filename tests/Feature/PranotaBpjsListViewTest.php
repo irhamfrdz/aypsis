@@ -113,6 +113,30 @@ class PranotaBpjsListViewTest extends TestCase
         $this->assertStringContainsString('Belum ada data Pranota BPJS', $html);
     }
 
+    public function test_unpaid_pranota_has_edit_action_in_list_and_history(): void
+    {
+        DB::table('pranota_bpjs_headers')->where('id', 1)->update(['status' => 'unpaid']);
+
+        foreach ([false, true] as $history) {
+            [, $xpath] = $this->render([], $history);
+            $this->assertSame(1, $xpath->query('//a[@title="Edit" and @href="'.route('pranota-bpjs.edit', 1).'"]')->length);
+            $this->assertSame(0, $xpath->query('//a[@title="Edit" and @href="'.route('pranota-bpjs.edit', 3).'"]')->length);
+        }
+    }
+
+    public function test_unpaid_pranota_has_delete_action_in_list_and_history(): void
+    {
+        DB::table('pranota_bpjs_headers')->where('id', 1)->update(['status' => 'unpaid']);
+        foreach ([false, true] as $history) {
+            [, $xpath] = $this->render([], $history);
+            $forms = $xpath->query('//button[@title="Hapus"]/ancestor::form');
+            $this->assertSame(1, $forms->length);
+            $this->assertSame(route('pranota-bpjs.destroy', 1), $forms->item(0)->getAttribute('action'));
+            $this->assertSame('POST', $forms->item(0)->getAttribute('method'));
+            $this->assertStringContainsString('confirm(', $forms->item(0)->getAttribute('onsubmit'));
+        }
+    }
+
     public function test_shared_history_page_does_not_opt_in_to_the_new_styles(): void
     {
         [$html, $xpath] = $this->render([], true);
