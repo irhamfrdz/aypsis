@@ -12,6 +12,30 @@ use Tests\TestCase;
 
 class PranotaBpjsSubmissionTest extends TestCase
 {
+    public function test_jkn_selection_saves_no_jamsostek_on_create_and_update(): void
+    {
+        $this->createPranotaSchema();
+        $detail = [
+            'karyawan_id' => 1, 'tipe_karyawan' => \App\Models\Karyawan::class,
+            'snapshot_karyawan' => ['unique_id' => 'Karyawan_1', 'nama_lengkap' => 'JKN saja', 'jenis_pranota' => 'jkn'],
+            'ringkasan_bpjs' => array_fill_keys(['ppu', 'bpu', 'jkn', 'kary_jht', 'kary_jkn', 'pt', 'non_kary'], 0),
+            'bpjs_kesehatan' => 100, 'bpjs_ketenagakerjaan' => 25,
+            'jht_biaya' => 200, 'noncrew_jkm_tunjangan' => 50,
+        ];
+        $payload = ['tanggal_pranota' => '2026-12-01', 'periode_bulan' => 12, 'periode_tahun' => 2026,
+            'snapshot_rumus_json' => '[]', 'details_json' => json_encode([$detail])];
+        $controller = new PranotaBpjsController;
+        $controller->store(Request::create('/', 'POST', $payload));
+        $header = PranotaBpjsHeader::firstOrFail();
+        foreach (['create', 'update'] as $operation) {
+            if ($operation === 'update') $controller->update(Request::create('/', 'PUT', $payload), $header);
+            $this->assertFalse(session()->has('error'), (string) session('error'));
+            $this->assertSame('0.00', $header->fresh()->total_bpjs_ketenagakerjaan);
+            $this->assertSame('125.00', $header->fresh()->grand_total);
+            $this->assertSame('jkn', $header->details()->sole()->snapshot_bpjs['karyawan']['jenis_pranota']);
+        }
+    }
+
     public function test_unpaid_pranota_can_be_deleted_but_paid_and_partial_are_preserved(): void
     {
         $this->createPranotaSchema();

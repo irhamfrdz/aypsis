@@ -141,6 +141,8 @@
         const index = select('.karyawan-hidden-input')?.name.match(/^details\[([^\]]+)\]/)?.[1];
         const excludedBpu = isBpuExcluded({ tipe_bp_jamsostek: row.dataset.tipeJamsostek });
         const excludedKeys = [];
+        if (row.dataset.jenisPranota === 'jkn') excludedKeys.push('ppu', 'bpu', 'kary_jht', 'non_kary');
+        if (row.dataset.jenisPranota === 'jamsostek') excludedKeys.push('jkn', 'kary_jkn');
         if (stopped) excludedKeys.push('ppu', 'bpu', 'jkn', 'kary_jht', 'kary_jkn', 'pt', 'non_kary');
         if (isPpuExcluded({ tipe_bp_jamsostek: row.dataset.tipeJamsostek })) excludedKeys.push('ppu');
         if (!usesNonEmployeeDebt({ group_bp_jamsostek: row.dataset.groupJamsostek,

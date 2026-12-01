@@ -882,7 +882,8 @@ document.addEventListener('DOMContentLoaded', async function() {
         BpjsAllowances.update(container, parseIdNumber, formatNumber);
     }
 
-    function addRow(karyawanId = null, autoCalculate = false, savedDetail = null) {
+    function addRow(karyawanId = null, autoCalculate = false, savedDetail = null, selectedJenis = null) {
+        const jenisPranota = selectedJenis || savedDetail?.snapshot_bpjs?.karyawan?.jenis_pranota || null;
         rowCount++;
         
         let karyawanInputHTML = '';
@@ -1065,6 +1066,15 @@ document.addEventListener('DOMContentLoaded', async function() {
         const inputJpHutang  = tr.querySelector('.input-jp-hutang');
         
         const updateSubtotal = () => {
+            tr.dataset.jenisPranota = jenisPranota || '';
+            if (tr.bpjsEmployeeSnapshot) tr.bpjsEmployeeSnapshot.jenis_pranota = jenisPranota;
+            const excludedFields = jenisPranota === 'jkn'
+                ? ['jht_biaya', 'jht_hutang', 'jkk_tunjangan', 'jkk_hutang', 'jkm_tunjangan', 'bpu_jkk_tunjangan', 'bpu_jkm', 'noncrew_jht_biaya', 'noncrew_jht_hutang', 'noncrew_jkk_tunjangan', 'noncrew_jkm_tunjangan', 'jp_biaya', 'jp_hutang']
+                : jenisPranota === 'jamsostek' ? ['bpjs_kesehatan', 'bpjs_ketenagakerjaan'] : [];
+            excludedFields.forEach(field => {
+                const input = tr.querySelector(`[name$="[${field}]"]`);
+                if (input) { input.value = '0'; input.readOnly = true; }
+            });
             BpjsJknColumns.zeroStoppedRow(tr);
             BpjsJknColumns.syncRow(tr);
             BpjsPerformance.updateGroupTotals(tr, parseIdNumber, formatNumber);
@@ -1652,7 +1662,8 @@ document.addEventListener('DOMContentLoaded', async function() {
         picker.inert = true;
         container.inert = true;
         try {
-            await processBpjsBatch(employees, employee => addRow(employee.unique_id, true));
+            const selectedJenis = pickerJenis.value;
+            await processBpjsBatch(employees, employee => addRow(employee.unique_id, true, null, selectedJenis));
             pickedEmployees.clear();
             syncPickerTableFilter();
         } finally {
