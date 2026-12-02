@@ -52,9 +52,12 @@ class ReportAssetKapalGroupingService
         if ($name === '' || preg_match('/\b(ongkos|ongkir|jasa|servis|service|sewa|angkut|angkutan|transportasi|upah|gaji|honor|tiket|parkir|tol|makan|minum|konsumsi|akomodasi|bongkar muat|retribusi|pelunasan hutang|biaya operasional)\b/u', $name)) {
             return false;
         }
+        if (preg_match('/\b(air (aki|accu)|battery (water|fluid)|timah solder)\b/u', $name)) {
+            return false;
+        }
         // Consumables do not become assets just because they mention an engine or pump.
         if (preg_match('/\b(isi ulang|refill|bahan bakar|bbm|bensin|pelumas|oli|grease|gemuk|cat|thinner|majun|deterjen|sabun|air minum)\b/u', $name)
-            && ! preg_match('/\b(filter|pompa|pump|seal|cooler|tangki|tank)\b/u', $name)) {
+            && ! preg_match('/\b(filter|pompa|pump|waterpump|seal|cooler|tangki|tank|thermometer|termometer)\b/u', $name)) {
             return false;
         }
         if (preg_match('/^(pembelian |beli |pembayaran )?(solar|gas|oksigen|nitrogen|co2)( liter| ltr| kg| tabung)?$/u', $name)) {
@@ -84,6 +87,6 @@ class ReportAssetKapalGroupingService
         $text = mb_strtolower($text);
         $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
 
-        return preg_match('/\b(main engine|auxiliary engine|engine|mesin|genset|gen set|generator|panel listrik|panel kelistrikan|panel elektrik|panel electrical|switchboard|kelistrikan|elektrik|electrical|pompa|pump|ballast|bilga|bilge|gearbox|gear box|shaft|propeller|baling baling|bailing bailing|kemudi|rudder|steering|alternator|dinamo|dynamo|motor listrik|electric motor|starter|aki|accu|battery|baterai|trafo|transformator|transformer|inverter|rectifier|kabel listrik|circuit breaker|mcb|mccb|contactor|kontaktor|relay|solenoid|avr|turbocharger|injector|injektor|piston|crankshaft|camshaft|impeller|kompresor|compressor|heat exchanger|oil cooler|fuel filter|filter solar|filter oli|filter bahan bakar)\b/u', $text) === 1;
+        return preg_match('/\b(waterpump|power supply|power suply|kompressor|compresor|compressore|steker listrik|steker|stop kontak|saklar|sakelar|switch|terminal listrik|terminal block|terminal lubang|terminal tr10|avo meter|avometer|multimeter|tachometer|thermometer|termometer|alat solder|nozzle|plunger|barrel|barel|bearing|vanbelt|v belt|oil seal|seal oli|ball valve|valve yanmar|turbo|lampu|flood light|working lamp|kapasitor|capacitor|capasitor|main engine|auxiliary engine|engine|mesin|genset|gen set|generator|panel listrik|panel kelistrikan|panel elektrik|panel electrical|switchboard|kelistrikan|elektrik|electrical|pompa|pump|ballast|bilga|bilge|gearbox|gear box|shaft|propeller|baling baling|bailing bailing|kemudi|rudder|steering|alternator|dinamo|dynamo|motor listrik|electric motor|starter|aki|accu|battery|baterai|trafo|transformator|transformer|inverter|rectifier|kabel listrik|circuit breaker|mcb|mccb|contactor|kontaktor|relay|solenoid|avr|turbocharger|injector|injektor|piston|crankshaft|camshaft|impeller|kompresor|compressor|heat exchanger|oil cooler|fuel filter|filter solar|filter oli|filter bahan bakar)\b/u', $text) === 1;
     }
 }

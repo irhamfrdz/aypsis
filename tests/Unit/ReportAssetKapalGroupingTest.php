@@ -75,6 +75,27 @@ class ReportAssetKapalGroupingTest extends TestCase
         }
     }
 
+    public function test_missing_equipment_found_in_database_is_included_but_costs_and_fluids_stay_excluded(): void
+    {
+        $service = new ReportAssetKapalGroupingService;
+        foreach (['WATERPUMP', 'WATERPUMP 6D14', 'WATERPUMP OLI 6D22', 'POWER SUPPLY GPAKEY 30A',
+            'KOMPRESSOR SULING', 'STEKER LISTRIK', 'STOP KONTAK LUBANG 3', 'SAKLAR ON-OFF',
+            'TERMINAL BLOCK TB (15A 12POLE)', 'TERMINAL LISTRIK', 'AVO METER DIGITAL',
+            'TACHOMETER LCD DIGITAL LASER PHOTO', 'THERMOMETER OIL', 'NOZZLE TIP SANYO JAPAN C1-18046-10-130',
+            'PLUNGER & BARREL', 'BEARING 6008 FAG', 'VANBELT A-40', 'OIL SEAL TC 22X40X10',
+            'LAMPU SOROT', 'BALL VALVE 3/4IN', 'TURBO NEW 4LF', 'ALAT SOLDER'] as $name) {
+            $item = (object) ['stockAmprahan' => (object) ['nama_barang' => $name]];
+            $this->assertTrue($service->isAssetItem('amprahans', $item), $name);
+            $this->assertTrue($service->isMachinery($name), $name);
+        }
+        foreach (['AIR AKI MERAH', 'AIR ACCU BIRU', 'OLI TURBO 68', 'GREASE BEARING',
+            'TIMAH SOLDER', 'ONGKOS PERAHU', 'SERVICE WATERPUMP YANMAR'] as $name) {
+            $this->assertFalse($service->isAssetItem('amprahans', (object) [
+                'stockAmprahan' => (object) ['nama_barang' => $name],
+            ]), $name);
+        }
+    }
+
     public function test_all_sources_are_partitioned_without_losing_or_duplicating_records(): void
     {
         $section = [
