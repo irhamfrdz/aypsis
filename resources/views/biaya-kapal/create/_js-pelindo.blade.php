@@ -48,7 +48,7 @@
                     if (container) {
                         const table = document.createElement('table');
                         table.className = 'w-full text-sm';
-                        table.innerHTML = '<thead><tr class="border-b"><th class="p-2">Tagih</th><th>Aktivitas</th><th>S/T/S</th><th>Box</th><th>Itm</th><th>Tarif</th><th>Total</th></tr></thead>';
+                        table.innerHTML = '<thead><tr class="border-b"><th class="p-2">Tagih</th><th>Aktivitas</th><th>S/T/S</th><th>Box</th><th>Itm</th><th>Tarif</th><th>Total</th><th class="p-2">Aksi Biaya</th></tr></thead>';
                         const body = document.createElement('tbody');
                         const saved = activityData.previous[select.value];
                         activityData.prices.filter(price => String(price.ukuran).replace(/\D/g, '') === String(container.size)
@@ -58,6 +58,8 @@
                             const cell = document.createElement('td');
                             const check = document.createElement('input');
                             check.type = 'checkbox';
+                            check.className = 'h-5 w-5 cursor-pointer';
+                            check.setAttribute('aria-label', `Tagih ${price.kegiatan} ${price.status_kontainer}`);
                             check.name = `pelindo_sections[${section.dataset.sectionIndex}][rc_kegiatan][${select.value}][]`;
                             check.value = price.id;
                             check.dataset.cents = String(Math.round(Number(price.tarif) * 100));
@@ -69,11 +71,36 @@
                                 Number(price.tarif).toLocaleString('id-ID'), Number(price.tarif).toLocaleString('id-ID')].forEach(value => {
                                 const td = document.createElement('td'); td.className = 'p-2'; td.textContent = value; tr.append(td);
                             });
+                            tr.lastElementChild.classList.add('pelindo-rc-activity-total');
+                            const actionCell = document.createElement('td');
+                            actionCell.className = 'p-2 whitespace-nowrap';
+                            const toggle = document.createElement('button');
+                            toggle.type = 'button';
+                            toggle.className = 'pelindo-rc-toggle-activity rounded border px-3 py-2 text-sm font-semibold';
+                            toggle.addEventListener('click', () => {
+                                check.checked = !check.checked;
+                                updatePelindoRc(section);
+                            });
+                            actionCell.append(toggle);
+                            tr.append(actionCell);
                             body.append(tr);
                         });
                         table.append(body); detail.append(table);
                     }
                 }
+                detail.querySelectorAll('input[type="checkbox"]').forEach(check => {
+                    const activityRow = check.closest('tr');
+                    const toggle = activityRow.querySelector('.pelindo-rc-toggle-activity');
+                    activityRow.classList.toggle('bg-gray-100', !check.checked);
+                    activityRow.classList.toggle('text-gray-400', !check.checked);
+                    activityRow.children[1].classList.toggle('line-through', !check.checked);
+                    toggle.textContent = check.checked ? 'Keluarkan biaya' : 'Masukkan kembali';
+                    toggle.classList.toggle('text-red-600', check.checked);
+                    toggle.classList.toggle('text-blue-600', !check.checked);
+                    toggle.setAttribute('aria-label', `${toggle.textContent}: ${activityRow.children[1].textContent} ${activityRow.children[2].textContent}`);
+                    activityRow.querySelector('.pelindo-rc-activity-total').textContent = check.checked
+                        ? (Number(check.dataset.cents) / 100).toLocaleString('id-ID') : '0 (Tidak ditagih)';
+                });
                 const checks = [...detail.querySelectorAll('input:checked')];
                 cents = checks.reduce((sum, check) => sum + Number(check.dataset.cents), 0);
                 if (available && !duplicate) select.setCustomValidity(checks.length ? '' : 'Pilih minimal satu kegiatan RC untuk kontainer ini.');
