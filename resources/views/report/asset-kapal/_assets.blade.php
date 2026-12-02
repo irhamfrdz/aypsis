@@ -1,5 +1,5 @@
     <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
-        <h2 class="px-4 py-3 font-semibold text-gray-800">Master Asset Kapal ? Tanggal Perolehan</h2>
+        <h2 class="px-4 py-3 font-semibold text-gray-800">Master Asset Kapal - Tanggal Perolehan</h2>
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 text-sm">
                 <thead class="bg-gray-50 text-gray-600"><tr>

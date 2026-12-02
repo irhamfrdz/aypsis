@@ -1,10 +1,10 @@
 @php
     $sources = [
-        ['title' => 'Stock Amprahan ? Tanggal Pengambilan', 'items' => $amprahans, 'type' => 'amprahan',
+        ['title' => 'Stock Amprahan - Tanggal Pengambilan', 'items' => $amprahans, 'type' => 'amprahan',
             'headings' => ['Tanggal', 'Nomor Bukti', 'Barang', 'Kapal', 'Voyage', 'Jumlah', 'Satuan', 'Keterangan']],
-        ['title' => 'Stock Ban ? Tanggal Kirim', 'items' => $bans, 'type' => 'ban',
+        ['title' => 'Stock Ban - Tanggal Kirim', 'items' => $bans, 'type' => 'ban',
             'headings' => ['Tanggal', 'Nomor Kirim', 'Barang / Merk', 'Nomor Seri', 'Kapal Tujuan', 'Status', 'Keterangan']],
-        ['title' => 'Pembayaran Aktivitas Lain ? Tanggal Pembayaran', 'items' => $pembayarans, 'type' => 'pembayaran',
+        ['title' => 'Pembayaran Aktivitas Lain - Tanggal Pembayaran', 'items' => $pembayarans, 'type' => 'pembayaran',
             'headings' => ['Tanggal', 'Nomor Pembayaran', 'Jenis Aktivitas', 'Voyage', 'Penerima', 'Jumlah (Rp)', 'Status', 'Keterangan']],
     ];
 @endphp

@@ -69,6 +69,13 @@ class ReportAssetKapalController extends Controller
             'pembayarans' => $paymentGroups->get($ship->id, collect()),
         ]);
 
+        $grouping = app(\App\Services\ReportAssetKapalGroupingService::class);
+        $shipSections = $shipSections->map(function ($section) use ($grouping) {
+            $section['groups'] = $grouping->group($section);
+
+            return $section;
+        });
+
         return view('report.asset-kapal.index', compact('shipSections', 'filters'));
     }
 }

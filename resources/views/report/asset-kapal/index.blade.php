@@ -18,8 +18,20 @@
                 <p class="text-sm text-indigo-700">PT. ALEXINDO YAKIN PRIMA</p>
             </div>
             <div class="p-4 space-y-4">
-                @include('report.asset-kapal._assets', ['assets' => $section['assets']])
-                @include('report.asset-kapal._sources', $section)
+                @foreach($section['groups'] as $group)
+                    <section class="rounded-lg border border-gray-200 overflow-hidden">
+                        <div class="bg-slate-100 px-4 py-3">
+                            <h3 class="font-semibold text-slate-800">{{ $group['title'] }}</h3>
+                            @if($loop->first)
+                                <p class="mt-1 text-xs text-gray-600">Main Engine, Genset, Panel Listrik, Pompa Ballast, Pompa Bilga, Pompa Solar, Gearbox, Shaft Propeller, Kemudi, dan perlengkapan mesin serta kelistrikan lainnya.</p>
+                            @endif
+                        </div>
+                        <div class="p-3 space-y-3">
+                            @include('report.asset-kapal._assets', ['assets' => $group['assets']])
+                            @include('report.asset-kapal._sources', $group)
+                        </div>
+                    </section>
+                @endforeach
             </div>
         </section>
     @empty
