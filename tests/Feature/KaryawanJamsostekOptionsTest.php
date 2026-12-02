@@ -41,6 +41,44 @@ class KaryawanJamsostekOptionsTest extends TestCase
         ])->passes();
     }
 
+    public function test_migration_adds_cilandak_pbm_from_existing_formula_and_makes_it_selectable(): void
+    {
+        Schema::table('master_rumus_bpjs', function (Blueprint $table) {
+            $table->decimal('jht_biaya', 8, 2)->default(0);
+            $table->json('hutang_tiers')->nullable();
+            $table->string('diskon_status')->nullable();
+            $table->decimal('diskon_nilai', 8, 2)->default(0);
+            $table->json('diskon_pengecualian')->nullable();
+            $table->json('employee_targets')->nullable();
+        });
+        DB::table('master_rumus_bpjs')->insert([
+            ['jenis' => 'jamsostek', 'group_name' => 'CILANDAK-HL', 'tipe' => 'HARIAN', 'jht_biaya' => 2],
+            ['jenis' => 'jamsostek', 'group_name' => 'BPU-SUPIR JKT PLUIT', 'tipe' => 'NON KARY-PBM', 'jht_biaya' => 2],
+        ]);
+        DB::table('master_rumus_bpjs')->where('tipe', 'NON KARY-PBM')->update([
+            'hutang_tiers' => json_encode([['dpp' => 2200000, 'nominal' => 36000], ['dpp' => 4450000, 'nominal' => 70000]]),
+            'diskon_status' => 'ada', 'diskon_nilai' => 50,
+            'diskon_pengecualian' => '["Karyawan_9"]',
+        ]);
+        $migration = require database_path('migrations/2026_12_02_180000_add_cilandak_hl_non_kary_pbm_formula.php');
+        $migration->up();
+        $migration->up();
+        $rows = DB::table('master_rumus_bpjs')->where('group_name', 'CILANDAK-HL')->where('tipe', 'NON KARY-PBM')->get();
+        $this->assertCount(1, $rows);
+        $this->assertEquals(2, $rows->first()->jht_biaya);
+        $this->assertEquals(50, $rows->first()->diskon_nilai);
+        $this->assertSame('ada', $rows->first()->diskon_status);
+        $this->assertSame('[]', $rows->first()->diskon_pengecualian);
+        $this->assertEquals(70000, json_decode($rows->first()->hutang_tiers, true)[1]['nominal']);
+        $this->assertTrue($this->accepts('CILANDAK-HL', 'NON KARY-PBM'));
+        $html = view('master-karyawan.partials.jamsostek-type-select', [
+            'jamsostekRumusOptions' => MasterRumusBpjs::where('jenis', 'jamsostek')->get(['group_name', 'tipe']),
+            'currentGroup' => 'CILANDAK-HL', 'currentType' => 'NON KARY-PBM',
+            'labelClasses' => '', 'selectClasses' => '', 'errors' => new ViewErrorBag,
+        ])->render();
+        $this->assertMatchesRegularExpression('/value="NON KARY-PBM"\s+selected/', $html);
+    }
+
     public function test_only_types_for_the_selected_jamsostek_group_are_accepted(): void
     {
         $this->assertTrue($this->accepts(' bpu-alexindo  pluit ', ' crew '));
