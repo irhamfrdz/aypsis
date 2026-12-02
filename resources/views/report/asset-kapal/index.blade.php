@@ -12,11 +12,16 @@
         <a href="{{ route('report.asset-kapal.index') }}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-md">Pilih Periode Baru</a>
     </div>
     @forelse($shipSections as $section)
-        <section class="rounded-xl border border-indigo-200 overflow-hidden">
-            <div class="bg-indigo-50 px-5 py-4">
-                <h2 class="text-lg font-semibold text-indigo-900">{{ $section['kapal']->nama_kapal }}</h2>
-                <p class="text-sm text-indigo-700">PT. ALEXINDO YAKIN PRIMA</p>
-            </div>
+        <details class="group rounded-xl border border-indigo-200 overflow-hidden">
+            <summary class="flex cursor-pointer list-none items-center justify-between gap-4 bg-indigo-50 px-5 py-4 hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
+                <div>
+                    <h2 class="text-lg font-semibold text-indigo-900">{{ $section['kapal']->nama_kapal }}</h2>
+                    <p class="text-sm text-indigo-700">PT. ALEXINDO YAKIN PRIMA</p>
+                </div>
+                <svg class="h-5 w-5 shrink-0 text-indigo-700 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" />
+                </svg>
+            </summary>
             <div class="p-4 space-y-4">
                 @foreach($section['groups'] as $group)
                     <section class="rounded-lg border border-gray-200 overflow-hidden">
@@ -35,7 +40,7 @@
                     </section>
                 @endforeach
             </div>
-        </section>
+        </details>
     @empty
         <div class="rounded-lg border bg-white p-8 text-center text-gray-500">Tidak ada kapal milik PT. ALEXINDO YAKIN PRIMA.</div>
     @endforelse
