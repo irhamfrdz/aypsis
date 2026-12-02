@@ -24,6 +24,10 @@ class ReportAssetKapalGroupingService
 
                 $description = implode(' ', array_filter($text));
 
+                if ($source === 'assets' && in_array(mb_strtolower(trim((string) $item->kategori)), ['buku', 'peta'], true)) {
+                    return 'navigasi';
+                }
+
                 return $this->isSafetyEquipment($description) ? 'keselamatan'
                     : ($this->isNavigationEquipment($description) ? 'navigasi'
                         : ($this->isMachinery($description) ? 'mesin' : 'lainnya'));
@@ -81,7 +85,7 @@ class ReportAssetKapalGroupingService
         $text = mb_strtolower($text);
         $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
 
-        return preg_match('/\b(navigasi|navigation|komunikasi|radio|ht marine|ht marines|hand ?talky|hand ?talkie|handy ?talky|handy ?talkie|walkie talkie|vhf|uhf|gmdss|gps|radar|ais|navtex|ssb|kompas|compass|gyro|echosounder|echo sounder|anemometer|anemoscope|clinometer|aldis|teropong|binoculars?|binocullar|intercom|telepon|antena|antenna|telegrafh?|transponder|deck log ?book|engine log ?book|log ?book|buku log|jurnal (mesin|dek|deck)|almanak|almanac|daftar pasang surut|tidal (stream|tables?)|peta laut|peta pelayaran|peta navigasi|nautical chart|katalog peta|kepanduan bahari|daftar suar|daftar stasiun radio|international code of signals?)\b/u', $text) === 1
+        return preg_match('/\b(barometer|ht berlin|icom marine|mistar jajar peta|mistar segitiga bahari|solas|marpol|sopep|sistem manajemen keselamatan|modul manajemen keselamatan|navigasi|navigation|komunikasi|radio|ht marine|ht marines|hand ?talky|hand ?talkie|handy ?talky|handy ?talkie|walkie talkie|vhf|uhf|gmdss|gps|radar|ais|navtex|ssb|kompas|compass|gyro|echosounder|echo sounder|anemometer|anemoscope|clinometer|aldis|teropong|binoculars?|binocullar|intercom|telepon|antena|antenna|telegrafh?|transponder|deck log ?book|engine log ?book|log ?book|buku log|jurnal (mesin|dek|deck)|almanak|almanac|daftar pasang surut|tidal (stream|tables?)|peta laut|peta pelayaran|peta navigasi|nautical chart|katalog peta|kepanduan bahari|daftar suar|daftar stasiun radio|international code of signals?)\b/u', $text) === 1
             || preg_match('/\bindonesia\b.*\b(laut|selat|pantai|pelabuhan|pulau|alur)\b/u', $text) === 1;
     }
 

@@ -136,6 +136,36 @@ class ReportAssetKapalGroupingTest extends TestCase
         $this->assertFalse($service->isNavigationEquipment('RADIATOR'));
     }
 
+    public function test_navigation_audit_findings_are_grouped_correctly(): void
+    {
+        $service = new ReportAssetKapalGroupingService;
+        $assets = collect([
+            ['INDONESIA. JAWA BAGIAN BARAT', 'Peta'],
+            ['INDONESIA. JAWA BAGIAN TENGAH', 'Peta'],
+            ['MARPOL 73/78 CONSILIDATED EDITION 2002', 'Buku'],
+            ['SOLAS TRAINING MANUAL TAHUN 2003', 'Buku'],
+            ['SOPEP', 'Buku'],
+            ['FORM FILE SISTEM MANAJEMEN KESELAMATAN (SMC)', 'Buku'],
+            ['MODUL MANAJEMEN KESELAMATAN INTERNATIONAL EDISI III', 'Buku'],
+        ])->map(fn ($row) => (object) ['nama_asset' => $row[0], 'kategori' => $row[1], 'spesifikasi' => null, 'keterangan' => null]);
+        $amprahans = collect(['HT BERLIN FM-UV82', 'HT BERLIN FM-UV82 DUALBAND',
+            'MISTAR JAJAR PETA 600 MM', 'MISTAR SEGITIGA BAHARI 300 MM', 'BAROMETER',
+            'TUKER TAMBAH ICOM MARINE M36'])->map(fn ($name) => (object) [
+                'stockAmprahan' => (object) ['nama_barang' => $name, 'type_barang' => null, 'keterangan' => null],
+                'keterangan' => null,
+            ]);
+        $groups = $service->group(['assets' => $assets, 'amprahans' => $amprahans,
+            'bans' => collect(), 'pembayarans' => collect()]);
+        $this->assertSame($assets->all(), $groups[2]['assets']->all());
+        $this->assertSame($amprahans->all(), $groups[2]['amprahans']->all());
+        $this->assertTrue($groups[1]['assets']->isEmpty());
+        foreach (['SERVICE RADIO ICOM M200', 'FOTOCOPY PETA', 'BAUT MUR BAJA 88 M12X1.75X40 HT+NH'] as $name) {
+            $this->assertFalse($service->isAssetItem('amprahans', (object) [
+                'stockAmprahan' => (object) ['nama_barang' => $name],
+            ]), $name);
+        }
+    }
+
     public function test_all_sources_are_partitioned_without_losing_or_duplicating_records(): void
     {
         $section = [
