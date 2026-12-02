@@ -230,6 +230,30 @@ class ReportAssetKapalGroupingTest extends TestCase
         }
     }
 
+    public function test_dining_utensils_and_missing_tools_are_not_mistaken_for_operating_costs(): void
+    {
+        $service = new ReportAssetKapalGroupingService;
+        $items = collect(['PIRING MAKAN', 'SENDOK MAKAN', 'GARPU MAKAN', 'GELAS MINUM', 'MANGKOK MAKAN',
+            'CENTONG NASI', 'DANDANG NASI', 'TOPLES BESAR', 'CORONG PLASTIK KECIL',
+            'SIKAT LANTAI GAGANG PANJANG', 'SIKAT WC', 'JAM DINDING', 'METERAN 7.5M',
+            'MATA SHOCK 30MM BINTANG', 'TANGGA LIPAT BAJA RINGAN', 'KUNCI FILTER TIPE BELT', 'KUNCI 19'])
+            ->map(fn ($name) => (object) ['stockAmprahan' => (object) [
+                'nama_barang' => $name, 'type_barang' => null, 'keterangan' => null,
+            ], 'keterangan' => 'Untuk ruang radio dan mesin']);
+        $assets = collect([(object) ['nama_asset' => 'JAM DINDING', 'kategori' => 'Navigasi',
+            'spesifikasi' => null, 'keterangan' => null]]);
+        $groups = $service->group(['assets' => $assets, 'amprahans' => $items, 'bans' => collect(), 'pembayarans' => collect()]);
+        $this->assertSame($items->all(), $groups[4]['amprahans']->all());
+        $this->assertSame($assets->all(), $groups[4]['assets']->all());
+        $this->assertTrue($groups[2]['amprahans']->isEmpty());
+        foreach (['BIAYA MAKAN ABK', 'PEMBELIAN MAKAN DAN MINUM', 'ONGKOS ANGKUT PIRING MAKAN',
+            'ISI ULANG GAS LPG', 'CLING PEMBERSIH KACA', 'KAWAT LAS RD3.2', 'SERVICE MESIN GERINDA'] as $name) {
+            $this->assertFalse($service->isAssetItem('amprahans', (object) [
+                'stockAmprahan' => (object) ['nama_barang' => $name],
+            ]), $name);
+        }
+    }
+
     public function test_all_sources_are_partitioned_without_losing_or_duplicating_records(): void
     {
         $section = [

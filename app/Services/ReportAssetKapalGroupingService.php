@@ -26,6 +26,16 @@ class ReportAssetKapalGroupingService
 
                 $description = implode(' ', array_filter($text));
 
+                $itemName = match ($source) {
+                    'assets' => $item->nama_asset,
+                    'amprahans' => $item->stockAmprahan?->nama_barang,
+                    'bans' => $item->namaStockBan?->nama,
+                    default => $description,
+                };
+                if ($this->isWorkAndAccommodation((string) $itemName)
+                    && ! $this->isSafetyEquipment((string) $itemName)
+                    && ! $this->isNavigationEquipment((string) $itemName)) return 'akomodasi';
+
                 if ($source === 'assets' && in_array(mb_strtolower(trim((string) $item->kategori)), ['buku', 'peta'], true)) {
                     return 'navigasi';
                 }
@@ -71,7 +81,8 @@ class ReportAssetKapalGroupingService
         };
         $name = mb_strtolower($name);
         $name = trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name));
-        if ($name === '' || preg_match('/\b(ongkos|ongkir|jasa|servis|service|sewa|angkut|angkutan|transportasi|upah|gaji|honor|tiket|parkir|tol|makan|minum|konsumsi|akomodasi|bongkar muat|retribusi|pelunasan hutang|biaya operasional)\b/u', $name)) {
+        $costName = preg_replace('/\b(piring|sendok|garpu|mangkok|mangkuk) makan\b|\bgelas minum\b/u', 'peralatan dapur', $name);
+        if ($name === '' || preg_match('/\b(ongkos|ongkir|jasa|servis|service|sewa|angkut|angkutan|transportasi|upah|gaji|honor|tiket|parkir|tol|makan|minum|konsumsi|akomodasi|bongkar muat|retribusi|pelunasan hutang|biaya operasional)\b/u', $costName)) {
             return false;
         }
         if (preg_match('/\b(air (aki|accu)|battery (water|fluid)|timah solder|isi ulang|refill)\b/u', $name)) {
@@ -101,7 +112,7 @@ class ReportAssetKapalGroupingService
         $text = mb_strtolower($text);
         $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
 
-        return preg_match('/\b(kasur|bantal|guling|sprei|seprei|selimut|ranjang|tempat tidur|lemari|meja|kursi|ac|air conditioner|kipas|exhaust fan|wajan|panci|kompor|tabung (lpg|elpiji)|regulator (lpg|gas)|kulkas|freezer|dispenser|rice cooker|magic com|magic jar|penanak nasi|mesin cuci|setrika|oven|ketel|teko|termos|baskom|ember|gayung|piring|mangkok|mangkuk|gelas|sendok|garpu|pisau|talenan|sutil|sapu|pel lantai|wiper lantai|tempat sampah|mesin las|gerinda|garinda|bor|dongkrak|takel|trakel|trackel|chain block|kunci (ring|pas|inggris|l|sok|shock|t|y|pipa|gagang|mata|tang)|gagang (kunci|ratchet)|sambungan kunci|obeng|tang (jepit|kombinasi|lancip|potong|snapring|las)|alat solder|stang las|stang blender|cutting torch|palu|gergaji|tool ?box)\b/u', $text) === 1
+        return preg_match('/\b(centong|dandang|toples|corong plastik|gilesan papan cuci|sikat (lantai|wc)|jam dinding|meteran|mata shock|tangga lipat|kunci filter|kunci [0-9]+|kasur|bantal|guling|sprei|seprei|selimut|ranjang|tempat tidur|lemari|meja|kursi|ac|air conditioner|kipas|exhaust fan|wajan|panci|kompor|tabung (lpg|elpiji)|regulator (lpg|gas)|kulkas|freezer|dispenser|rice cooker|magic com|magic jar|penanak nasi|mesin cuci|setrika|oven|ketel|teko|termos|baskom|ember|gayung|piring|mangkok|mangkuk|gelas|sendok|garpu|pisau|talenan|sutil|sapu|pel lantai|wiper lantai|tempat sampah|mesin las|gerinda|garinda|bor|dongkrak|takel|trakel|trackel|chain block|kunci (ring|pas|inggris|l|sok|shock|t|y|pipa|gagang|mata|tang)|gagang (kunci|ratchet)|sambungan kunci|obeng|tang (jepit|kombinasi|lancip|potong|snapring|las)|alat solder|stang las|stang blender|cutting torch|palu|gergaji|tool ?box)\b/u', $text) === 1
             && ! preg_match('/\b(mata bor|mata gerinda|arang gerinda|arang mesin|batu gerinda|carbon brush|kabel las)\b/u', $text);
     }
 
