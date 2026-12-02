@@ -24,6 +24,32 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
         // Permissions will be added later if needed, for now use standard auth
     }
 
+    private function saveAccountItems(PembayaranPranotaVendorSupir $payment, array $items): void
+    {
+        $payment->akunBiayaItems()->delete();
+        $payment->akunBiayaItems()->createMany($items);
+        $payment->update(['akun_biaya_coa_id' => $items[0]['akun_coa_id']]);
+    }
+
+    private function recordAccountJournal(PembayaranPranotaVendorSupir $payment): void
+    {
+        $items = $payment->akunBiayaItems()->with('akunCoa')->get()->map(fn ($item) => [
+            'akun_coa_id' => $item->akun_coa_id, 'nama_akun' => $item->akunCoa->nama_akun,
+            'nominal' => $item->nominal, 'memo' => $item->memo,
+        ])->all();
+        $bankDebit = strtolower($payment->metode_pembayaran) === 'debit';
+        $lines = app(\App\Services\VendorPaymentAccountService::class)->lines($items, (float) $payment->total_tagihan_setelah_penyesuaian, $bankDebit);
+        foreach ($lines as $line) {
+            if (! $this->coaTransactionService->recordTransaction($line['nama_akun'], $line['debit'], $line['kredit'],
+                $payment->tanggal_pembayaran, $payment->nomor_pembayaran, 'Pembayaran Pranota Invoice Vendor',
+                $line['memo'] ?: $payment->keterangan, $line['akun_coa_id'])) throw new \RuntimeException('Jurnal akun gagal dibuat.');
+        }
+        $net = (float) $payment->total_tagihan_setelah_penyesuaian;
+        if (! $this->coaTransactionService->recordTransaction($payment->bank, $bankDebit ? $net : 0, $bankDebit ? 0 : $net,
+            $payment->tanggal_pembayaran, $payment->nomor_pembayaran, 'Pembayaran Pranota Invoice Vendor',
+            'Pembayaran Pranota Vendor - '.$payment->nomor_pembayaran)) throw new \RuntimeException('Jurnal bank gagal dibuat.');
+    }
+
     public function index(Request $request)
     {
         $query = PembayaranPranotaVendorSupir::with(['vendor', 'creator']);
@@ -74,12 +100,14 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
             ->orderBy('nama_akun')
             ->get();
 
+        $akunBiaya = Coa::orderBy('nomor_akun')->get();
+
         // Generate nomor pembayaran
         $lastPayment = PembayaranPranotaVendorSupir::latest()->first();
         $nextId = $lastPayment ? $lastPayment->id + 1 : 1;
         $nomorPembayaran = 'PAY-VS-'.date('Ymd').'-'.str_pad($nextId, 4, '0', STR_PAD_LEFT);
 
-        return view('pembayaran-pranota-invoice-vendor-supir.create', compact('vendors', 'pranotas', 'selectedVendorId', 'nomorPembayaran', 'akunCoa'));
+        return view('pembayaran-pranota-invoice-vendor-supir.create', compact('vendors', 'pranotas', 'selectedVendorId', 'nomorPembayaran', 'akunCoa', 'akunBiaya'));
     }
 
     public function store(Request $request)
@@ -92,13 +120,23 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
             'total_tagihan_penyesuaian' => 'nullable|numeric',
             'total_tagihan_setelah_penyesuaian' => 'required|numeric|min:0',
             'alasan_penyesuaian' => 'nullable|string',
-            'metode_pembayaran' => 'required|string',
+            'metode_pembayaran' => 'required|in:debit,kredit',
+            'bank' => 'required|string|max:255',
             'pranota_ids' => 'required|array|min:1',
+            'akun_biaya' => 'required|array|min:1',
+            'akun_biaya.*.akun_coa_id' => 'required|exists:akun_coa,id',
+            'akun_biaya.*.nominal' => 'required|numeric|not_in:0',
+            'akun_biaya.*.memo' => 'nullable|string|max:500',
+            'pranota_ids.*' => 'required|integer|distinct|exists:pranota_invoice_vendor_supirs,id',
             'nominal_bayar' => 'required|array',
+            'nominal_bayar.*' => 'required|numeric|min:0.01',
         ]);
 
         DB::beginTransaction();
         try {
+            $total = collect($request->pranota_ids)->sum(fn ($id) => (float) $request->input("nominal_bayar.$id", 0));
+            $request->merge(['total_pembayaran' => $total,
+                'total_tagihan_setelah_penyesuaian' => $total + (float) $request->input('total_tagihan_penyesuaian', 0)]);
             $pembayaran = PembayaranPranotaVendorSupir::create([
                 'nomor_pembayaran' => $request->nomor_pembayaran,
                 'nomor_accurate' => $request->nomor_accurate,
@@ -152,35 +190,8 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
                 }
             }
 
-            // Catat transaksi menggunakan double-entry COA (Double Book)
-            $totalPembayaranFinal = $request->total_tagihan_setelah_penyesuaian;
-            $bankName = $request->bank;
-            $metodePembayaran = $request->metode_pembayaran; // di view ini 'debit' atau 'kredit'
-            $keteranganAccounting = 'Pembayaran Pranota Vendor - '.$request->nomor_pembayaran;
-
-            // Tentukan apakah bank di-debit atau di-kredit
-            // Note: Untuk vendor supir, akun bebannya adalah "Biaya Uang Jalan Vendor"
-            if (strtolower($metodePembayaran) == 'debit') {
-                // Debit: Bank bertambah (Dr), Biaya berkurang (Cr)
-                $this->coaTransactionService->recordDoubleEntry(
-                    ['nama_akun' => $bankName, 'jumlah' => $totalPembayaranFinal],
-                    ['nama_akun' => 'Biaya Uang Jalan Vendor', 'jumlah' => $totalPembayaranFinal],
-                    $request->tanggal_pembayaran,
-                    $request->nomor_pembayaran,
-                    'Pembayaran Pranota Invoice Vendor',
-                    $keteranganAccounting
-                );
-            } else {
-                // Kredit: Biaya bertambah (Dr), Bank berkurang (Cr)
-                $this->coaTransactionService->recordDoubleEntry(
-                    ['nama_akun' => 'Biaya Uang Jalan Vendor', 'jumlah' => $totalPembayaranFinal],
-                    ['nama_akun' => $bankName, 'jumlah' => $totalPembayaranFinal],
-                    $request->tanggal_pembayaran,
-                    $request->nomor_pembayaran,
-                    'Pembayaran Pranota Invoice Vendor',
-                    $keteranganAccounting
-                );
-            }
+            $this->saveAccountItems($pembayaran, $request->input('akun_biaya'));
+            $this->recordAccountJournal($pembayaran);
 
             DB::commit();
 
@@ -229,8 +240,8 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
             'tanggal_pembayaran' => 'required|date', 'nomor_accurate' => 'nullable|string|max:255',
             'bank' => 'required|string|max:255', 'metode_pembayaran' => 'required|in:debit,kredit',
             'akun_biaya' => 'required|array|min:1',
-            'akun_biaya.*.akun_coa_id' => 'required|distinct|exists:akun_coa,id',
-            'akun_biaya.*.nominal' => 'required|numeric|min:0.01',
+            'akun_biaya.*.akun_coa_id' => 'required|exists:akun_coa,id',
+            'akun_biaya.*.nominal' => 'required|numeric|not_in:0',
             'akun_biaya.*.memo' => 'nullable|string|max:500',
             'total_tagihan_penyesuaian' => 'nullable|numeric', 'alasan_penyesuaian' => 'nullable|string|max:255',
             'keterangan' => 'nullable|string', 'pranota_ids' => 'required|array|min:1',
@@ -277,28 +288,8 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
                     foreach ($invoice->tagihanSupirVendors ?? [] as $tagihan) $tagihan->update(['status_pembayaran' => $status]);
                 }
             }
-            $pembayaran->akunBiayaItems()->delete();
-            $debit = strtolower($data['metode_pembayaran']) === 'debit';
-            $memoBank = 'Pembayaran Pranota Vendor - '.$pembayaran->nomor_pembayaran;
-            foreach ($data['akun_biaya'] as $expenseItem) {
-                $account = Coa::findOrFail($expenseItem['akun_coa_id']);
-                $amount = (float) $expenseItem['nominal'];
-                $pembayaran->akunBiayaItems()->create(['akun_coa_id' => $account->id, 'nominal' => $amount, 'memo' => $expenseItem['memo'] ?? null]);
-                $expenseDebit = ! $debit;
-                $expenseTransaction = $this->coaTransactionService->recordTransaction(
-                    $account->nama_akun, $expenseDebit ? $amount : 0, $expenseDebit ? 0 : $amount,
-                    $data['tanggal_pembayaran'], $pembayaran->nomor_pembayaran,
-                    'Pembayaran Pranota Invoice Vendor', $expenseItem['memo'] ?: $memoBank, $account->id
-                );
-                if (! $expenseTransaction) throw new \RuntimeException('Jurnal COA biaya gagal dibuat untuk '.$account->nama_akun.'.');
-            }
-            $bankDebit = $debit;
-            $bankTransaction = $this->coaTransactionService->recordTransaction(
-                $data['bank'], $bankDebit ? $finalTotal : 0, $bankDebit ? 0 : $finalTotal,
-                $data['tanggal_pembayaran'], $pembayaran->nomor_pembayaran,
-                'Pembayaran Pranota Invoice Vendor', $memoBank
-            );
-            if (! $bankTransaction) throw new \RuntimeException('Jurnal COA bank gagal dibuat.');
+            $this->saveAccountItems($pembayaran, $data['akun_biaya']);
+            $this->recordAccountJournal($pembayaran);
             DB::commit();
             return redirect()->route('pembayaran-pranota-invoice-vendor-supir.index')->with('success', 'Pembayaran berhasil diperbarui.');
         } catch (\Throwable $e) {
@@ -328,9 +319,13 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
             // Check if transaction already exists in COA
             $existing = \App\Models\CoaTransaction::where('nomor_referensi', $pembayaran->nomor_pembayaran)->first();
             if ($existing) {
+                DB::rollBack();
                 return back()->with('error', 'Data ini sudah ada di jurnal COA.');
             }
 
+            if ($pembayaran->akunBiayaItems()->exists()) {
+                $this->recordAccountJournal($pembayaran);
+            } else {
             $totalPembayaranFinal = $pembayaran->total_tagihan_setelah_penyesuaian;
             $bankName = $pembayaran->bank;
             $metodePembayaran = strtolower($pembayaran->metode_pembayaran);
@@ -356,6 +351,7 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
                 );
             }
 
+            }
             DB::commit();
 
             return back()->with('success', 'Data berhasil disinkronkan ke jurnal COA.');
