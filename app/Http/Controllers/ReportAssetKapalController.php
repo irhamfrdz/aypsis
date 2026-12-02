@@ -31,7 +31,7 @@ class ReportAssetKapalController extends Controller
             ->whereDate('tanggal_perolehan', '>=', $filters['tanggal_dari'])
             ->whereDate('tanggal_perolehan', '<=', $filters['tanggal_sampai'])
             ->orderBy('tanggal_perolehan')->orderBy('id')->get()->groupBy('kapal_id');
-        $amprahans = StockAmprahanUsage::with(['stockAmprahan', 'kapal'])->whereIn('kapal_id', $shipIds)
+        $amprahans = StockAmprahanUsage::with(['stockAmprahan', 'kapal', 'penerima'])->whereIn('kapal_id', $shipIds)
             ->whereDate('tanggal_pengambilan', '>=', $filters['tanggal_dari'])
             ->whereDate('tanggal_pengambilan', '<=', $filters['tanggal_sampai'])
             ->orderBy('tanggal_pengambilan')->orderBy('id')->get()->groupBy('kapal_id');

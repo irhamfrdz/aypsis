@@ -24,6 +24,7 @@ class ReportAssetKapalTest extends TestCase
                     $table->date('tanggal_perolehan');
                 } elseif ($name === 'stock_amprahan_usages') {
                     $table->unsignedBigInteger('stock_amprahan_id')->nullable();
+                    $table->unsignedBigInteger('penerima_id')->nullable();
                     $table->date('tanggal_pengambilan');
                 } elseif ($name === 'stock_bans') {
                     $table->unsignedBigInteger('nama_stock_ban_id')->nullable();
@@ -39,6 +40,12 @@ class ReportAssetKapalTest extends TestCase
             $table->string('pelayaran');
             $table->softDeletes();
         });
+        Schema::create('karyawans', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_lengkap');
+            $table->softDeletes();
+        });
+        DB::table('karyawans')->insert(['id' => 1, 'nama_lengkap' => 'Penerima Amprahan Test']);
         DB::table('master_kapals')->insert([
             ['id' => 1, 'nama_kapal' => 'KM TEST', 'pelayaran' => 'PT. ALEXINDO YAKIN PRIMA'],
             ['id' => 2, 'nama_kapal' => 'KM OTHER', 'pelayaran' => 'PERUSAHAAN LAIN'],
@@ -73,6 +80,7 @@ class ReportAssetKapalTest extends TestCase
         DB::table('bls')->insert(['no_voyage' => 'AMBIGUOUS', 'nama_kapal' => 'KM TEST']);
         DB::table('pergerakan_kapal')->insert(['voyage' => 'AMBIGUOUS', 'nama_kapal' => 'KM OTHER']);
         DB::table('pembayaran_aktivitas_lains')->insert(['tanggal' => '2026-12-10', 'nomor_voyage' => 'AMBIGUOUS']);
+        DB::table('stock_amprahan_usages')->where('id', 1)->update(['penerima_id' => 1]);
         $request = Request::create('/', 'GET', ['tanggal_dari' => '2026-12-01', 'tanggal_sampai' => '2026-12-31']);
         $data = app(ReportAssetKapalController::class)->view($request)->getData();
         $this->assertSame([3, 1], $data['shipSections']->pluck('kapal.id')->all());
@@ -85,6 +93,7 @@ class ReportAssetKapalTest extends TestCase
         $this->assertTrue($empty['assets']->isEmpty());
         $this->assertTrue($empty['pembayarans']->isEmpty());
         $html = view('report.asset-kapal._items', $section)->render();
+        $this->assertStringContainsString('Penerima Amprahan Test', $html);
         $this->assertStringNotContainsString('OTHERPJ26', $html);
         $this->assertStringNotContainsString('AMBIGUOUS', $html);
         $this->assertSame(1, substr_count($html, '<table '));

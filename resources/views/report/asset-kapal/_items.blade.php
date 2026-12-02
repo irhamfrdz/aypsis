@@ -15,7 +15,7 @@
             'nama' => $item->stockAmprahan?->nama_barang, 'voyage' => $item->nomor_voyage,
             'kuantitas' => $item->jumlah, 'satuan' => $item->stockAmprahan?->satuan,
             'nominal' => $item->stockAmprahan?->harga_satuan !== null ? round((float) $item->jumlah * (float) $item->stockAmprahan->harga_satuan, 2) : null,
-            'detail' => null, 'kondisi' => null, 'keterangan' => $item->keterangan,
+            'detail' => $item->penerima?->nama_lengkap, 'kondisi' => null, 'keterangan' => $item->keterangan,
         ]);
     }
     foreach ($bans as $item) {
