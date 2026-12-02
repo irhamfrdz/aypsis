@@ -49,6 +49,7 @@
                         </div>
                     </details>
                 @endforeach
+                @include('report.asset-kapal._documents', ['documents' => $section['documents']])
             </div>
         </details>
     @empty

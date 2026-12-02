@@ -61,8 +61,15 @@ class ReportAssetKapalController extends Controller
                 $paymentGroups->get($ship->id)->push($payment);
             }
         }
+        $documents = \App\Models\MasterDokumenKapalAlexindo::with('sertifikatKapal')
+            ->whereIn('kapal_id', $shipIds)
+            ->whereDate(DB::raw('COALESCE(tanggal_terbit, created_at)'), '>=', $filters['tanggal_dari'])
+            ->whereDate(DB::raw('COALESCE(tanggal_terbit, created_at)'), '<=', $filters['tanggal_sampai'])
+            ->orderByRaw('COALESCE(tanggal_terbit, created_at)')->orderBy('id')->get()->groupBy('kapal_id');
+
         $shipSections = $ships->map(fn ($ship) => [
             'kapal' => $ship,
+            'documents' => $documents->get($ship->id, collect()),
             'assets' => $assets->get($ship->id, collect()),
             'amprahans' => $amprahans->get($ship->id, collect()),
             'bans' => $bans->get($ship->id, collect()),

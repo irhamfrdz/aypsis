@@ -48,6 +48,22 @@ class ReportAssetKapalTest extends TestCase
             $table->softDeletes();
         });
         DB::table('karyawans')->insert(['id' => 1, 'nama_lengkap' => 'Penerima Amprahan Test']);
+        Schema::create('sertifikat_kapals', function (Blueprint $table) {
+            $table->id(); $table->string('nama_sertifikat'); $table->softDeletes();
+        });
+        Schema::create('master_dokumen_kapal_alexindos', function (Blueprint $table) {
+            $table->id(); $table->unsignedBigInteger('kapal_id');
+            $table->unsignedBigInteger('sertifikat_kapal_id')->nullable();
+            $table->string('nomor_dokumen')->nullable(); $table->date('tanggal_terbit')->nullable();
+            $table->date('tanggal_berakhir')->nullable(); $table->text('keterangan')->nullable(); $table->timestamps();
+        });
+        DB::table('sertifikat_kapals')->insert(['id' => 1, 'nama_sertifikat' => 'Sertifikat Test']);
+        foreach ([[1, '2026-12-01', '2026-11-01'], [1, null, '2026-12-31'],
+            [1, '2026-11-30', '2026-12-15'], [2, '2026-12-15', '2026-12-15']] as [$ship, $issued, $created]) {
+            DB::table('master_dokumen_kapal_alexindos')->insert([
+                'kapal_id' => $ship, 'sertifikat_kapal_id' => 1, 'tanggal_terbit' => $issued, 'created_at' => $created,
+            ]);
+        }
         DB::table('master_kapals')->insert([
             ['id' => 1, 'nama_kapal' => 'KM TEST', 'pelayaran' => 'PT. ALEXINDO YAKIN PRIMA'],
             ['id' => 2, 'nama_kapal' => 'KM OTHER', 'pelayaran' => 'PERUSAHAAN LAIN'],
@@ -91,6 +107,8 @@ class ReportAssetKapalTest extends TestCase
             $this->assertCount(2, $section[$key]);
             $this->assertSame([1, 2], $section[$key]->pluck('id')->all());
         }
+        $this->assertSame([1, 2], $section['documents']->pluck('id')->all());
+        $this->assertStringContainsString('Sertifikat Test', view('report.asset-kapal._documents', ['documents' => $section['documents']])->render());
         $empty = $data['shipSections']->firstWhere('kapal.id', 3);
         $this->assertTrue($empty['assets']->isEmpty());
         $this->assertTrue($empty['pembayarans']->isEmpty());
