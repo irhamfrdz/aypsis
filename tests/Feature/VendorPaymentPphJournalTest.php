@@ -36,7 +36,7 @@ class VendorPaymentPphJournalTest extends TestCase
         $controller = new PembayaranPranotaInvoiceVendorSupirController($service);
         (new \ReflectionMethod($controller, 'saveAccountItems'))->invoke($controller, $payment, [
             ['akun_coa_id' => 1, 'nominal' => 8250000, 'memo' => 'Biaya Trucking'],
-            ['akun_coa_id' => 2, 'nominal' => -165000, 'memo' => 'Potong PPH 2%'],
+            ['akun_coa_id' => 2, 'nominal' => 165000, 'memo' => 'Potong PPH 2%'],
         ]);
         $this->assertEquals([8250000, -165000], $payment->akunBiayaItems()->pluck('nominal')->all());
         $payment->forceFill(['tanggal_pembayaran' => '2026-10-03', 'nomor_pembayaran' => 'TEST-PPh',

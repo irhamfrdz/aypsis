@@ -26,6 +26,12 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
 
     private function saveAccountItems(PembayaranPranotaVendorSupir $payment, array $items): void
     {
+        $accounts = Coa::whereIn('id', array_column($items, 'akun_coa_id'))->get()->keyBy('id');
+        $amounts = app(\App\Services\VendorPaymentAccountService::class);
+        $items = array_map(function ($item) use ($accounts, $amounts) {
+            $item['nominal'] = $amounts->signedAmount((float) $item['nominal'], $accounts[$item['akun_coa_id']]->nama_akun);
+            return $item;
+        }, $items);
         $payment->akunBiayaItems()->delete();
         $payment->akunBiayaItems()->createMany($items);
         $payment->update(['akun_biaya_coa_id' => $items[0]['akun_coa_id']]);
@@ -265,7 +271,9 @@ class PembayaranPranotaInvoiceVendorSupirController extends Controller
             $adjustment = (float) ($data['total_tagihan_penyesuaian'] ?? 0);
             $finalTotal = $total + $adjustment;
             if ($finalTotal <= 0) throw new \RuntimeException('Total pembayaran setelah penyesuaian harus lebih dari nol.');
-            $accountCents = collect($data['akun_biaya'])->sum(fn ($item) => (int) round((float) $item['nominal'] * 100));
+            $accounts = Coa::whereIn('id', array_column($data['akun_biaya'], 'akun_coa_id'))->get()->keyBy('id');
+            $amounts = app(\App\Services\VendorPaymentAccountService::class);
+            $accountCents = collect($data['akun_biaya'])->sum(fn ($item) => (int) round($amounts->signedAmount((float) $item['nominal'], $accounts[$item['akun_coa_id']]->nama_akun) * 100));
             if ($accountCents !== (int) round($finalTotal * 100)) {
                 throw new \RuntimeException('Total nominal semua akun biaya harus sama dengan total pembayaran.');
             }

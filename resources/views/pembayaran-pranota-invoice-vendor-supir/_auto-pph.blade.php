@@ -6,6 +6,10 @@ window.calculateVendorPranotaPph = function (pranotas) {
         return sum + Math.round((Number(item.pph) || 0) * ratio * 100);
     }, 0) / 100;
 };
+window.vendorAccountSignedAmount = function (row) {
+    const amount = Number(row.querySelector('input[type="number"]').value) || 0;
+    return row.querySelector('select').selectedOptions[0]?.dataset.pph === '1' ? -Math.abs(amount) : amount;
+};
 window.fillVendorPranotaPph = function () {
     const selected = [...document.querySelectorAll('.pranota-checkbox:checked, .pranota-check:checked')];
     const pph = window.calculateVendorPranotaPph(selected.map(check => ({
@@ -19,7 +23,7 @@ window.fillVendorPranotaPph = function () {
         const isPph = select.selectedOptions[0]?.dataset.pph === '1';
         select.setCustomValidity(isPph && used ? 'Gunakan satu baris akun PPh untuk total potongan pranota.' : '');
         if (isPph && !used) {
-            amount.value = String(-pph);
+            amount.value = String(pph);
             amount.readOnly = true;
             amount.dataset.autoPph = '1';
             amount.title = 'PPh otomatis dari pranota terpilih; pembayaran sebagian dihitung proporsional.';
