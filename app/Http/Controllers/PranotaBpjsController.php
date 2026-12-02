@@ -342,7 +342,34 @@ class PranotaBpjsController extends Controller
     {
         $pranota_bpj->load('details.karyawan', 'createdBy');
 
-        return view('pranota-bpjs.print', ['pranota' => $pranota_bpj]);
+        $groups = (new \App\Services\BpjsPaymentParts)->groups($pranota_bpj, includePaid: true);
+        $details = $pranota_bpj->details->keyBy('id');
+        $journal = new \App\Services\BpjsPaymentJournal;
+        $accountTotals = [];
+        $accountEmployees = [];
+        foreach ($groups as $group) {
+            foreach ($group['parts'] as $part) {
+                $detail = $details->get($part['pranota_bpjs_detail_id']);
+                $allocations = $journal->allocations([array_merge($group, ['parts' => [$part]])], $details);
+                foreach ($allocations as $accountId => $amount) {
+                    $accountTotals[$accountId] = ($accountTotals[$accountId] ?? 0) + (int) round($amount * 100);
+                    $accountEmployees[$accountId][$detail->tipe_karyawan.'|'.$detail->karyawan_id] = true;
+                }
+            }
+        }
+        $accounts = \App\Models\Coa::whereIn('id', array_keys($accountTotals))->get()->keyBy('id');
+        $accountAllocations = collect($accountTotals)->map(fn ($cents, $id) => [
+            'nomor_akun' => $accounts[$id]->nomor_akun,
+            'nama_akun' => $accounts[$id]->nama_akun,
+            'subtotal' => $cents / 100,
+            'employee_count' => count($accountEmployees[$id]),
+        ])->sortBy(fn ($allocation) => $allocation['nomor_akun'] === '2103.002' ? 'zzzz' : $allocation['nomor_akun'])->values();
+
+        return view('pranota-bpjs.print', [
+            'pranota' => $pranota_bpj,
+            'accountAllocations' => $accountAllocations,
+            'employeeCount' => $pranota_bpj->details->unique(fn ($detail) => $detail->tipe_karyawan.'|'.$detail->karyawan_id)->count(),
+        ]);
     }
 
     public function exportExcel(PranotaBpjsHeader $pranota_bpj)

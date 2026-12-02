@@ -7,11 +7,11 @@ use Illuminate\Support\Facades\DB;
 
 class BpjsPaymentParts
 {
-    public function groups(PranotaBpjsHeader $pranota): array
+    public function groups(PranotaBpjsHeader $pranota, bool $includePaid = false): array
     {
-        $paid = DB::table('pembayaran_pranota_bpjs_parts')->where('pranota_bpjs_header_id', $pranota->id)->get();
+        $paid = $includePaid ? collect() : DB::table('pembayaran_pranota_bpjs_parts')->where('pranota_bpjs_header_id', $pranota->id)->get();
         // Payments made before splitting was introduced settled the entire pranota.
-        if ($pranota->pembayaran()->exists() && $paid->isEmpty()) {
+        if (! $includePaid && $pranota->pembayaran()->exists() && $paid->isEmpty()) {
             return [];
         }
         $used = $paid->mapWithKeys(fn ($part) => [$part->pranota_bpjs_detail_id.':'.$part->komponen => true]);

@@ -17,6 +17,41 @@ use Tests\TestCase;
 
 class PembayaranPranotaBpjsTest extends TestCase
 {
+    public function test_pranota_print_includes_all_accounts_and_unique_employee_counts_after_payment(): void
+    {
+        Schema::create('karyawans', function (Blueprint $table) {
+            $table->id();
+        });
+        DB::table('akun_coa')->insert([
+            ['id' => 3, 'nomor_akun' => '6101.001', 'nama_akun' => 'Biaya Gaji Karyawan Tetap Jakarta', 'tipe_akun' => 'Biaya', 'saldo' => 0],
+            ['id' => 4, 'nomor_akun' => '2103.002', 'nama_akun' => 'Utang Biaya BPJS', 'tipe_akun' => 'Hutang', 'saldo' => 0],
+            ['id' => 5, 'nomor_akun' => '6101.006', 'nama_akun' => 'Biaya BPJS Jakarta', 'tipe_akun' => 'Biaya', 'saldo' => 0],
+        ]);
+        $pranota = $this->pranota('paid', 200);
+        foreach ([1, 2] as $id) {
+            \App\Models\PranotaBpjsDetail::create([
+                'pranota_bpjs_header_id' => $pranota->id,
+                'karyawan_id' => $id, 'tipe_karyawan' => \App\Models\Karyawan::class,
+                'bpjs_kesehatan' => 80, 'bpjs_ketenagakerjaan' => 20, 'total' => 100,
+                'snapshot_bpjs' => ['kis_biaya' => 30, 'karyawan' => ['tipe_jkn' => 'TRANSFER', 'group_jkn' => 'JKN']],
+            ]);
+        }
+        $view = (new PranotaBpjsController)->print($pranota);
+        $data = $view->getData();
+        $accounts = $data['accountAllocations']->keyBy('nomor_akun');
+        $this->assertEquals(100, $accounts['6101.001']['subtotal']);
+        $this->assertEquals(60, $accounts['6101.006']['subtotal']);
+        $this->assertEquals(40, $accounts['2103.002']['subtotal']);
+        $this->assertSame(2, $accounts['6101.001']['employee_count']);
+        $this->assertSame(2, $accounts['2103.002']['employee_count']);
+        $this->assertSame(2, $data['employeeCount']);
+        $html = $view->render();
+        foreach (['6101.001 - Biaya Gaji Karyawan Tetap Jakarta', '6101.006 - Biaya BPJS Jakarta', '2103.002 - Utang Biaya BPJS', 'Rp 100,00', 'Rp 60,00', 'Rp 40,00', '2 Karyawan'] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
