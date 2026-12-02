@@ -12,6 +12,47 @@ use Tests\TestCase;
 
 class PranotaBpjsSubmissionTest extends TestCase
 {
+    public function test_edit_keeps_nonzero_saved_amounts_when_master_employee_has_since_stopped(): void
+    {
+        $this->createPranotaSchema();
+        foreach (['karyawans', 'karyawan_tidak_tetaps'] as $tableName) {
+            Schema::create($tableName, function (Blueprint $table) {
+                $table->id();
+                $table->timestamps();
+                foreach (['nik', 'nama_lengkap', 'group_jkn', 'group_bp_jamsostek', 'tipe_jkn', 'tipe_bp_jamsostek',
+                    'dpp_jkn', 'dpp_bp_jamsostek', 'cabang_bpjs', 'tanggal_berhenti', 'tanggal_lahir',
+                    'ktp', 'nik_ktp', 'no_ketenagakerjaan', 'jkn', 'cabang', 'penempatan', 'grup', 'posisi', 'group', 'pekerjaan'] as $column) {
+                    $table->string($column)->nullable();
+                }
+                $table->boolean('is_special_case')->default(false);
+            });
+        }
+        DB::table('karyawans')->insert(['id' => 1, 'nama_lengkap' => 'Karyawan Uji', 'tanggal_berhenti' => '2026-12-01']);
+        $detail = [
+            'karyawan_id' => 1, 'tipe_karyawan' => \App\Models\Karyawan::class,
+            'snapshot_karyawan' => ['unique_id' => 'Karyawan_1', 'nama_lengkap' => 'Karyawan Uji',
+                'tanggal_berhenti' => null, 'is_special_case' => false],
+            'bpjs_kesehatan' => 100, 'bpjs_ketenagakerjaan' => 25, 'jht_biaya' => 200,
+            'ringkasan_bpjs' => ['ppu' => 0, 'bpu' => 0, 'jkn' => 100, 'kary_jht' => 0, 'kary_jkn' => 25, 'pt' => 200, 'non_kary' => 0],
+        ];
+        $payload = ['tanggal_pranota' => '2026-11-01', 'periode_bulan' => 11, 'periode_tahun' => 2026,
+            'snapshot_rumus_json' => '[]', 'details_json' => json_encode([$detail])];
+        $controller = new PranotaBpjsController;
+        $controller->store(Request::create('/', 'POST', $payload));
+        $header = PranotaBpjsHeader::firstOrFail();
+        $edit = $controller->edit($header)->getData();
+        $employee = $edit['karyawans']->firstWhere('unique_id', 'Karyawan_1');
+        $this->assertNull($employee['tanggal_berhenti']);
+        $this->assertSame('325.00', $edit['pranota_bpj']->details->sole()->total);
+        $detail['snapshot_karyawan'] = $employee;
+        $payload['details_json'] = json_encode([$detail]);
+        $controller->update(Request::create('/', 'PUT', $payload), $header);
+        $this->assertFalse(session()->has('error'), (string) session('error'));
+        $this->assertSame('325.00', $header->fresh()->grand_total);
+        $this->assertSame('325.00', $header->details()->sole()->total);
+        $this->assertSame('2026-12-01', DB::table('karyawans')->value('tanggal_berhenti'));
+    }
+
     public function test_jkn_selection_saves_no_jamsostek_on_create_and_update(): void
     {
         $this->createPranotaSchema();
@@ -321,7 +362,10 @@ class PranotaBpjsSubmissionTest extends TestCase
         }
         DB::table('karyawans')->insert(['id' => 1, 'nama_lengkap' => 'Master Terbaru', 'dpp_jkn' => 999]);
         DB::table('karyawan_tidak_tetaps')->insert(['id' => 1, 'nama_lengkap' => 'Tidak Tetap Lain']);
-        foreach (['changed', 'deleted'] as $state) {
+        foreach (['changed', 'stopped', 'deleted'] as $state) {
+            if ($state === 'stopped') {
+                DB::table('karyawans')->where('id', 1)->update(['tanggal_berhenti' => '2026-12-01']);
+            }
             if ($state === 'deleted') {
                 DB::table('karyawans')->delete();
             }
@@ -329,6 +373,7 @@ class PranotaBpjsSubmissionTest extends TestCase
             $employee = $edit['karyawans']->firstWhere('unique_id', 'Karyawan_1');
             $this->assertSame('Nama Lama', $employee['nama_lengkap']);
             $this->assertEquals(5500000, $employee['dpp_jkn']);
+            $this->assertEmpty($employee['tanggal_berhenti'] ?? null);
             $this->assertNotNull($edit['karyawans']->firstWhere('unique_id', 'KaryawanTidakTetap_1'));
             $this->assertEquals(4, $edit['rumusBpjs'][0]['nilai']);
         }

@@ -430,14 +430,9 @@ class PranotaBpjsController extends Controller
 
         // Keep saved employees available even if they have left or were removed from the master.
         $savedEmployees = $pranota_bpj->details->map(fn ($detail) => $detail->snapshot_bpjs['karyawan'] ?? null)->filter();
-        $karyawans = $savedEmployees->map(function ($employee) use ($karyawans) {
-            $current = $karyawans->firstWhere('unique_id', $employee['unique_id']);
-            if ($current) {
-                $employee['tanggal_berhenti'] = $current->tanggal_berhenti;
-            }
-
-            return $employee;
-        })->concat($karyawans)->unique('unique_id')->values();
+        // Opening Edit must keep the saved employment status as well as the amounts.
+        // A newer termination date would otherwise zero every saved BPJS component.
+        $karyawans = $savedEmployees->concat($karyawans)->unique('unique_id')->values();
 
         return view('pranota-bpjs.edit', compact('pranota_bpj', 'karyawans', 'rumusBpjs'));
     }
