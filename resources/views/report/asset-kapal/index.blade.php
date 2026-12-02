@@ -36,6 +36,8 @@
                                 <p class="mt-1 text-xs text-gray-600">Radio Marine, HT Marine, GPS, Radar, AIS, Deck Log Book, Engine Log Book, Almanak, Daftar Pasang Surut, Peta Laut, dan perlengkapan navigasi serta komunikasi lainnya.</p>
                             @elseif($group['title'] === 'Suku Cadang & Perlengkapan Teknis')
                                 <p class="mt-1 text-xs text-gray-600">Filter, Nozel Injektor, Impeller, Vanbelt, Paking/Gasket, Bearing, Seal, dan komponen serta perlengkapan teknis lainnya.</p>
+                            @elseif($group['title'] === 'Alat Kerja, Rumah Tangga, Dapur & Akomodasi ABK')
+                                <p class="mt-1 text-xs text-gray-600">Kasur, Bantal, Sprei, Lemari, AC, Kipas Angin, Peralatan Dapur, Tabung LPG, Kulkas, Freezer, Dispenser, Rice Cooker, Mesin Las, Gerinda, Bor, Dongkrak, Takel, dan Kunci Ring/Pas.</p>
                             @endif
                             </div>
                             <svg class="h-5 w-5 shrink-0 text-slate-700 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">

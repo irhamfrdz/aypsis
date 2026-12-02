@@ -11,6 +11,7 @@ class ReportAssetKapalGroupingService
             'keselamatan' => ['title' => 'Alat Keselamatan Pelayaran'],
             'navigasi' => ['title' => 'Navigasi, Komunikasi, Buku & Peta Laut'],
             'suku_cadang' => ['title' => 'Suku Cadang & Perlengkapan Teknis'],
+            'akomodasi' => ['title' => 'Alat Kerja, Rumah Tangga, Dapur & Akomodasi ABK'],
             'lainnya' => ['title' => 'Asset Lainnya'],
         ];
         foreach (['assets', 'amprahans', 'bans', 'pembayarans'] as $source) {
@@ -28,6 +29,19 @@ class ReportAssetKapalGroupingService
                 if ($source === 'assets' && in_array(mb_strtolower(trim((string) $item->kategori)), ['buku', 'peta'], true)) {
                     return 'navigasi';
                 }
+
+                $primary = match ($source) {
+                    'assets' => $item->nama_asset,
+                    'amprahans' => $item->stockAmprahan?->nama_barang,
+                    'bans' => $item->namaStockBan?->nama,
+                    default => $description,
+                };
+                // A named component or tool keeps its category despite incidental remarks.
+                if ($this->isSafetyEquipment((string) $primary)) return 'keselamatan';
+                if ($source === 'assets' && mb_strtolower(trim((string) $item->kategori)) === 'keselamatan') return 'keselamatan';
+                if ($this->isNavigationEquipment((string) $primary)) return 'navigasi';
+                if ($this->isWorkAndAccommodation((string) $primary)) return 'akomodasi';
+                if ($this->isSparePart((string) $primary)) return 'suku_cadang';
 
                 return $this->isSafetyEquipment($description) ? 'keselamatan'
                     : ($this->isNavigationEquipment($description) ? 'navigasi'
@@ -60,12 +74,12 @@ class ReportAssetKapalGroupingService
         if ($name === '' || preg_match('/\b(ongkos|ongkir|jasa|servis|service|sewa|angkut|angkutan|transportasi|upah|gaji|honor|tiket|parkir|tol|makan|minum|konsumsi|akomodasi|bongkar muat|retribusi|pelunasan hutang|biaya operasional)\b/u', $name)) {
             return false;
         }
-        if (preg_match('/\b(air (aki|accu)|battery (water|fluid)|timah solder)\b/u', $name)) {
+        if (preg_match('/\b(air (aki|accu)|battery (water|fluid)|timah solder|isi ulang|refill)\b/u', $name)) {
             return false;
         }
         // Consumables do not become assets just because they mention an engine or pump.
         if (preg_match('/\b(isi ulang|refill|bahan bakar|bbm|bensin|pelumas|oli|grease|gemuk|cat|thinner|majun|deterjen|sabun|air minum)\b/u', $name)
-            && ! preg_match('/\b(filter|pompa|pump|waterpump|seal|cooler|tangki|tank|thermometer|termometer|gasket|paking|packing)\b/u', $name)) {
+            && ! preg_match('/\b(filter|pompa|pump|waterpump|seal|cooler|tangki|tank|thermometer|termometer|gasket|paking|packing|selang|hose|pipa)\b/u', $name)) {
             return false;
         }
         if (preg_match('/^(pembelian |beli |pembayaran )?(solar|gas|oksigen|nitrogen|co2)( liter| ltr| kg| tabung)?$/u', $name)) {
@@ -78,8 +92,17 @@ class ReportAssetKapalGroupingService
             return false;
         }
 
-        return $this->isSparePart($name) || $this->isMachinery($name) || $this->isSafetyEquipment($name) || $this->isNavigationEquipment($name)
+        return $this->isWorkAndAccommodation($name) || $this->isSparePart($name) || $this->isMachinery($name) || $this->isSafetyEquipment($name) || $this->isNavigationEquipment($name)
             || preg_match('/\b(meja|kursi|lemari|ranjang|kasur|kulkas|freezer|dispenser|kompor|oven|televisi|tv|komputer|laptop|printer|monitor|ac|air conditioner|kipas|radar|gps|ais|kompas|radio|vhf|echo sounder|teropong|jangkar|anchor|winch|crane|derek|rantai jangkar|tangki|tank|tool ?box|kunci pas|kunci ring|bor|gerinda|mesin las|ban luar|ban dalam|pulley)\b/u', $name) === 1;
+    }
+
+    public function isWorkAndAccommodation(string $text): bool
+    {
+        $text = mb_strtolower($text);
+        $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
+
+        return preg_match('/\b(kasur|bantal|guling|sprei|seprei|selimut|ranjang|tempat tidur|lemari|meja|kursi|ac|air conditioner|kipas|exhaust fan|wajan|panci|kompor|tabung (lpg|elpiji)|regulator (lpg|gas)|kulkas|freezer|dispenser|rice cooker|magic com|magic jar|penanak nasi|mesin cuci|setrika|oven|ketel|teko|termos|baskom|ember|gayung|piring|mangkok|mangkuk|gelas|sendok|garpu|pisau|talenan|sutil|sapu|pel lantai|wiper lantai|tempat sampah|mesin las|gerinda|garinda|bor|dongkrak|takel|trakel|trackel|chain block|kunci (ring|pas|inggris|l|sok|shock|t|y|pipa|gagang|mata|tang)|gagang (kunci|ratchet)|sambungan kunci|obeng|tang (jepit|kombinasi|lancip|potong|snapring|las)|alat solder|stang las|stang blender|cutting torch|palu|gergaji|tool ?box)\b/u', $text) === 1
+            && ! preg_match('/\b(mata bor|mata gerinda|arang gerinda|arang mesin|batu gerinda|carbon brush|kabel las)\b/u', $text);
     }
 
     public function isSparePart(string $text): bool
@@ -87,7 +110,7 @@ class ReportAssetKapalGroupingService
         $text = mb_strtolower($text);
         $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
 
-        return preg_match('/\b(suku cadang|spare ?parts?|filter|saringan|nozzle|nozel|nosel|injektor|injector|impeller|impelar|impeler|vanbelt|v belt|fan belt|paking|packing|gasket|bearing|bantalan|oil seal|oli seal|seal oli|mechanical seal|o ring|oring|snap ?ring|plunger|barrel|barel|piston|pison|klep|valve|per klep|per pompa|ring gearbox|roing gearbox|gear set|pinion|vinion|kopling|coupling|ko pel|kopel|pulley|baut|mur|nepel|nipple|flange|bushing|brushing|karet kopel|repair ?kit|reparikit|repa rikit|carbon brush|arang (gerinda|mesin)|kapasitor|capacitor|capasitor|sekring|fuse|skun|sekun)\b/u', $text) === 1;
+        return preg_match('/\b(klem selang|ring tembaga|ring plat|ring per|ring m20|ring tw|ring saher|cyl liner|cylinder liner|liner|seal|sealdust|steam seal|glandpacking|nozle|selang|flexible hose|hose|hoser|pipa|elbow|reducer socket|sambungan pipa|ass drat|pin control spring|seat spring|spring lla|kunci (ring|pas|inggris|l|shock|sok|pipa|t|y|gagang|mata|tang)|gagang (kunci|ratchet)|sambungan kunci|obeng|tang (jepit|kombinasi|lancip|potong|snapring|las)|alat solder|stang las|stang blender|cutting torch|kampas brake|suku cadang|spare ?parts?|filter|saringan|nozzle|nozel|nosel|injektor|injector|impeller|impelar|impeler|vanbelt|v belt|fan belt|paking|packing|gasket|bearing|bantalan|oil seal|oli seal|seal oli|mechanical seal|o ring|oring|snap ?ring|plunger|barrel|barel|piston|pison|klep|valve|per klep|per pompa|ring gearbox|roing gearbox|gear set|pinion|vinion|kopling|coupling|ko pel|kopel|pulley|baut|mur|nepel|nipple|flange|bushing|brushing|karet kopel|repair ?kit|reparikit|repa rikit|carbon brush|arang (gerinda|mesin)|kapasitor|capacitor|capasitor|sekring|fuse|skun|sekun)\b/u', $text) === 1;
     }
 
     public function isNavigationEquipment(string $text): bool
