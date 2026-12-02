@@ -42,7 +42,7 @@ class ReportAssetKapalGroupingTest extends TestCase
             'bans' => collect([(object) ['namaStockBan' => (object) ['nama' => 'Tabung oksigen'], 'keterangan' => null]]),
             'pembayarans' => collect([(object) ['keterangan' => null, 'akun_details' => [['memo' => 'Pembelian inflatable liferaft']]]]),
         ];
-        [$machinery, $safety, $others] = (new ReportAssetKapalGroupingService)->group($section);
+        [$machinery, $safety, $navigation, $others] = (new ReportAssetKapalGroupingService)->group($section);
         $this->assertSame('Alat Keselamatan Pelayaran', $safety['title']);
         foreach ($section as $source => $records) {
             $this->assertSame($records->all(), $safety[$source]->all());
@@ -115,6 +115,27 @@ class ReportAssetKapalGroupingTest extends TestCase
         }
     }
 
+    public function test_navigation_items_are_included_and_separated_from_machinery(): void
+    {
+        $service = new ReportAssetKapalGroupingService;
+        foreach (['Radio Marine', 'HT Marine', 'GPS', 'RADAR', 'AIS', 'Deck Log Book', 'Engine Log Book',
+            'ALMANAK NAUTIKA TAHUN 2021', 'DAFTAR PASANG SURUT', 'Peta Laut', 'GMDSS VHF DSC',
+            'NAVTEX', 'GYRO COMPASS', 'ECHOSOUNDER', 'HAND TALKY', 'INDONESIA. LAUT JAWA'] as $name) {
+            $item = (object) ['stockAmprahan' => (object) ['nama_barang' => $name,
+                'type_barang' => null, 'keterangan' => null], 'keterangan' => null];
+            $this->assertTrue($service->isAssetItem('amprahans', $item), $name);
+            $groups = $service->group(['assets' => collect(), 'amprahans' => collect([$item]),
+                'bans' => collect(), 'pembayarans' => collect()]);
+            $this->assertSame([$item], $groups[2]['amprahans']->all(), $name);
+            $this->assertTrue($groups[0]['amprahans']->isEmpty(), $name);
+        }
+        $this->assertFalse($service->isAssetItem('amprahans', (object) [
+            'stockAmprahan' => (object) ['nama_barang' => 'JASA SERVICE RADIO MARINE'],
+        ]));
+        $this->assertFalse($service->isNavigationEquipment('ONGKOS PERAHU'));
+        $this->assertFalse($service->isNavigationEquipment('RADIATOR'));
+    }
+
     public function test_all_sources_are_partitioned_without_losing_or_duplicating_records(): void
     {
         $section = [
@@ -135,7 +156,7 @@ class ReportAssetKapalGroupingTest extends TestCase
                 (object) ['keterangan' => 'Pembayaran makan', 'akun_details' => []],
             ]),
         ];
-        [$machinery, $safety, $others] = (new ReportAssetKapalGroupingService)->group($section);
+        [$machinery, $safety, $navigation, $others] = (new ReportAssetKapalGroupingService)->group($section);
         $this->assertSame('Mesin & Kelistrikan', $machinery['title']);
         foreach ($section as $source => $records) {
             $this->assertSame([$records[0]], $machinery[$source]->all());

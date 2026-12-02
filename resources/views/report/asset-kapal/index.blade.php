@@ -32,6 +32,8 @@
                                 <p class="mt-1 text-xs text-gray-600">Main Engine, Genset, Panel Listrik, Pompa Ballast, Pompa Bilga, Pompa Solar, Gearbox, Shaft Propeller, Kemudi, dan perlengkapan mesin serta kelistrikan lainnya.</p>
                             @elseif($group['title'] === 'Alat Keselamatan Pelayaran')
                                 <p class="mt-1 text-xs text-gray-600">Tabung Oksigen, Tabung Nitrogen/CO2, APAR, Selang & Nozel Pemadam, Parasut Roket, Red Hand Flare, Smoke Signal, Inflatable Liferaft, Sekoci, Lifejacket, Lifebuoy, dan perlengkapan keselamatan lainnya.</p>
+                            @elseif($group['title'] === 'Navigasi, Komunikasi, Buku & Peta Laut')
+                                <p class="mt-1 text-xs text-gray-600">Radio Marine, HT Marine, GPS, Radar, AIS, Deck Log Book, Engine Log Book, Almanak, Daftar Pasang Surut, Peta Laut, dan perlengkapan navigasi serta komunikasi lainnya.</p>
                             @endif
                             </div>
                             <svg class="h-5 w-5 shrink-0 text-slate-700 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">

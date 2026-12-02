@@ -9,6 +9,7 @@ class ReportAssetKapalGroupingService
         $groups = [
             'mesin' => ['title' => 'Mesin & Kelistrikan'],
             'keselamatan' => ['title' => 'Alat Keselamatan Pelayaran'],
+            'navigasi' => ['title' => 'Navigasi, Komunikasi, Buku & Peta Laut'],
             'lainnya' => ['title' => 'Asset Lainnya'],
         ];
         foreach (['assets', 'amprahans', 'bans', 'pembayarans'] as $source) {
@@ -24,7 +25,8 @@ class ReportAssetKapalGroupingService
                 $description = implode(' ', array_filter($text));
 
                 return $this->isSafetyEquipment($description) ? 'keselamatan'
-                    : ($this->isMachinery($description) ? 'mesin' : 'lainnya');
+                    : ($this->isNavigationEquipment($description) ? 'navigasi'
+                        : ($this->isMachinery($description) ? 'mesin' : 'lainnya'));
             });
             foreach (array_keys($groups) as $key) {
                 $groups[$key][$source] = $classified->get($key, collect())->values();
@@ -70,8 +72,17 @@ class ReportAssetKapalGroupingService
             return false;
         }
 
-        return $this->isMachinery($name) || $this->isSafetyEquipment($name)
+        return $this->isMachinery($name) || $this->isSafetyEquipment($name) || $this->isNavigationEquipment($name)
             || preg_match('/\b(meja|kursi|lemari|ranjang|kasur|kulkas|freezer|dispenser|kompor|oven|televisi|tv|komputer|laptop|printer|monitor|ac|air conditioner|kipas|radar|gps|ais|kompas|radio|vhf|echo sounder|teropong|jangkar|anchor|winch|crane|derek|rantai jangkar|tangki|tank|tool ?box|kunci pas|kunci ring|bor|gerinda|mesin las|ban luar|ban dalam|pulley)\b/u', $name) === 1;
+    }
+
+    public function isNavigationEquipment(string $text): bool
+    {
+        $text = mb_strtolower($text);
+        $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
+
+        return preg_match('/\b(navigasi|navigation|komunikasi|radio|ht marine|ht marines|hand ?talky|hand ?talkie|handy ?talky|handy ?talkie|walkie talkie|vhf|uhf|gmdss|gps|radar|ais|navtex|ssb|kompas|compass|gyro|echosounder|echo sounder|anemometer|anemoscope|clinometer|aldis|teropong|binoculars?|binocullar|intercom|telepon|antena|antenna|telegrafh?|transponder|deck log ?book|engine log ?book|log ?book|buku log|jurnal (mesin|dek|deck)|almanak|almanac|daftar pasang surut|tidal (stream|tables?)|peta laut|peta pelayaran|peta navigasi|nautical chart|katalog peta|kepanduan bahari|daftar suar|daftar stasiun radio|international code of signals?)\b/u', $text) === 1
+            || preg_match('/\bindonesia\b.*\b(laut|selat|pantai|pelabuhan|pulau|alur)\b/u', $text) === 1;
     }
 
     public function isSafetyEquipment(string $text): bool
