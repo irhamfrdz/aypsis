@@ -352,9 +352,9 @@ class KasTruckController extends Controller
                     $rincianAkunVendorSupirMap[$rincian->nomor_pembayaran][] = [
                         'nama_akun' => $rincian->nama_akun,
                         'nomor_akun' => $rincian->nomor_akun,
-                        'nominal' => $rincian->nominal,
+                        'nominal' => abs((float) $rincian->nominal),
                         'memo' => $rincian->memo,
-                        'debit_kredit' => strtolower($rincian->metode_pembayaran) === 'debit' ? 'kredit' : 'debit',
+                        'debit_kredit' => (strtolower($rincian->metode_pembayaran) === 'debit') === ((float) $rincian->nominal < 0) ? 'debit' : 'kredit',
                     ];
                 }
             }

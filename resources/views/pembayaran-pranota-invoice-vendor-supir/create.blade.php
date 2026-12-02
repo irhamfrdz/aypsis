@@ -4,6 +4,7 @@
 @section('page_title', 'Form Pembayaran Pranota Invoice Vendor')
 
 @section('content')
+@include('pembayaran-pranota-invoice-vendor-supir._auto-pph')
     <div class="bg-white shadow-lg rounded-lg p-4 max-w-6xl mx-auto">
         @php
             // Definisikan kelas Tailwind untuk input yang lebih compact
@@ -195,7 +196,7 @@
                                 @foreach($pranotas as $pranota)
                                 <tr class="pranota-row hover:bg-gray-50 transition-colors">
                                     <td class="px-3 py-3 whitespace-nowrap text-xs">
-                                        <input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" class="pranota-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded" data-total="{{ $pranota->grand_total ?? $pranota->total_nominal }}">
+                                        <input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" class="pranota-checkbox h-4 w-4 text-indigo-600 border-gray-300 rounded" data-total="{{ $pranota->grand_total ?? $pranota->total_nominal }}" data-pph="{{ $pranota->pph ?? 0 }}">
                                     </td>
                                     <td class="px-3 py-3 whitespace-nowrap text-xs font-medium text-indigo-600">
                                         {{ $pranota->no_pranota }}
@@ -399,6 +400,7 @@
         const submitBtn = document.getElementById('submitBtn');
 
         function calculateTotal() {
+            window.updateVendorAccountRows?.();
             let total = 0;
             let checkedCount = 0;
             checkboxes.forEach((cb, index) => {

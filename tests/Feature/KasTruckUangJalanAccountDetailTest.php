@@ -158,5 +158,34 @@ class KasTruckUangJalanAccountDetailTest extends TestCase
         $this->assertEquals([60000, 40000], array_column($truckDetails, 'nominal'));
         $this->assertSame(['Ongkos utama', 'Ongkos tambahan'], array_column($truckDetails, 'memo'));
         $this->assertSame(['debit', 'debit'], array_column($truckDetails, 'debit_kredit'));
+
+        Schema::create('pembayaran_pranota_vendor_supirs', function (Blueprint $table) {
+            $table->id(); $table->string('nomor_pembayaran'); $table->string('nomor_accurate')->nullable();
+            $table->string('bank'); $table->string('metode_pembayaran'); $table->unsignedBigInteger('akun_biaya_coa_id')->nullable();
+        });
+        Schema::create('pembayaran_pranota_vendor_supir_coa_items', function (Blueprint $table) {
+            $table->id(); $table->unsignedBigInteger('pembayaran_id'); $table->unsignedBigInteger('akun_coa_id');
+            $table->decimal('nominal', 15, 2); $table->string('memo')->nullable();
+        });
+        foreach (['kredit', 'debit'] as $i => $direction) {
+            $ref = 'PAY-VENDOR-'.$i;
+            DB::table('pembayaran_pranota_vendor_supirs')->insert([
+                'id' => $i + 1, 'nomor_pembayaran' => $ref, 'bank' => 'Bank BCA Trucking  - 168 2889 955',
+                'metode_pembayaran' => $direction, 'akun_biaya_coa_id' => 2,
+            ]);
+            DB::table('pembayaran_pranota_vendor_supir_coa_items')->insert([
+                ['pembayaran_id' => $i + 1, 'akun_coa_id' => 2, 'nominal' => 8250000, 'memo' => 'Biaya'],
+                ['pembayaran_id' => $i + 1, 'akun_coa_id' => 4, 'nominal' => -165000, 'memo' => 'PPh'],
+            ]);
+            DB::table('coa_transactions')->insert([
+                'coa_id' => 1, 'tanggal_transaksi' => '2026-08-13', 'nomor_referensi' => $ref,
+                'jenis_transaksi' => 'Pembayaran Pranota Invoice Vendor',
+                'debit' => $direction === 'debit' ? 8085000 : 0, 'kredit' => $direction === 'kredit' ? 8085000 : 0,
+            ]);
+            $report = app(KasTruckController::class)->view(Request::create('/kas-truck/view'))->getData();
+            $details = $report['transactions']->firstWhere('nomor_referensi', $ref)->rincian_akun_pembayaran;
+            $this->assertEquals([8250000, 165000], array_column($details, 'nominal'));
+            $this->assertSame($direction === 'kredit' ? ['debit', 'kredit'] : ['kredit', 'debit'], array_column($details, 'debit_kredit'));
+        }
     }
 }
