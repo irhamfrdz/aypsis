@@ -22,8 +22,10 @@
                     <section class="rounded-lg border border-gray-200 overflow-hidden">
                         <div class="bg-slate-100 px-4 py-3">
                             <h3 class="font-semibold text-slate-800">{{ $group['title'] }}</h3>
-                            @if($loop->first)
+                            @if($group['title'] === 'Mesin & Kelistrikan')
                                 <p class="mt-1 text-xs text-gray-600">Main Engine, Genset, Panel Listrik, Pompa Ballast, Pompa Bilga, Pompa Solar, Gearbox, Shaft Propeller, Kemudi, dan perlengkapan mesin serta kelistrikan lainnya.</p>
+                            @elseif($group['title'] === 'Alat Keselamatan Pelayaran')
+                                <p class="mt-1 text-xs text-gray-600">Tabung Oksigen, Tabung Nitrogen/CO2, APAR, Selang & Nozel Pemadam, Parasut Roket, Red Hand Flare, Smoke Signal, Inflatable Liferaft, Sekoci, Lifejacket, Lifebuoy, dan perlengkapan keselamatan lainnya.</p>
                             @endif
                         </div>
                         <div class="p-3 space-y-3">

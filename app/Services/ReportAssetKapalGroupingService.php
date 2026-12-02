@@ -8,10 +8,11 @@ class ReportAssetKapalGroupingService
     {
         $groups = [
             'mesin' => ['title' => 'Mesin & Kelistrikan'],
+            'keselamatan' => ['title' => 'Alat Keselamatan Pelayaran'],
             'lainnya' => ['title' => 'Barang & Aktivitas Lainnya'],
         ];
         foreach (['assets', 'amprahans', 'bans', 'pembayarans'] as $source) {
-            [$machines, $others] = $section[$source]->partition(function ($item) use ($source) {
+            $classified = $section[$source]->groupBy(function ($item) use ($source) {
                 $text = match ($source) {
                     'assets' => [$item->nama_asset, $item->kategori, $item->spesifikasi, $item->keterangan],
                     'amprahans' => [$item->stockAmprahan?->nama_barang, $item->stockAmprahan?->type_barang,
@@ -20,13 +21,25 @@ class ReportAssetKapalGroupingService
                     'pembayarans' => [$item->keterangan, ...collect($item->akun_details ?? [])->pluck('memo')->all()],
                 };
 
-                return $this->isMachinery(implode(' ', array_filter($text)));
+                $description = implode(' ', array_filter($text));
+
+                return $this->isSafetyEquipment($description) ? 'keselamatan'
+                    : ($this->isMachinery($description) ? 'mesin' : 'lainnya');
             });
-            $groups['mesin'][$source] = $machines->values();
-            $groups['lainnya'][$source] = $others->values();
+            foreach (array_keys($groups) as $key) {
+                $groups[$key][$source] = $classified->get($key, collect())->values();
+            }
         }
 
         return array_values($groups);
+    }
+
+    public function isSafetyEquipment(string $text): bool
+    {
+        $text = mb_strtolower($text);
+        $text = preg_replace('/[^\p{L}\p{N}]+/u', ' ', $text);
+
+        return preg_match('/\b(keselamatan|life ?jacket|life ?buoy|life ?bouy|life ?raft|life ?boat|inflatable liferaft|sekoci|pelampung|apar|alat pemadam api|pemadam|fire extinguisher|fire hose|fire nozzle|fire fighting|firefighting|fire pump|fire hydrant|hydrant|hidran|tabung (oksigen|oxygen|nitrogen|co2)|oxygen cylinder|nitrogen cylinder|co2 cylinder|tabung co 2|parasut roket|parachute rocket|rocket parachute|red hand flare|hand flare|isyarat asap|smoke signal|smoke float|pyrotechnic|piroteknik|immersion suit|thermal protective aid|breathing apparatus|scba|ee bd|eebd|epirb|sart|rescue boat|rescue ring)\b/u', $text) === 1;
     }
 
     public function isMachinery(string $text): bool
