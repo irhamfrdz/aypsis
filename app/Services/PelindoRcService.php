@@ -10,7 +10,10 @@ class PelindoRcService
 {
     public function usesActivities(string $voyage, string $lokasi): bool
     {
-        return $lokasi === 'Tanjung Pinang' && str_contains(strtoupper($voyage), 'JP');
+        $voyage = strtoupper($voyage);
+
+        return $lokasi === 'Tanjung Pinang'
+            && (str_contains($voyage, 'JP') || str_contains($voyage, 'PJ'));
     }
 
     public function activities(string $voyage, string $lokasi): array
