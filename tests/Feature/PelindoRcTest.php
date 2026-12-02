@@ -80,8 +80,11 @@ class PelindoRcTest extends TestCase
         $this->assertSame(15500000, $quote['total_cents']);
         $this->assertSame(['Haulage', 'Lolo Depo'], array_column(array_column($quote['lines'], 'rc'), 'sumber_tarif'));
         $this->assertSame(['empty', 'full'], array_column($quote['lines'], 'status_kontainer'));
-        $this->assertCount(6, $service->activities('AS21JP26', 'Tanjung Pinang'));
-        $this->assertNotContains('Stuffing Mekanik', array_column($service->activities('AS21JP26', 'Tanjung Pinang'), 'kegiatan'));
+        $this->assertCount(7, $service->activities('AS21JP26', 'Tanjung Pinang'));
+        $this->assertContains('Stuffing Mekanik', array_column($service->activities('AS21JP26', 'Tanjung Pinang'), 'kegiatan'));
+        $stuffingQuote = $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [$ids[0], $ids[6]]]);
+        $this->assertSame(73129000, $stuffingQuote['total_cents']);
+        $this->assertSame('Stuffing Mekanik', $stuffingQuote['lines'][1]['rc']['sumber_tarif']);
         $this->expectException(ValidationException::class);
         $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [1]]);
     }
