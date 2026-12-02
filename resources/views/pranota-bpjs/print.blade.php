@@ -15,13 +15,6 @@
         </header>
         <div class="meta">
             <div><strong>Tanggal Pranota</strong>{{ $pranota->tanggal_pranota?->format('d/m/Y') ?? '-' }}</div>
-            <div class="accounts"><strong>Akun dan Nominal</strong>
-                @forelse($accountAllocations as $allocation)
-                    <div class="allocation"><span>{{ $allocation['nomor_akun'] }} - {{ $allocation['nama_akun'] }}</span><span>Rp {{ number_format($allocation['subtotal'], 2, ',', '.') }}</span></div>
-                @empty
-                    <div>Tidak ada alokasi akun.</div>
-                @endforelse
-            </div>
             <div><strong>Bank yang Digunakan</strong>-</div>
             <div><strong>Nomor Accurate</strong>-</div>
             <div><strong>Dibuat Oleh</strong>{{ $pranota->createdBy?->name ?? '-' }}</div>
