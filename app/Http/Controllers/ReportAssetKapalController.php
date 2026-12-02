@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Asset;
+use App\Models\StockAmprahanUsage;
+use App\Models\StockBan;
+use App\Models\PembayaranAktivitasLain;
 use Illuminate\Http\Request;
 
 class ReportAssetKapalController extends Controller
@@ -21,8 +24,29 @@ class ReportAssetKapalController extends Controller
         $assets = Asset::with('kapal')->where('lokasi', 'Di kapal')
             ->whereDate('tanggal_perolehan', '>=', $filters['tanggal_dari'])
             ->whereDate('tanggal_perolehan', '<=', $filters['tanggal_sampai'])
-            ->orderBy('tanggal_perolehan')->orderBy('id')->paginate(25)->withQueryString();
+            ->orderBy('tanggal_perolehan')->orderBy('id')->paginate(25, ['*'], 'asset_page')->withQueryString();
 
-        return view('report.asset-kapal.index', compact('assets', 'filters'));
+        $amprahans = StockAmprahanUsage::with(['stockAmprahan', 'kapal'])
+            ->whereNotNull('kapal_id')
+            ->whereDate('tanggal_pengambilan', '>=', $filters['tanggal_dari'])
+            ->whereDate('tanggal_pengambilan', '<=', $filters['tanggal_sampai'])
+            ->orderBy('tanggal_pengambilan')->orderBy('id')
+            ->paginate(25, ['*'], 'amprahan_page')->withQueryString();
+
+        $bans = StockBan::with(['kapal', 'namaStockBan'])
+            ->whereNotNull('kapal_id')
+            ->whereDate('tanggal_kirim', '>=', $filters['tanggal_dari'])
+            ->whereDate('tanggal_kirim', '<=', $filters['tanggal_sampai'])
+            ->orderBy('tanggal_kirim')->orderBy('id')
+            ->paginate(25, ['*'], 'ban_page')->withQueryString();
+
+        $pembayarans = PembayaranAktivitasLain::query()
+            ->whereNotNull('nomor_voyage')->whereRaw("TRIM(nomor_voyage) <> ''")
+            ->whereDate('tanggal', '>=', $filters['tanggal_dari'])
+            ->whereDate('tanggal', '<=', $filters['tanggal_sampai'])
+            ->orderBy('tanggal')->orderBy('id')
+            ->paginate(25, ['*'], 'pembayaran_page')->withQueryString();
+
+        return view('report.asset-kapal.index', compact('assets', 'filters', 'amprahans', 'bans', 'pembayarans'));
     }
 }

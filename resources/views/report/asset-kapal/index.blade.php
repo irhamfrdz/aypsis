@@ -6,12 +6,13 @@
     <div class="bg-white rounded-lg border border-gray-200 p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-xl font-semibold text-gray-800">Report Asset Kapal</h1>
-            <p class="text-sm text-gray-500 mt-1">Tanggal perolehan: {{ $filters['tanggal_dari'] }} sampai {{ $filters['tanggal_sampai'] }}</p>
+            <p class="text-sm text-gray-500 mt-1">Periode: {{ $filters['tanggal_dari'] }} sampai {{ $filters['tanggal_sampai'] }}</p>
             <p class="text-sm text-gray-500">{{ $assets->total() }} asset</p>
         </div>
         <a href="{{ route('report.asset-kapal.index') }}" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm rounded-md">Pilih Periode Baru</a>
     </div>
     <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
+        <h2 class="px-4 py-3 font-semibold text-gray-800">Master Asset Kapal ? Tanggal Perolehan</h2>
         <div class="overflow-x-auto">
             <table class="min-w-full divide-y divide-gray-200 text-sm">
                 <thead class="bg-gray-50 text-gray-600"><tr>
@@ -40,5 +41,6 @@
         </div>
         <div class="p-4">{{ $assets->links() }}</div>
     </div>
+    @include('report.asset-kapal._sources')
 </div>
 @endsection
