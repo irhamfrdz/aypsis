@@ -42,7 +42,7 @@ class ReportAssetKapalGroupingTest extends TestCase
             'bans' => collect([(object) ['namaStockBan' => (object) ['nama' => 'Tabung oksigen'], 'keterangan' => null]]),
             'pembayarans' => collect([(object) ['keterangan' => null, 'akun_details' => [['memo' => 'Pembelian inflatable liferaft']]]]),
         ];
-        [$machinery, $safety, $navigation, $others] = (new ReportAssetKapalGroupingService)->group($section);
+        [$machinery, $safety, $navigation, $spares, $others] = (new ReportAssetKapalGroupingService)->group($section);
         $this->assertSame('Alat Keselamatan Pelayaran', $safety['title']);
         foreach ($section as $source => $records) {
             $this->assertSame($records->all(), $safety[$source]->all());
@@ -134,6 +134,7 @@ class ReportAssetKapalGroupingTest extends TestCase
         ]));
         $this->assertFalse($service->isNavigationEquipment('ONGKOS PERAHU'));
         $this->assertFalse($service->isNavigationEquipment('RADIATOR'));
+        $this->assertFalse($service->isNavigationEquipment('BAUT MUR BAJA 88 M12X1.75X40 HT+NH'));
     }
 
     public function test_navigation_audit_findings_are_grouped_correctly(): void
@@ -159,7 +160,31 @@ class ReportAssetKapalGroupingTest extends TestCase
         $this->assertSame($assets->all(), $groups[2]['assets']->all());
         $this->assertSame($amprahans->all(), $groups[2]['amprahans']->all());
         $this->assertTrue($groups[1]['assets']->isEmpty());
-        foreach (['SERVICE RADIO ICOM M200', 'FOTOCOPY PETA', 'BAUT MUR BAJA 88 M12X1.75X40 HT+NH'] as $name) {
+        foreach (['SERVICE RADIO ICOM M200', 'FOTOCOPY PETA'] as $name) {
+            $this->assertFalse($service->isAssetItem('amprahans', (object) [
+                'stockAmprahan' => (object) ['nama_barang' => $name],
+            ]), $name);
+        }
+    }
+
+    public function test_spare_parts_are_separated_from_complete_machines_and_safety_equipment(): void
+    {
+        $service = new ReportAssetKapalGroupingService;
+        $names = ['FILTER OLI', 'FILTER UDARA', 'NOZEL INJEKTOR', 'NOZZLE TIP SANYO',
+            'IMPELAR', 'IMPELLER POMPA SANYO', 'VANBELT A-40', 'V-BELT', 'PAKING',
+            'GASKET + BEARING KIT', 'PACKING OLI', 'OIL SEAL', 'ORING', 'RING PISTON', 'KLEP POMPA'];
+        $items = collect($names)->map(fn ($name) => (object) [
+            'stockAmprahan' => (object) ['nama_barang' => $name, 'type_barang' => null, 'keterangan' => null], 'keterangan' => null,
+        ]);
+        $groups = $service->group(['assets' => collect(), 'amprahans' => $items,
+            'bans' => collect(), 'pembayarans' => collect()]);
+        $this->assertSame('Suku Cadang & Perlengkapan Teknis', $groups[3]['title']);
+        $this->assertSame($items->all(), $groups[3]['amprahans']->all());
+        $this->assertTrue($groups[0]['amprahans']->isEmpty());
+        foreach (['GENSET', 'MAIN ENGINE', 'POMPA BALLAST', 'LIFEJACKET'] as $name) {
+            $this->assertFalse($service->isSparePart($name), $name);
+        }
+        foreach (['ONGKOS PASANG GASKET', 'GREASE BEARING'] as $name) {
             $this->assertFalse($service->isAssetItem('amprahans', (object) [
                 'stockAmprahan' => (object) ['nama_barang' => $name],
             ]), $name);
@@ -186,7 +211,7 @@ class ReportAssetKapalGroupingTest extends TestCase
                 (object) ['keterangan' => 'Pembayaran makan', 'akun_details' => []],
             ]),
         ];
-        [$machinery, $safety, $navigation, $others] = (new ReportAssetKapalGroupingService)->group($section);
+        [$machinery, $safety, $navigation, $spares, $others] = (new ReportAssetKapalGroupingService)->group($section);
         $this->assertSame('Mesin & Kelistrikan', $machinery['title']);
         foreach ($section as $source => $records) {
             $this->assertSame([$records[0]], $machinery[$source]->all());
