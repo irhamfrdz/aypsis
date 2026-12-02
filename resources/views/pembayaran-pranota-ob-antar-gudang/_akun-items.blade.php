@@ -132,7 +132,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const piutang = rows.reduce((sum, row) => sum + (row.querySelector('.akun-item-select option:checked')?.dataset.piutangLainLain === '1' ? (Number(row.querySelector('.akun-item-nominal').value) || 0) : 0), 0);
         const total = rows.reduce((sum, row) => sum + (row.querySelector('.akun-item-select option:checked')?.dataset.piutangLainLain === '1' ? 0 : (Number(row.querySelector('.akun-item-nominal').value) || 0)), 0);
         const ids = rows.map(row => row.querySelector('.akun-item-select').value);
-        if (Math.abs(total - expected()) > 0.01 || piutang >= expected() || ids.some(id => !id) || new Set(ids).size !== ids.length) {
+        if (Math.abs(total - expected()) > 0.01 || piutang >= expected() || ids.some(id => !id)) {
             event.preventDefault();
             alert('Periksa akun biaya dan nominalnya. Jumlah biaya harus sama dengan tagihan setelah penyesuaian, dan potongan piutang harus lebih kecil dari tagihan.');
         }

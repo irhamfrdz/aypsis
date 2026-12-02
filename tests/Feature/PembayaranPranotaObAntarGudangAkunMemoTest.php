@@ -65,15 +65,16 @@ class PembayaranPranotaObAntarGudangAkunMemoTest extends TestCase
             'tanggal_kas' => '2026-11-02', 'pranota_ids' => [1], 'penyesuaian' => 0,
             'akun_items' => [
                 ['akun_coa_id' => 1, 'nominal' => 2000000, 'memo' => 'Biaya kirim kontainer'],
-                ['akun_coa_id' => 2, 'nominal' => 380000, 'memo' => 'Biaya bongkar gudang'],
+                ['akun_coa_id' => 1, 'nominal' => 380000, 'memo' => 'Biaya bongkar gudang'],
             ],
         ];
         $controller->store(Request::create('/pembayaran-pranota-ob-antar-gudang', 'POST', $data));
 
         $payment = PembayaranPranotaObAntarGudang::firstOrFail();
+        $this->assertEquals([1, 1], $payment->akunItems->pluck('akun_coa_id')->all());
         $this->assertSame(['Biaya kirim kontainer', 'Biaya bongkar gudang'], $payment->akunItems->pluck('memo')->all());
         $this->assertSame([2000000, 380000], $payment->akunItems->pluck('nominal')->map(fn ($value) => (int) $value)->all());
-        $this->assertEquals([1, 2, 3], array_column($journal, 'coa_id'));
+        $this->assertEquals([1, 1, 3], array_column($journal, 'coa_id'));
         $this->assertEquals(2380000, array_sum(array_column($journal, 'debit')));
         $this->assertEquals(2380000, array_sum(array_column($journal, 'kredit')));
         $this->assertStringContainsString('Biaya kirim kontainer', $journal[0]['keterangan']);
@@ -93,7 +94,7 @@ class PembayaranPranotaObAntarGudangAkunMemoTest extends TestCase
 
         $this->assertEquals(2380000, $payment->fresh()->total_pembayaran);
         $this->assertEquals(2280000, $payment->fresh()->total_setelah_penyesuaian);
-        $this->assertEquals([1, 2, 4, 3], array_slice(array_column($journal, 'coa_id'), -4));
+        $this->assertEquals([1, 1, 4, 3], array_slice(array_column($journal, 'coa_id'), -4));
         $this->assertEquals(2380000, array_sum(array_column(array_slice($journal, -4), 'debit')));
         $this->assertEquals(2380000, array_sum(array_column(array_slice($journal, -4), 'kredit')));
         $this->assertEquals(100000, $journal[8]['kredit']);
