@@ -9,7 +9,7 @@
     <div class="p-3 overflow-x-auto">
         <table class="w-full min-w-[850px] text-sm text-gray-700">
             <thead class="bg-slate-100 text-xs text-slate-600"><tr>
-                @foreach(['No.', 'Sertifikat / Perijinan', 'Nomor Dokumen', 'Tanggal Terbit', 'Tanggal Berakhir', 'Tanggal Input', 'Keterangan'] as $heading)
+                @foreach(['No.', 'Sertifikat / Perijinan', 'Nomor Dokumen', 'Tanggal Terbit', 'Tanggal Berakhir', 'Keterangan'] as $heading)
                     <th scope="col" class="px-3 py-3 text-left">{{ $heading }}</th>
                 @endforeach
             </tr></thead>
@@ -21,11 +21,10 @@
                         <td class="px-3 py-4 break-words">{{ $document->nomor_dokumen ?? '-' }}</td>
                         <td class="px-3 py-4 whitespace-nowrap">{{ $document->tanggal_terbit ? \Carbon\Carbon::parse($document->tanggal_terbit)->format('d/m/Y') : '-' }}</td>
                         <td class="px-3 py-4 whitespace-nowrap">{{ $document->tanggal_berakhir ? \Carbon\Carbon::parse($document->tanggal_berakhir)->format('d/m/Y') : '-' }}</td>
-                        <td class="px-3 py-4 whitespace-nowrap">{{ $document->created_at?->format('d/m/Y') ?? '-' }}</td>
                         <td class="px-3 py-4 whitespace-pre-line">{{ $document->keterangan ?? '-' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-4 py-10 text-center text-gray-500">Belum ada sertifikat atau perijinan terdaftar untuk kapal ini.</td></tr>
+                    <tr><td colspan="6" class="px-4 py-10 text-center text-gray-500">Belum ada sertifikat atau perijinan terdaftar untuk kapal ini.</td></tr>
                 @endforelse
             </tbody>
         </table>
