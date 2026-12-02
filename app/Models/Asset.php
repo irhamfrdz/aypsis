@@ -52,6 +52,11 @@ class Asset extends Model
         'tanggal_tanda_terima' => 'date',
     ];
 
+    public function getTanggalReportAttribute(): ?\Carbon\CarbonInterface
+    {
+        return $this->tanggal_perolehan ?? $this->tanggal_tanda_terima ?? $this->created_at;
+    }
+
     public function getDaftarNomorSeriAttribute(): array
     {
         return $this->nomor_seri_items ?? ($this->nomor_seri

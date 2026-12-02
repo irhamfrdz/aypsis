@@ -9,7 +9,7 @@
         <div class="text-center mb-8">
             <i class="fas fa-calendar-alt text-indigo-600 text-4xl mb-3"></i>
             <h1 class="text-2xl font-semibold text-gray-800">Report Asset Kapal</h1>
-            <p class="text-sm text-gray-500 mt-2">Pilih rentang tanggal untuk asset kapal, pengambilan amprahan, pengiriman ban, dan pembayaran aktivitas lain terkait voyage.</p>
+            <p class="text-sm text-gray-500 mt-2">Pilih rentang tanggal untuk asset kapal, pengambilan amprahan, pengiriman ban, dan pembayaran aktivitas lain terkait voyage. Tanggal asset memakai tanggal perolehan; jika kosong, tanggal tanda terima, lalu tanggal input.</p>
         </div>
 
         @if($errors->any())

@@ -28,9 +28,9 @@ class ReportAssetKapalController extends Controller
             ->orderBy('nama_kapal')->get();
         $shipIds = $ships->modelKeys();
         $assets = Asset::with('kapal')->where('lokasi', 'Di kapal')->whereIn('kapal_id', $shipIds)
-            ->whereDate('tanggal_perolehan', '>=', $filters['tanggal_dari'])
-            ->whereDate('tanggal_perolehan', '<=', $filters['tanggal_sampai'])
-            ->orderBy('tanggal_perolehan')->orderBy('id')->get()->groupBy('kapal_id');
+            ->whereDate(DB::raw('COALESCE(tanggal_perolehan, tanggal_tanda_terima, created_at)'), '>=', $filters['tanggal_dari'])
+            ->whereDate(DB::raw('COALESCE(tanggal_perolehan, tanggal_tanda_terima, created_at)'), '<=', $filters['tanggal_sampai'])
+            ->orderByRaw('COALESCE(tanggal_perolehan, tanggal_tanda_terima, created_at)')->orderBy('id')->get()->groupBy('kapal_id');
         $amprahans = StockAmprahanUsage::with(['stockAmprahan', 'kapal', 'penerima'])->whereIn('kapal_id', $shipIds)
             ->whereDate('tanggal_pengambilan', '>=', $filters['tanggal_dari'])
             ->whereDate('tanggal_pengambilan', '<=', $filters['tanggal_sampai'])

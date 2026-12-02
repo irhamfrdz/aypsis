@@ -96,6 +96,25 @@ class ReportAssetKapalGroupingTest extends TestCase
         }
     }
 
+    public function test_safety_equipment_found_during_audit_is_included_without_refills_or_stickers(): void
+    {
+        $service = new ReportAssetKapalGroupingService;
+        foreach (['FIRE BLANKET COKLAT 1MX50MTR', 'SMOKE DETECTOR ASENWARE', 'TANGGA PANDU',
+            'HELM SAFETY + TALI DAGU', 'KACAMATA SAFETY', 'SAFETY BELT', 'DAY SIGNAL BALL UKURAN 610X1200 CM',
+            'LINE THROWING', 'MAN OVER BOARD', 'PARACHUTE SIGNAL', 'FIREMAN OUTFIT', 'BAJU TAHAN API',
+            'TABUNG BA CADANGAN', 'BOTOL SCUBA', 'CO2 PORTABLE', 'ASCOTHERM', 'P3K'] as $name) {
+            $this->assertTrue($service->isSafetyEquipment($name), $name);
+            $this->assertTrue($service->isAssetItem('amprahans', (object) [
+                'stockAmprahan' => (object) ['nama_barang' => $name],
+            ]), $name);
+        }
+        foreach (['ISI ULANG TABUNG OKSIGEN', 'OKSIGEN', 'STIKER SAFETY', 'REGULATOR OKSIGEN'] as $name) {
+            $this->assertFalse($service->isAssetItem('amprahans', (object) [
+                'stockAmprahan' => (object) ['nama_barang' => $name],
+            ]), $name);
+        }
+    }
+
     public function test_all_sources_are_partitioned_without_losing_or_duplicating_records(): void
     {
         $section = [

@@ -2,7 +2,7 @@
     $rows = collect();
     foreach ($assets as $item) {
         $rows->push([
-            'tanggal' => $item->tanggal_perolehan?->format('Y-m-d'), 'sumber' => 'Master Asset Kapal',
+            'tanggal' => $item->tanggal_report?->format('Y-m-d'), 'sumber' => 'Master Asset Kapal',
             'nomor' => $item->kode_asset, 'nama' => $item->nama_asset, 'voyage' => null,
             'kuantitas' => $item->kuantitas, 'satuan' => $item->satuan, 'nominal' => null,
             'detail' => $item->kategori, 'kondisi' => $item->kondisi, 'keterangan' => $item->keterangan,

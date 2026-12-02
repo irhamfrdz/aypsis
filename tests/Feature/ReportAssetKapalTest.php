@@ -21,7 +21,9 @@ class ReportAssetKapalTest extends TestCase
                 $table->softDeletes();
                 if ($name === 'assets') {
                     $table->string('lokasi');
-                    $table->date('tanggal_perolehan');
+                    $table->date('tanggal_perolehan')->nullable();
+                    $table->date('tanggal_tanda_terima')->nullable();
+                    $table->timestamps();
                 } elseif ($name === 'stock_amprahan_usages') {
                     $table->unsignedBigInteger('stock_amprahan_id')->nullable();
                     $table->unsignedBigInteger('penerima_id')->nullable();
@@ -111,6 +113,22 @@ class ReportAssetKapalTest extends TestCase
         $pricedHtml = view('report.asset-kapal._items', $section)->render();
         $this->assertStringContainsString('312.500', $pricedHtml);
         $this->assertStringContainsString('450.000', $pricedHtml);
+        DB::table('assets')->insert([
+            ['kapal_id' => 1, 'lokasi' => 'Di kapal', 'tanggal_perolehan' => null,
+                'tanggal_tanda_terima' => '2026-12-12', 'created_at' => '2026-11-01 10:00:00'],
+            ['kapal_id' => 1, 'lokasi' => 'Di kapal', 'tanggal_perolehan' => null,
+                'tanggal_tanda_terima' => null, 'created_at' => '2026-12-31 23:59:59'],
+            ['kapal_id' => 1, 'lokasi' => 'Di kapal', 'tanggal_perolehan' => '2026-11-20',
+                'tanggal_tanda_terima' => '2026-12-12', 'created_at' => '2026-12-15 10:00:00'],
+            ['kapal_id' => 1, 'lokasi' => 'Di kapal', 'tanggal_perolehan' => null,
+                'tanggal_tanda_terima' => '2026-11-20', 'created_at' => '2026-12-15 10:00:00'],
+        ]);
+        $updated = app(ReportAssetKapalController::class)->view($request)->getData()['shipSections']->firstWhere('kapal.id', 1);
+        $this->assertCount(4, $updated['assets']);
+        $this->assertSame(['2026-12-01', '2026-12-12', '2026-12-31', '2026-12-31'],
+            $updated['assets']->map(fn ($asset) => $asset->tanggal_report->format('Y-m-d'))->all());
+        $fallbackHtml = view('report.asset-kapal._items', $updated)->render();
+        $this->assertStringContainsString('12/12/2026', $fallbackHtml);
         $emptyHtml = view('report.asset-kapal._items', $empty)->render();
         $this->assertSame(1, substr_count($emptyHtml, 'Tidak ada data pada rentang tanggal ini.'));
     }
