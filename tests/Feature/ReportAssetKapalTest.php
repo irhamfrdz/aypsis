@@ -85,14 +85,15 @@ class ReportAssetKapalTest extends TestCase
         $this->assertTrue($empty['assets']->isEmpty());
         $this->assertTrue($empty['pembayarans']->isEmpty());
         $html = view('report.asset-kapal._items', $section)->render();
-        $this->assertStringContainsString('Stock Amprahan', $html);
-        $this->assertStringContainsString('Stock Ban', $html);
-        $this->assertStringContainsString('Pembayaran Aktivitas Lain', $html);
         $this->assertStringNotContainsString('OTHERPJ26', $html);
         $this->assertStringNotContainsString('AMBIGUOUS', $html);
-        $this->assertStringContainsString('Master Asset Kapal', $html);
         $this->assertSame(1, substr_count($html, '<table '));
-        $this->assertSame(8, substr_count($html, '<td class="px-4 py-3 whitespace-nowrap">'));
+        $document = new \DOMDocument;
+        @$document->loadHTML($html);
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(8, $xpath->query('//tbody/tr')->length);
+        $this->assertSame(10, $xpath->query('//thead/tr/th')->length);
+        $this->assertSame(0, $xpath->query('//th[normalize-space(.)="Sumber" or normalize-space(.)="Voyage"]')->length);
         $emptyHtml = view('report.asset-kapal._items', $empty)->render();
         $this->assertSame(1, substr_count($emptyHtml, 'Tidak ada data pada rentang tanggal ini.'));
     }

@@ -36,29 +36,53 @@
     $rows = $rows->sortBy('tanggal')->values();
 @endphp
 <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
-    <p class="px-4 py-3 text-sm text-gray-500">{{ $rows->count() }} data</p>
+    <div class="border-b border-gray-100 px-4 py-3 text-sm text-gray-500">
+        <span class="font-semibold text-gray-800">{{ number_format($rows->count(), 0, ',', '.') }}</span> data
+    </div>
     <div class="overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 text-sm">
-            <thead class="bg-gray-50 text-gray-600"><tr>
-                @foreach(['No.', 'Tanggal', 'Sumber', 'Nomor Bukti / Kode Asset', 'Barang / Aktivitas', 'Voyage', 'Kuantitas', 'Satuan', 'Nominal (Rp)', 'Kategori / Nomor Seri / Penerima', 'Kondisi / Status', 'Keterangan'] as $heading)
-                    <th class="px-4 py-3 text-left whitespace-nowrap">{{ $heading }}</th>
-                @endforeach
-            </tr></thead>
+        <table class="w-full min-w-[1300px] table-fixed text-sm text-gray-700">
+            <colgroup>
+                <col class="w-[4%]">
+                <col class="w-[9%]">
+                <col class="w-[12%]">
+                <col class="w-[20%]">
+                <col class="w-[6%]">
+                <col class="w-[6%]">
+                <col class="w-[10%]">
+                <col class="w-[11%]">
+                <col class="w-[8%]">
+                <col class="w-[14%]">
+            </colgroup>
+            <thead class="border-b border-gray-200 bg-slate-100 text-xs font-semibold text-slate-600">
+                <tr>
+                    <th scope="col" class="px-3 py-3 text-center">No.</th>
+                    <th scope="col" class="px-3 py-3 text-left">Tanggal</th>
+                    <th scope="col" class="px-3 py-3 text-left">Nomor Bukti /<br>Kode Asset</th>
+                    <th scope="col" class="px-3 py-3 text-left">Barang / Aktivitas</th>
+                    <th scope="col" class="px-3 py-3 text-right">Kuantitas</th>
+                    <th scope="col" class="px-3 py-3 text-left">Satuan</th>
+                    <th scope="col" class="px-3 py-3 text-right">Nominal (Rp)</th>
+                    <th scope="col" class="px-3 py-3 text-left">Kategori / Nomor Seri / Penerima</th>
+                    <th scope="col" class="px-3 py-3 text-left">Kondisi / Status</th>
+                    <th scope="col" class="px-3 py-3 text-left">Keterangan</th>
+                </tr>
+            </thead>
             <tbody class="divide-y divide-gray-100">
                 @forelse($rows as $row)
-                    <tr>
-                        <td class="px-4 py-3">{{ $loop->iteration }}</td>
-                        <td class="px-4 py-3 whitespace-nowrap">{{ $row['tanggal'] ? \Carbon\Carbon::parse($row['tanggal'])->format('d/m/Y') : '-' }}</td>
-                        @foreach(['sumber', 'nomor', 'nama', 'voyage', 'kuantitas', 'satuan'] as $field)
-                            <td class="px-4 py-3">{{ $row[$field] ?? '-' }}</td>
-                        @endforeach
-                        <td class="px-4 py-3 text-right whitespace-nowrap">{{ $row['nominal'] !== null ? number_format($row['nominal'], 0, ',', '.') : '-' }}</td>
-                        @foreach(['detail', 'kondisi', 'keterangan'] as $field)
-                            <td class="px-4 py-3">{{ $row[$field] ?? '-' }}</td>
-                        @endforeach
+                    <tr class="align-top odd:bg-white even:bg-slate-50 hover:bg-blue-50 transition-colors">
+                        <td class="px-3 py-4 text-center tabular-nums text-gray-400">{{ $loop->iteration }}</td>
+                        <td class="px-3 py-4 whitespace-nowrap tabular-nums">{{ $row['tanggal'] ? \Carbon\Carbon::parse($row['tanggal'])->format('d/m/Y') : '-' }}</td>
+                        <td class="px-3 py-4 break-words text-gray-600">{{ $row['nomor'] ?: '-' }}</td>
+                        <td class="px-3 py-4 break-words font-medium leading-relaxed text-gray-900">{{ $row['nama'] ?: '-' }}</td>
+                        <td class="px-3 py-4 text-right tabular-nums">{{ $row['kuantitas'] !== null ? rtrim(rtrim(number_format((float) $row['kuantitas'], 3, ',', '.'), '0'), ',') : '-' }}</td>
+                        <td class="px-3 py-4 break-words text-gray-500">{{ $row['satuan'] ?: '-' }}</td>
+                        <td class="px-3 py-4 text-right tabular-nums whitespace-nowrap">{{ $row['nominal'] !== null ? number_format($row['nominal'], 0, ',', '.') : '-' }}</td>
+                        <td class="px-3 py-4 break-words leading-relaxed text-gray-500">{{ $row['detail'] ?: '-' }}</td>
+                        <td class="px-3 py-4 break-words text-gray-500">{{ $row['kondisi'] ?: '-' }}</td>
+                        <td class="px-3 py-4 break-words whitespace-pre-line leading-relaxed text-gray-600">{{ $row['keterangan'] ?: '-' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="12" class="px-4 py-8 text-center text-gray-500">Tidak ada data pada rentang tanggal ini.</td></tr>
+                    <tr><td colspan="10" class="px-4 py-10 text-center text-gray-500">Tidak ada data pada rentang tanggal ini.</td></tr>
                 @endforelse
             </tbody>
         </table>
