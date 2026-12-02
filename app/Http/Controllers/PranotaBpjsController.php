@@ -16,7 +16,7 @@ class PranotaBpjsController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('permission:pranota-bpjs-view')->only(['index', 'show']);
+        $this->middleware('permission:pranota-bpjs-view')->only(['index', 'show', 'print']);
         $this->middleware('permission:pranota-bpjs-view')->only(['exportExcel']);
         $this->middleware('permission:pranota-bpjs-create')->only(['create', 'store']);
         $this->middleware('permission:pranota-bpjs-update')->only(['edit', 'update', 'refreshData', 'storeRefresh']);
@@ -336,6 +336,13 @@ class PranotaBpjsController extends Controller
             ->first();
 
         return view('pranota-bpjs.show', compact('pranota_bpj', 'paidJournal'));
+    }
+
+    public function print(PranotaBpjsHeader $pranota_bpj)
+    {
+        $pranota_bpj->load('details.karyawan', 'createdBy');
+
+        return view('pranota-bpjs.print', ['pranota' => $pranota_bpj]);
     }
 
     public function exportExcel(PranotaBpjsHeader $pranota_bpj)

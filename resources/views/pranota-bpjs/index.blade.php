@@ -235,6 +235,9 @@
                             <td class="px-4 py-3">
                                 <div class="bpjs-index-row-actions flex items-center justify-center gap-1">
                                     @can('pranota-bpjs-view')
+                                        <a href="{{ route('pranota-bpjs.print', $pranota->id) }}" target="_blank" rel="noopener" title="Cetak Pranota" aria-label="Cetak Pranota" class="inline-flex items-center justify-center w-7 h-7 rounded bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors">
+                                            <i class="fas fa-print text-xs" aria-hidden="true"></i>
+                                        </a>
                                         <a href="{{ route('pranota-bpjs.export-excel', $pranota->id) }}" title="Export Excel" class="inline-flex items-center justify-center w-7 h-7 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition-colors">
                                             <i class="fas fa-file-excel text-xs"></i>
                                         </a>
