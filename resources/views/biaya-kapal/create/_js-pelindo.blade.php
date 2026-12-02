@@ -518,7 +518,7 @@
                     : matchingPalkaPricelists.length > 1
                         ? 'Terdapat lebih dari satu tarif Palka aktif untuk lokasi ini.'
                         : `Tarif Rp ${palkaTarif.toLocaleString('id-ID', { maximumFractionDigits: 2 })} × ${palkaJumlah} palka.`;
-        adminInput.value = '10.000';
+        const adminCents = (Number(adminInput.value.replace(/\./g, '')) || 0) * 100;
         kebersihanInput.value = matchingPricelists.length === 1
             ? (kebersihanCents / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })
             : '';
@@ -531,7 +531,7 @@
                     : matchingPricelists.length > 1
                         ? 'Terdapat lebih dari satu tarif Kebersihan aktif untuk lokasi ini.'
                         : `Tarif Kebersihan dari Pricelist Pelindo ${locations[0]}.`;
-        const extraCents = 1000000 + kebersihanCents + palkaCents;
+        const extraCents = adminCents + kebersihanCents + palkaCents;
         const penumpukanCents = [...pelindoSectionsContainer.querySelectorAll('.pelindo-section')]
             .filter(section => section.querySelector('.pelindo-penumpukan-enabled').value === '1')
             .reduce((sum, section) => sum + (Number(section.querySelector('.pelindo-penumpukan-panel').dataset.cents) || 0), 0);
@@ -541,7 +541,9 @@
         const subtotalCents = barangCents + extraCents + penumpukanCents + rcCents;
         const adjustmentInput = document.getElementById('pelindo_adjustment');
         const adjustmentCents = (Number(adjustmentInput.value.replace(/\./g, '')) || 0) * 100;
-        const grandTotalCents = subtotalCents + adjustmentCents;
+        const ppnCents = document.getElementById('pelindo_ppn_active').checked ? Math.round(subtotalCents * 11 / 100) : 0;
+        document.getElementById('pelindo_ppn').value = (ppnCents / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 });
+        const grandTotalCents = subtotalCents + ppnCents + adjustmentCents;
         const hasCompleteRow = rows.some(row =>
             row.querySelector('.pelindo-jumlah-input').value !== '' &&
             row.querySelector('.pelindo-biaya-input').value !== ''
@@ -555,6 +557,12 @@
             ? (Math.max(grandTotalCents, 0) / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 }) : '';
     }
 
+    document.getElementById('pelindo_biaya_admin_nota').addEventListener('input', function () {
+        const digits = this.value.replace(/\D/g, '');
+        this.value = digits ? Number(digits).toLocaleString('id-ID') : '';
+        updatePelindoNominal();
+    });
+    document.getElementById('pelindo_ppn_active').addEventListener('change', updatePelindoNominal);
     const pelindoAdjustmentInput = document.getElementById('pelindo_adjustment');
     function formatPelindoAdjustment() {
         const value = pelindoAdjustmentInput.value.trim();

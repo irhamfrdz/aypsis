@@ -21,7 +21,7 @@
             <label for="pelindo_biaya_admin_nota" class="mb-2 block text-sm font-medium text-gray-700">Biaya Admin Nota</label>
             <div class="relative">
                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">Rp</span>
-                <input type="text" id="pelindo_biaya_admin_nota" name="pelindo_biaya_admin_nota" value="10.000" readonly class="pelindo-extra-fee-input w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-12 pr-4">
+                <input type="text" id="pelindo_biaya_admin_nota" name="pelindo_biaya_admin_nota" inputmode="numeric" value="{{ old('pelindo_biaya_admin_nota', number_format((float) ($biayaKapal->pelindo_biaya_admin_nota ?? 10000), 0, ',', '.')) }}" class="pelindo-extra-fee-input w-full rounded-lg border border-gray-300 bg-white py-2 pl-12 pr-4">
             </div>
             @error('pelindo_biaya_admin_nota') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
@@ -48,13 +48,27 @@
             @error('pelindo_biaya_kebersihan') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
     </div>
-    <div class="mt-4 grid grid-cols-1 gap-4 rounded-lg border border-blue-200 bg-white p-4 md:grid-cols-3">
+    <div class="mt-4 grid grid-cols-1 gap-4 rounded-lg border border-blue-200 bg-white p-4 md:grid-cols-2 xl:grid-cols-4">
         <div>
             <label for="pelindo_subtotal" class="mb-2 block text-sm font-medium text-gray-700">Subtotal</label>
             <div class="relative">
                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">Rp</span>
                 <input type="text" id="pelindo_subtotal" readonly class="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-12 pr-4">
             </div>
+        </div>
+        <div>
+            <div class="mb-2 flex items-center justify-between gap-2">
+                <label for="pelindo_ppn" class="text-sm font-medium text-gray-700">PPN 11%</label>
+                <label class="inline-flex items-center gap-2 text-sm text-gray-700">
+                    <input type="hidden" name="pelindo_ppn_active" value="0">
+                    <input type="checkbox" id="pelindo_ppn_active" name="pelindo_ppn_active" value="1" @checked(old('pelindo_ppn_active', isset($biayaKapal) && (float) $biayaKapal->ppn > 0)) class="rounded border-gray-300 text-blue-600"> Aktif
+                </label>
+            </div>
+            <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">Rp</span>
+                <input type="text" id="pelindo_ppn" readonly class="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-12 pr-4">
+            </div>
+            <p class="mt-1 text-xs text-gray-500">11% dari subtotal saat aktif.</p>
         </div>
         <div>
             <label for="pelindo_adjustment" class="mb-2 block text-sm font-medium text-gray-700">Adjustment</label>

@@ -334,19 +334,22 @@ class BiayaKapalController extends Controller
                 $palkaBiayaCents = $palkaTarifCents * $palkaJumlah;
             }
 
-            $extraFeesCents = 1000000 + (int) str_replace('.', '', $kebersihanTarif) + $palkaBiayaCents;
+            $adminNota = (int) ($validated['pelindo_biaya_admin_nota'] ?? 10000);
+            $extraFeesCents = $adminNota * 100 + (int) str_replace('.', '', $kebersihanTarif) + $palkaBiayaCents;
             if ($extraFeesCents > 999999999999900 - $pelindoTotalCents) {
                 throw ValidationException::withMessages([
                     'pelindo_biaya_kebersihan' => 'Total biaya melebihi batas nominal yang diperbolehkan.',
                 ]);
             }
             $pelindoTotalCents += $extraFeesCents;
-            $validated['pelindo_biaya_admin_nota'] = 10000;
+            $validated['pelindo_biaya_admin_nota'] = $adminNota;
             $validated['pelindo_biaya_kebersihan'] = $kebersihanTarif;
             $validated['pelindo_jumlah_palka'] = $palkaJumlah;
             $validated['pelindo_biaya_palka'] = sprintf('%d.%02d', intdiv($palkaBiayaCents, 100), $palkaBiayaCents % 100);
             $adjustment = (int) ($validated['pelindo_adjustment'] ?? 0);
-            $grandTotalCents = $pelindoTotalCents + $adjustment * 100;
+            $ppnCents = $request->boolean('pelindo_ppn_active') ? intdiv($pelindoTotalCents * 11 + 50, 100) : 0;
+            $validated['ppn'] = sprintf('%d.%02d', intdiv($ppnCents, 100), $ppnCents % 100);
+            $grandTotalCents = $pelindoTotalCents + $ppnCents + $adjustment * 100;
             if ($grandTotalCents < 0 || $grandTotalCents > 999999999999900) {
                 throw ValidationException::withMessages([
                     'pelindo_adjustment' => 'Grand Total harus bernilai nol atau lebih dan tidak melebihi batas nominal.',
@@ -365,7 +368,7 @@ class BiayaKapalController extends Controller
             );
         }
 
-        unset($validated['pelindo_sections'], $validated['pelindo_adjustment']);
+        unset($validated['pelindo_sections'], $validated['pelindo_adjustment'], $validated['pelindo_ppn_active']);
         return [$validated, $pelindoDetailsToSave, $isTagihanPelindo];
     }
 
@@ -685,7 +688,7 @@ class BiayaKapalController extends Controller
         $data = $request->all();
 
         // Root fields
-        $fieldsToClean = ['nominal', 'ppn', 'pph', 'total_biaya', 'dp', 'sisa_pembayaran', 'pph_dokumen', 'grand_total_dokumen', 'biaya_materai', 'jasa_air', 'pph_air', 'grand_total_air', 'pelindo_adjustment'];
+        $fieldsToClean = ['nominal', 'ppn', 'pph', 'total_biaya', 'dp', 'sisa_pembayaran', 'pph_dokumen', 'grand_total_dokumen', 'biaya_materai', 'jasa_air', 'pph_air', 'grand_total_air', 'pelindo_adjustment', 'pelindo_biaya_admin_nota'];
         foreach ($fieldsToClean as $field) {
             if (isset($data[$field]) && $data[$field] !== null) {
                 $data[$field] = str_replace(',', '.', str_replace('.', '', $data[$field]));
@@ -1194,6 +1197,8 @@ class BiayaKapalController extends Controller
             'lokasi' => 'nullable|in:jakarta,batam',
             'vendor_id' => 'nullable|exists:pricelist_biaya_dokumen,id',
             'nominal' => 'nullable|numeric|min:0',
+            'pelindo_biaya_admin_nota' => 'nullable|integer|between:0,9999999999999',
+            'pelindo_ppn_active' => 'nullable|boolean',
             'pelindo_adjustment' => 'nullable|integer|between:-9999999999999,9999999999999',
             'penerima' => 'nullable|string|max:255',
             'nama_vendor' => 'nullable|string|max:255',
@@ -4508,7 +4513,7 @@ class BiayaKapalController extends Controller
         $data = $request->all();
 
         // Root fields
-        $fieldsToClean = ['nominal', 'ppn', 'pph', 'total_biaya', 'dp', 'sisa_pembayaran', 'pph_dokumen', 'grand_total_dokumen', 'biaya_materai', 'jasa_air', 'pph_air', 'grand_total_air', 'labuh_tambat_adjustment', 'pelindo_adjustment'];
+        $fieldsToClean = ['nominal', 'ppn', 'pph', 'total_biaya', 'dp', 'sisa_pembayaran', 'pph_dokumen', 'grand_total_dokumen', 'biaya_materai', 'jasa_air', 'pph_air', 'grand_total_air', 'labuh_tambat_adjustment', 'pelindo_adjustment', 'pelindo_biaya_admin_nota'];
         foreach ($fieldsToClean as $field) {
             if (isset($data[$field]) && $data[$field] !== null) {
                 $data[$field] = str_replace(',', '.', str_replace('.', '', $data[$field]));
@@ -4938,6 +4943,8 @@ class BiayaKapalController extends Controller
             'pelindo_sections.*.tagihans.*.barangs' => 'nullable|array',
             'pelindo_sections.*.tagihans.*.barangs.*.barang' => 'nullable|integer',
             'pelindo_sections.*.tagihans.*.barangs.*.jumlah' => 'nullable|numeric|min:0.001|max:4294967295|decimal:0,3',
+            'pelindo_biaya_admin_nota' => 'nullable|integer|between:0,9999999999999',
+            'pelindo_ppn_active' => 'nullable|boolean',
             'pelindo_adjustment' => 'nullable|integer|between:-9999999999999,9999999999999',
             'penerima' => 'nullable|string|max:255',
             'nama_vendor' => 'nullable|string|max:255',

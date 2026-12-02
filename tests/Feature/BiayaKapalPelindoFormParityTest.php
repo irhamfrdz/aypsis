@@ -62,5 +62,24 @@ class BiayaKapalPelindoFormParityTest extends TestCase
         $this->assertSame('KM ALKEN PRINCESS', $details[0]['nama_kapal']);
         $this->assertSame('AP16JB26', $details[0]['no_voyage']);
         $this->assertCount(1, $details);
+
+        foreach ([false, true] as $ppnActive) {
+            $request->merge(['pelindo_ppn_active' => $ppnActive]);
+            [$result] = $method->invoke(app(BiayaKapalController::class), $request, [
+                'jenis_biaya' => 'KB-PEL', 'pelindo_sections' => $sections,
+                'pelindo_biaya_admin_nota' => 20000, 'pelindo_adjustment' => -100,
+            ]);
+            $this->assertSame(20000, $result['pelindo_biaya_admin_nota']);
+            $this->assertSame($ppnActive ? '2695.00' : '0.00', $result['ppn']);
+            $this->assertSame($ppnActive ? '27095.00' : '24400.00', $result['nominal']);
+            $this->assertArrayNotHasKey('pelindo_ppn_active', $result);
+        }
+
+        [$result] = $method->invoke(app(BiayaKapalController::class), $request, [
+            'jenis_biaya' => 'KB-PEL', 'pelindo_sections' => $sections,
+            'pelindo_biaya_admin_nota' => 0,
+        ]);
+        $this->assertSame(0, $result['pelindo_biaya_admin_nota']);
+        $this->assertSame('4995.00', $result['nominal']);
     }
 }
