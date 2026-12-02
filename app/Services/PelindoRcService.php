@@ -25,7 +25,10 @@ class PelindoRcService
         return PricelistPelindo::aktif()->where('lokasi', $lokasi)->orderBy('id')->get()
             ->filter(fn ($price) => in_array(strtolower(trim($price->kegiatan)), [
                 'lolo', 'lift off', 'lift on', 'lolo depo', 'masa 1', 'masa 2', 'pas pelabuhan', 'haulage', 'stuffing mekanik',
-            ], true))->values()->map(fn ($price) => [
+            ], true))
+            ->reject(fn ($price) => str_contains(strtoupper($voyage), 'PJ')
+                && strtolower(trim($price->kegiatan)) === 'masa 2')
+            ->values()->map(fn ($price) => [
                 'id' => $price->id, 'kegiatan' => $price->kegiatan, 'ukuran' => $price->ukuran,
                 'status_kontainer' => $price->status_kontainer, 'tarif' => $price->tarif,
             ])->all();

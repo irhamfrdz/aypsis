@@ -104,6 +104,24 @@ class PelindoRcTest extends TestCase
         $this->assertSame(10000000, $quote['total_cents']);
     }
 
+    public function test_pj_pinang_excludes_masa_two_and_rejects_billing_it(): void
+    {
+        $this->manifest('AYPU0247706', '20ft', 'EMPTY', voyage: 'AS20PJ26');
+        $id = DB::table('pricelist_pelindos')->insertGetId([
+            'kegiatan' => ' Masa 2 ', 'lokasi' => 'Tanjung Pinang', 'ukuran' => '20',
+            'status_kontainer' => 'empty', 'tarif' => 30000, 'status' => 'aktif',
+        ]);
+        $service = app(PelindoRcService::class);
+        $this->assertSame([], $service->activities('AS20PJ26', 'Tanjung Pinang'));
+        $this->assertSame([], $service->activities('as20pj26', 'Tanjung Pinang'));
+        $this->assertSame([$id], array_column($service->activities('AS21JP26', 'Tanjung Pinang'), 'id'));
+
+        $this->expectException(ValidationException::class);
+        $service->quote('KM ALKEN PESONA', 'AS20PJ26', ['AYPU0247706'], 'Tanjung Pinang', [
+            'AYPU0247706' => [$id],
+        ]);
+    }
+
     public function test_pinang_rc_uses_masa_one_once_per_container_by_size_and_status(): void
     {
         $this->pinangPrices();
