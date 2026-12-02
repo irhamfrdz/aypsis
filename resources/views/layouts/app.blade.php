@@ -1997,7 +1997,7 @@
 
 {{-- Report Dropdown --}}
 @php
-    $isReportRoute = Request::routeIs('report.tagihan.*') || Request::routeIs('report.pembayaran.*') || Request::routeIs('report.rit.*') || Request::routeIs('report.lembur.*') || Request::routeIs('report.ongkos-truk.*') || Request::routeIs('report.biaya-bensin.*') || Request::routeIs('report.biaya-perijinan.*') || Request::routeIs('report.manifests.*') || Request::routeIs('report.perincians.*') || Request::routeIs('report.kas-truck.*') || Request::routeIs('laporan-harian-kas-truck.*') || Request::routeIs('report-history-cuti.*');
+    $isReportRoute = Request::routeIs('report.asset-kapal.*') || Request::routeIs('report.tagihan.*') || Request::routeIs('report.pembayaran.*') || Request::routeIs('report.rit.*') || Request::routeIs('report.lembur.*') || Request::routeIs('report.ongkos-truk.*') || Request::routeIs('report.biaya-bensin.*') || Request::routeIs('report.biaya-perijinan.*') || Request::routeIs('report.manifests.*') || Request::routeIs('report.perincians.*') || Request::routeIs('report.kas-truck.*') || Request::routeIs('laporan-harian-kas-truck.*') || Request::routeIs('report-history-cuti.*');
     // Menu Report dapat diakses oleh semua user yang login
     $hasReportPermission = (bool) $user;
 @endphp
@@ -2012,6 +2012,10 @@
         </svg>
     </button>
     <div id="report-menu-content" class="dropdown-content ml-8 space-y-2 mt-2" @if($isReportRoute) style="display: block;" @endif>
+        <a href="{{ route('report.asset-kapal.index') }}" class="flex items-center py-1 px-3 rounded-md text-xs hover:bg-gray-50 hover:text-gray-900 transition-all duration-200 {{ Request::routeIs('report.asset-kapal.*') ? 'bg-purple-50 text-purple-700 font-medium' : 'text-gray-600' }}">
+            Report Asset Kapal
+        </a>
+
         {{-- Report History Cuti --}}
         <a href="{{ route('report-history-cuti.select-karyawan') }}" class="flex items-center py-1 px-3 rounded-md text-xs hover:bg-gray-50 hover:text-gray-900 transition-all duration-200 {{ Request::routeIs('report-history-cuti.*') ? 'bg-purple-50 text-purple-700 font-medium' : 'text-gray-600' }}">
             Report History Cuti

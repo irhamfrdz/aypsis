@@ -6927,6 +6927,8 @@ Route::prefix('realisasi-uang-muka')->name('realisasi-uang-muka.')->middleware([
 
 // Report Routes
 Route::middleware(['auth'])->prefix('report')->name('report.')->group(function () {
+    Route::get('/asset-kapal', [App\Http\Controllers\ReportAssetKapalController::class, 'index'])->name('asset-kapal.index');
+    Route::get('/asset-kapal/view', [App\Http\Controllers\ReportAssetKapalController::class, 'view'])->name('asset-kapal.view');
     Route::get('/biaya-bensin', [App\Http\Controllers\ReportBiayaBensinController::class, 'index'])
         ->name('biaya-bensin.index')
         ->middleware('can:biaya-bensin-view');
