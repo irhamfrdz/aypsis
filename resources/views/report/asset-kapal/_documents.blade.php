@@ -2,7 +2,7 @@
     <summary class="flex cursor-pointer list-none items-center justify-between gap-4 bg-slate-100 px-4 py-3 hover:bg-slate-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600 [&::-webkit-details-marker]:hidden">
         <div>
             <h3 class="font-semibold text-slate-800">Sertifikat & Perijinan Kapal <span class="text-sm font-normal">({{ $documents->count() }} dokumen)</span></h3>
-            <p class="mt-1 text-xs text-gray-600">Periode berdasarkan tanggal terbit, atau tanggal input jika tanggal terbit kosong.</p>
+            <p class="mt-1 text-xs text-gray-600">Semua dokumen kapal ditampilkan tanpa filter tanggal, termasuk yang sudah berakhir dan yang masih berlaku.</p>
         </div>
         <svg class="h-5 w-5 shrink-0 text-slate-700 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m6 9 6 6 6-6" /></svg>
     </summary>
@@ -25,7 +25,7 @@
                         <td class="px-3 py-4 whitespace-pre-line">{{ $document->keterangan ?? '-' }}</td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-4 py-10 text-center text-gray-500">Tidak ada sertifikat atau perijinan kapal pada rentang tanggal ini.</td></tr>
+                    <tr><td colspan="7" class="px-4 py-10 text-center text-gray-500">Belum ada sertifikat atau perijinan terdaftar untuk kapal ini.</td></tr>
                 @endforelse
             </tbody>
         </table>

@@ -59,7 +59,8 @@ class ReportAssetKapalTest extends TestCase
         });
         DB::table('sertifikat_kapals')->insert(['id' => 1, 'nama_sertifikat' => 'Sertifikat Test']);
         foreach ([[1, '2026-12-01', '2026-11-01'], [1, null, '2026-12-31'],
-            [1, '2026-11-30', '2026-12-15'], [2, '2026-12-15', '2026-12-15']] as [$ship, $issued, $created]) {
+            [1, '2026-11-30', '2026-12-15'], [2, '2026-12-15', '2026-12-15'],
+            [1, '2027-01-01', '2026-12-01']] as [$ship, $issued, $created]) {
             DB::table('master_dokumen_kapal_alexindos')->insert([
                 'kapal_id' => $ship, 'sertifikat_kapal_id' => 1, 'tanggal_terbit' => $issued, 'created_at' => $created,
             ]);
@@ -107,7 +108,7 @@ class ReportAssetKapalTest extends TestCase
             $this->assertCount(2, $section[$key]);
             $this->assertSame([1, 2], $section[$key]->pluck('id')->all());
         }
-        $this->assertSame([1, 2], $section['documents']->pluck('id')->all());
+        $this->assertSame([3, 1, 2, 5], $section['documents']->pluck('id')->all());
         $this->assertStringContainsString('Sertifikat Test', view('report.asset-kapal._documents', ['documents' => $section['documents']])->render());
         $empty = $data['shipSections']->firstWhere('kapal.id', 3);
         $this->assertTrue($empty['assets']->isEmpty());
