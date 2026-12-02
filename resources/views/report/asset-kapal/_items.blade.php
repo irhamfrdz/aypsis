@@ -13,7 +13,8 @@
             'tanggal' => $item->tanggal_pengambilan ? \Carbon\Carbon::parse($item->tanggal_pengambilan)->format('Y-m-d') : null,
             'sumber' => 'Stock Amprahan', 'nomor' => $item->stockAmprahan?->nomor_bukti,
             'nama' => $item->stockAmprahan?->nama_barang, 'voyage' => $item->nomor_voyage,
-            'kuantitas' => $item->jumlah, 'satuan' => $item->stockAmprahan?->satuan, 'nominal' => null,
+            'kuantitas' => $item->jumlah, 'satuan' => $item->stockAmprahan?->satuan,
+            'nominal' => $item->stockAmprahan?->harga_satuan !== null ? round((float) $item->jumlah * (float) $item->stockAmprahan->harga_satuan, 2) : null,
             'detail' => null, 'kondisi' => null, 'keterangan' => $item->keterangan,
         ]);
     }
@@ -21,7 +22,7 @@
         $rows->push([
             'tanggal' => $item->tanggal_kirim?->format('Y-m-d'), 'sumber' => 'Stock Ban', 'nomor' => $item->nomor_kirim,
             'nama' => trim(($item->namaStockBan?->nama ?? '').' '.$item->merk), 'voyage' => null,
-            'kuantitas' => 1, 'satuan' => 'Unit', 'nominal' => null,
+            'kuantitas' => 1, 'satuan' => 'Unit', 'nominal' => $item->harga_beli,
             'detail' => $item->nomor_seri, 'kondisi' => $item->status, 'keterangan' => $item->keterangan,
         ]);
     }

@@ -94,6 +94,14 @@ class ReportAssetKapalTest extends TestCase
         $this->assertSame(8, $xpath->query('//tbody/tr')->length);
         $this->assertSame(10, $xpath->query('//thead/tr/th')->length);
         $this->assertSame(0, $xpath->query('//th[normalize-space(.)="Sumber" or normalize-space(.)="Voyage"]')->length);
+        $section['amprahans'][0]->setRelation('stockAmprahan', new \App\Models\StockAmprahan([
+            'nama_barang' => 'Pompa', 'harga_satuan' => 125000,
+        ]));
+        $section['amprahans'][0]->jumlah = 2.5;
+        $section['bans'][0]->harga_beli = 450000;
+        $pricedHtml = view('report.asset-kapal._items', $section)->render();
+        $this->assertStringContainsString('312.500', $pricedHtml);
+        $this->assertStringContainsString('450.000', $pricedHtml);
         $emptyHtml = view('report.asset-kapal._items', $empty)->render();
         $this->assertSame(1, substr_count($emptyHtml, 'Tidak ada data pada rentang tanggal ini.'));
     }
