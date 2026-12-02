@@ -535,15 +535,17 @@
         const penumpukanCents = [...pelindoSectionsContainer.querySelectorAll('.pelindo-section')]
             .filter(section => section.querySelector('.pelindo-penumpukan-enabled').value === '1')
             .reduce((sum, section) => sum + (Number(section.querySelector('.pelindo-penumpukan-panel').dataset.cents) || 0), 0);
-        const rcCents = [...pelindoSectionsContainer.querySelectorAll('.pelindo-rc-panel')]
-            .filter(panel => !panel.classList.contains('hidden'))
-            .reduce((sum, panel) => sum + (Number(panel.dataset.cents) || 0), 0);
+        const rcPanels = [...pelindoSectionsContainer.querySelectorAll('.pelindo-rc-panel')]
+            .filter(panel => !panel.classList.contains('hidden'));
+        const rcCents = rcPanels.reduce((sum, panel) => sum + (Number(panel.dataset.cents) || 0), 0);
+        const materaiCents = rcPanels.filter(panel => Number(panel.dataset.cents) > 500000000).length * 1000000;
+        document.getElementById('pelindo_biaya_materai').value = (materaiCents / 100).toLocaleString('id-ID');
         const subtotalCents = barangCents + extraCents + penumpukanCents + rcCents;
         const adjustmentInput = document.getElementById('pelindo_adjustment');
         const adjustmentCents = (Number(adjustmentInput.value.replace(/\./g, '')) || 0) * 100;
         const ppnCents = document.getElementById('pelindo_ppn_active').checked ? Math.round(subtotalCents * 11 / 100) : 0;
         document.getElementById('pelindo_ppn').value = (ppnCents / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 });
-        const grandTotalCents = subtotalCents + ppnCents + adjustmentCents;
+        const grandTotalCents = subtotalCents + ppnCents + materaiCents + adjustmentCents;
         const hasCompleteRow = rows.some(row =>
             row.querySelector('.pelindo-jumlah-input').value !== '' &&
             row.querySelector('.pelindo-biaya-input').value !== ''

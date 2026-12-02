@@ -81,5 +81,30 @@ class BiayaKapalPelindoFormParityTest extends TestCase
         ]);
         $this->assertSame(0, $result['pelindo_biaya_admin_nota']);
         $this->assertSame('4995.00', $result['nominal']);
+
+        DB::table('pricelist_pelindos')->update(['lokasi' => 'Jakarta']);
+        DB::table('manifests')->insert(['nama_kapal' => 'KM. ALKEN PRINCESS', 'no_voyage' => 'AP17JB26']);
+        $sections[0]['tagihans'][0]['lokasi'] = 'Jakarta';
+        $sections[0]['rc'] = ['AYPU1234567'];
+        $sections[1] = $sections[0];
+        $sections[1]['voyage'] = 'AP17JB26';
+        $request->merge(['pelindo_sections' => $sections]);
+        foreach ([[500000000, 0], [500000001, 20000]] as [$rcCents, $expectedMaterai]) {
+            $this->mock(\App\Services\PelindoRcService::class, function ($mock) use ($rcCents) {
+                $mock->shouldReceive('quote')->times(4)->andReturn(['total_cents' => $rcCents, 'lines' => []]);
+            });
+            foreach ([false, true] as $ppnActive) {
+                $request->merge(['pelindo_ppn_active' => $ppnActive]);
+                [$result] = $method->invoke(app(BiayaKapalController::class), $request, [
+                    'jenis_biaya' => 'KB-PEL', 'pelindo_sections' => $sections,
+                    'pelindo_biaya_admin_nota' => 0,
+                ]);
+                $this->assertSame($expectedMaterai, $result['pelindo_biaya_materai']);
+                $subtotalCents = 850000 + $rcCents * 2;
+                $ppnCents = $ppnActive ? intdiv($subtotalCents * 11 + 50, 100) : 0;
+                $this->assertEquals(($subtotalCents + $ppnCents) / 100 + $expectedMaterai, (float) $result['nominal']);
+            }
+        }
+
     }
 }

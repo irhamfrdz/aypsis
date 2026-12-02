@@ -71,6 +71,14 @@
             <p class="mt-1 text-xs text-gray-500">11% dari subtotal saat aktif.</p>
         </div>
         <div>
+            <label for="pelindo_biaya_materai" class="mb-2 block text-sm font-medium text-gray-700">Biaya Materai</label>
+            <div class="relative">
+                <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">Rp</span>
+                <input type="text" id="pelindo_biaya_materai" readonly value="0" class="w-full rounded-lg border border-gray-300 bg-gray-50 py-2 pl-12 pr-4">
+            </div>
+            <p class="mt-1 text-xs text-gray-500">Rp10.000 per tagihan RC di atas Rp5.000.000.</p>
+        </div>
+        <div>
             <label for="pelindo_adjustment" class="mb-2 block text-sm font-medium text-gray-700">Adjustment</label>
             <div class="relative">
                 <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">Rp</span>

@@ -177,6 +177,7 @@ class BiayaKapalController extends Controller
             $pelindoKapalVoyages = [];
             $selectedPelindoPairs = [];
             $pelindoTotalCents = 0;
+            $materaiCents = 0;
             foreach ($validated['pelindo_sections'] as $index => $section) {
                 if (! $this->pelindoManifestQuery($section['kapal'], $section['voyage'])->exists()) {
                     throw ValidationException::withMessages([
@@ -286,6 +287,9 @@ class BiayaKapalController extends Controller
                         throw ValidationException::withMessages(["pelindo_sections.$index.rc" => 'Total biaya RC melebihi batas nominal.']);
                     }
                     $pelindoTotalCents += $rc['total_cents'];
+                    if ($rc['total_cents'] > 500000000) {
+                        $materaiCents += 1000000;
+                    }
                     array_push($pelindoDetailsToSave, ...$rc['lines']);
                 }
             }
@@ -349,7 +353,8 @@ class BiayaKapalController extends Controller
             $adjustment = (int) ($validated['pelindo_adjustment'] ?? 0);
             $ppnCents = $request->boolean('pelindo_ppn_active') ? intdiv($pelindoTotalCents * 11 + 50, 100) : 0;
             $validated['ppn'] = sprintf('%d.%02d', intdiv($ppnCents, 100), $ppnCents % 100);
-            $grandTotalCents = $pelindoTotalCents + $ppnCents + $adjustment * 100;
+            $validated['pelindo_biaya_materai'] = intdiv($materaiCents, 100);
+            $grandTotalCents = $pelindoTotalCents + $ppnCents + $materaiCents + $adjustment * 100;
             if ($grandTotalCents < 0 || $grandTotalCents > 999999999999900) {
                 throw ValidationException::withMessages([
                     'pelindo_adjustment' => 'Grand Total harus bernilai nol atau lebih dan tidak melebihi batas nominal.',
