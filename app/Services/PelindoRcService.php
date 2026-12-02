@@ -8,6 +8,26 @@ use Illuminate\Validation\ValidationException;
 
 class PelindoRcService
 {
+    public function usesActivities(string $voyage, string $lokasi): bool
+    {
+        return $lokasi === 'Tanjung Pinang' && str_contains(strtoupper($voyage), 'JP');
+    }
+
+    public function activities(string $voyage, string $lokasi): array
+    {
+        if (! $this->usesActivities($voyage, $lokasi)) {
+            return [];
+        }
+
+        return PricelistPelindo::aktif()->where('lokasi', $lokasi)->orderBy('id')->get()
+            ->filter(fn ($price) => in_array(strtolower(trim($price->kegiatan)), [
+                'lolo', 'lift off', 'lift on', 'lolo depo', 'masa 1', 'masa 2', 'pas pelabuhan', 'haulage', 'stuffing mekanik',
+            ], true))->values()->map(fn ($price) => [
+                'id' => $price->id, 'kegiatan' => $price->kegiatan, 'ukuran' => $price->ukuran,
+                'status_kontainer' => $price->status_kontainer, 'tarif' => $price->tarif,
+            ])->all();
+    }
+
     public function containers(string $kapal, string $voyage, string $lokasi = 'Jakarta'): array
     {
         if (! in_array($lokasi, ['Jakarta', 'Tanjung Pinang'], true)) {
@@ -20,6 +40,7 @@ class PelindoRcService
             ->orderBy('id')->get(['nomor_kontainer', 'size_kontainer', 'tipe_kontainer', 'nama_barang']);
         $prices = PricelistPelindo::aktif()->where('lokasi', $lokasi)
             ->whereRaw('LOWER(TRIM(kegiatan)) = ?', [$tier])->get();
+        $activityMode = $this->usesActivities($voyage, $lokasi);
         $containers = [];
         foreach ($manifests as $manifest) {
             if (strtolower(trim((string) $manifest->tipe_kontainer)) === 'cargo') {
@@ -38,7 +59,7 @@ class PelindoRcService
                     'nomor_kontainer' => $number, 'size' => $size, 'status_kontainer' => $status,
                     'pricelist_id' => $matches->count() === 1 ? $matches->first()->id : null,
                     'tarif' => $matches->count() === 1 ? $matches->first()->tarif : null,
-                    'error' => $matches->count() === 1 ? null : "Tarif $tier $lokasi harus tersedia tepat satu sesuai ukuran dan status kontainer.",
+                    'error' => $activityMode || $matches->count() === 1 ? null : "Tarif $tier $lokasi harus tersedia tepat satu sesuai ukuran dan status kontainer.",
                 ];
                 if (isset($containers[$number]) && ($containers[$number]['size'] !== $size || $containers[$number]['status_kontainer'] !== $status)) {
                     $candidate['error'] = 'Ukuran/status kontainer berbeda antar baris manifest. Periksa data manifest.';
@@ -53,7 +74,7 @@ class PelindoRcService
         return array_values($containers);
     }
 
-    public function quote(string $kapal, string $voyage, array $selected, string $lokasi = 'Jakarta'): array
+    public function quote(string $kapal, string $voyage, array $selected, string $lokasi = 'Jakarta', array $activities = []): array
     {
         if (count($selected) !== count(array_unique($selected))) {
             throw ValidationException::withMessages(['rc' => 'Kontainer RC tidak boleh dipilih lebih dari sekali dalam satu kapal/voyage.']);
@@ -61,10 +82,37 @@ class PelindoRcService
         $available = collect($this->containers($kapal, $voyage, $lokasi))->keyBy('nomor_kontainer');
         $totalCents = 0;
         $lines = [];
+        $activityMode = $this->usesActivities($voyage, $lokasi);
+        $prices = collect($this->activities($voyage, $lokasi))->keyBy('id');
         foreach ($selected as $number) {
             $container = $available->get($number);
             if (! $container || $container['error']) {
                 throw ValidationException::withMessages(['rc' => $container['error'] ?? 'Kontainer RC harus berasal dari manifest kapal dan voyage yang dipilih.']);
+            }
+            if ($activityMode) {
+                $ids = $activities[$number] ?? [];
+                if (! is_array($ids) || ! count($ids) || count($ids) !== count(array_unique($ids))) {
+                    throw ValidationException::withMessages(['rc' => 'Pilih minimal satu kegiatan RC per kontainer tanpa duplikasi.']);
+                }
+                foreach ($ids as $id) {
+                    $price = $prices->get($id);
+                    if (! $price || preg_replace('/\D/', '', (string) $price['ukuran']) !== $container['size']
+                        || ! in_array(strtolower(trim((string) $price['status_kontainer'])), ['full', 'empty'], true)) {
+                        throw ValidationException::withMessages(['rc' => 'Kegiatan RC harus sesuai pricelist aktif, ukuran, dan status kontainer.']);
+                    }
+                    $cents = (int) round((float) $price['tarif'] * 100);
+                    if ($cents < 0 || $cents > 999999999999900 - $totalCents) {
+                        throw ValidationException::withMessages(['rc' => 'Total biaya RC melebihi batas nominal.']);
+                    }
+                    $totalCents += $cents;
+                    $lines[] = [
+                        'nama_kapal' => $kapal, 'no_voyage' => $voyage, 'jenis_tagihan' => 'RC', 'lokasi' => $lokasi,
+                        'status_kontainer' => $price['status_kontainer'], 'ukuran' => $container['size'],
+                        'jumlah' => 1, 'biaya' => $price['tarif'],
+                        'rc' => ['nomor_kontainer' => $number, 'pricelist_id' => $price['id'], 'sumber_tarif' => $price['kegiatan']],
+                    ];
+                }
+                continue;
             }
             $cents = (int) round((float) $container['tarif'] * 100);
             if ($cents < 0 || $cents > 999999999999900 - $totalCents) {

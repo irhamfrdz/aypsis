@@ -64,6 +64,27 @@ class PelindoRcTest extends TestCase
         }
     }
 
+    public function test_jp_pinang_bills_only_selected_activities_and_rejects_wrong_size(): void
+    {
+        $this->manifest('AYPU9876543', '40ft', 'EMPTY', voyage: 'AS21JP26');
+        $ids = [];
+        foreach (['Haulage' => 60000, 'Lift Off' => 190000, 'Lolo Depo' => 95000, 'Masa 1' => 15000, 'Masa 2' => 30000, 'Pas Pelabuhan' => 20000, 'Stuffing Mekanik' => 671290] as $activity => $rate) {
+            $ids[] = DB::table('pricelist_pelindos')->insertGetId([
+                'kegiatan' => $activity, 'lokasi' => 'Tanjung Pinang', 'ukuran' => '40',
+                'status_kontainer' => 'empty', 'tarif' => $rate, 'status' => 'aktif',
+            ]);
+        }
+        DB::table('pricelist_pelindos')->where('id', $ids[2])->update(['status_kontainer' => 'full']);
+        $service = app(PelindoRcService::class);
+        $quote = $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [$ids[0], $ids[2]]]);
+        $this->assertSame(15500000, $quote['total_cents']);
+        $this->assertSame(['Haulage', 'Lolo Depo'], array_column(array_column($quote['lines'], 'rc'), 'sumber_tarif'));
+        $this->assertSame(['empty', 'full'], array_column($quote['lines'], 'status_kontainer'));
+        $this->assertCount(7, $service->activities('AS21JP26', 'Tanjung Pinang'));
+        $this->expectException(ValidationException::class);
+        $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [1]]);
+    }
+
     public function test_pinang_rc_uses_masa_one_once_per_container_by_size_and_status(): void
     {
         $this->pinangPrices();

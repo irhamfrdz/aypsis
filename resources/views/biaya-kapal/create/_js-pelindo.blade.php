@@ -13,6 +13,7 @@
     let pelindoNextBarangIndex = Date.now();
     let pelindoNextRcIndex = Date.now();
     const pelindoRcOptions = new WeakMap();
+    const pelindoRcActivities = new WeakMap();
 
     function destroyPelindoRcSelects(root) {
         if (typeof jQuery === 'undefined' || !jQuery.fn.select2) return;
@@ -36,7 +37,48 @@
             [...select.options].forEach(item => {
                 item.disabled = item.value !== '' && (item.dataset.available !== '1' || (item.value !== select.value && selected.includes(item.value)));
             });
-            const cents = available ? Math.round(Number(option.dataset.tarif) * 100) : 0;
+            let cents = available ? Math.round(Number(option.dataset.tarif) * 100) : 0;
+            const activityData = pelindoRcActivities.get(section);
+            if (activityData?.enabled) {
+                const detail = row.querySelector('.pelindo-rc-activities');
+                if (row.dataset.container !== select.value) {
+                    row.dataset.container = select.value;
+                    detail.replaceChildren();
+                    const container = (pelindoRcOptions.get(section) || []).find(item => item.nomor_kontainer === select.value);
+                    if (container) {
+                        const table = document.createElement('table');
+                        table.className = 'w-full text-sm';
+                        table.innerHTML = '<thead><tr class="border-b"><th class="p-2">Tagih</th><th>Aktivitas</th><th>S/T/S</th><th>Box</th><th>Itm</th><th>Tarif</th><th>Total</th></tr></thead>';
+                        const body = document.createElement('tbody');
+                        const saved = activityData.previous[select.value];
+                        activityData.prices.filter(price => String(price.ukuran).replace(/\D/g, '') === String(container.size)
+                            && ['full', 'empty'].includes(String(price.status_kontainer).trim().toLowerCase())).forEach(price => {
+                            const tr = document.createElement('tr');
+                            tr.className = 'border-b';
+                            const cell = document.createElement('td');
+                            const check = document.createElement('input');
+                            check.type = 'checkbox';
+                            check.name = `pelindo_sections[${section.dataset.sectionIndex}][rc_kegiatan][${select.value}][]`;
+                            check.value = price.id;
+                            check.dataset.cents = String(Math.round(Number(price.tarif) * 100));
+                            check.checked = !saved || saved.map(String).includes(String(price.id));
+                            check.addEventListener('change', () => updatePelindoRc(section));
+                            cell.append(check);
+                            tr.append(cell);
+                            [price.kegiatan, `${container.size}/DRY/${String(price.status_kontainer).toLowerCase() === 'empty' ? 'E' : 'F'}`, 1, 1,
+                                Number(price.tarif).toLocaleString('id-ID'), Number(price.tarif).toLocaleString('id-ID')].forEach(value => {
+                                const td = document.createElement('td'); td.className = 'p-2'; td.textContent = value; tr.append(td);
+                            });
+                            body.append(tr);
+                        });
+                        table.append(body); detail.append(table);
+                    }
+                }
+                const checks = [...detail.querySelectorAll('input:checked')];
+                cents = checks.reduce((sum, check) => sum + Number(check.dataset.cents), 0);
+                if (available && !duplicate) select.setCustomValidity(checks.length ? '' : 'Pilih minimal satu kegiatan RC untuk kontainer ini.');
+                if (select.value) activityData.previous[select.value] = checks.map(check => check.value);
+            }
             totalCents += cents;
             row.querySelector('.pelindo-rc-biaya').textContent = 'Rp ' + (cents / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 });
         });
@@ -48,7 +90,7 @@
     function addPelindoRcRow(section, previous = '') {
         const panel = section.querySelector('.pelindo-rc-panel');
         const row = document.createElement('div');
-        row.className = 'pelindo-rc-row flex items-center gap-2';
+        row.className = 'pelindo-rc-row flex flex-wrap items-center gap-2';
         const select = document.createElement('select');
         select.name = `pelindo_sections[${section.dataset.sectionIndex}][rc][${pelindoNextRcIndex++}]`;
         select.className = 'pelindo-rc-select min-w-0 flex-1 rounded border border-gray-300 px-2 py-1.5 text-sm';
@@ -72,7 +114,9 @@
         remove.className = 'pelindo-remove-rc-row rounded bg-red-500 px-2 py-1.5 text-sm text-white hover:bg-red-600';
         remove.setAttribute('aria-label', 'Hapus kontainer RC');
         remove.innerHTML = '<i class="fas fa-trash text-xs" aria-hidden="true"></i>';
-        row.append(select, amount, remove);
+        const detail = document.createElement('div');
+        detail.className = 'pelindo-rc-activities w-full overflow-x-auto';
+        row.append(select, amount, remove, detail);
         panel.querySelector('.pelindo-rc-rows').append(row);
         if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
             jQuery(select).select2({
@@ -103,6 +147,7 @@
         panel.querySelector('.pelindo-rc-rows').replaceChildren();
         panel.querySelector('.pelindo-rc-total').textContent = '';
         pelindoRcOptions.delete(section);
+        pelindoRcActivities.delete(section);
         addButton.disabled = true;
         guard.disabled = false;
         guard.setCustomValidity('Tunggu data RC selesai dimuat atau hapus Tagihan RC.');
@@ -131,10 +176,11 @@
             const data = await response.json();
             if (!section.isConnected || panel.dataset.requestId !== requestId) return;
             pelindoRcOptions.set(section, data.containers || []);
+            pelindoRcActivities.set(section, { enabled: data.activity_mode, prices: data.activities || [], previous: JSON.parse(panel.dataset.oldActivities || '{}') });
             const available = (data.containers || []).some(container => !container.error);
             guard.setCustomValidity(available ? '' : 'Tidak ada kontainer dengan tarif RC yang tersedia. Hapus Tagihan RC untuk melanjutkan.');
             addButton.disabled = !available;
-            status.textContent = available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
+            status.textContent = data.activity_mode ? 'Pilih kontainer RC dan centang kegiatan yang ditagih. Tarif mengikuti pricelist aktif sesuai ukuran, mencakup empty dan full; Box dan Itm masing-masing 1.' : available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
             (previous.length ? previous : ['']).forEach(value => addPelindoRcRow(section, value));
         } catch (error) {
             if (panel.dataset.requestId === requestId) {
@@ -731,7 +777,7 @@
             updatePelindoJumlah(row);
         });
         if (section.querySelector('.pelindo-penumpukan-enabled').value === '1') loadPelindoPenumpukan(section);
-        const oldRc = JSON.parse(section.querySelector('.pelindo-rc-panel').dataset.oldRc || '[]');
+        const oldRc = Object.values(JSON.parse(section.querySelector('.pelindo-rc-panel').dataset.oldRc || '[]'));
         if (oldRc.length) loadPelindoRc(section, oldRc);
     });
     refreshPelindoSections();

@@ -38,7 +38,7 @@
     <button type="button" class="pelindo-add-rc mt-3 inline-flex items-center gap-2 rounded-lg bg-blue-500 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-600">
         <i class="fas fa-plus" aria-hidden="true"></i> Tambah Tagihan RC
     </button>
-    <div class="pelindo-rc-panel mt-4 hidden rounded-lg border border-blue-200 bg-white p-3" data-old-rc='@json($section["rc"] ?? [])'>
+    <div class="pelindo-rc-panel mt-4 hidden rounded-lg border border-blue-200 bg-white p-3" data-old-activities='@json($section["rc_kegiatan"] ?? [])' data-old-rc='@json($section["rc"] ?? [])'>
         <div class="flex items-center justify-between gap-3">
             <h5 class="text-sm font-semibold text-gray-800">Tagihan RC</h5>
             <button type="button" class="pelindo-remove-rc text-sm text-red-600 hover:text-red-800">Hapus Tagihan RC</button>
