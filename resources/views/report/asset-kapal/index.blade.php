@@ -39,8 +39,7 @@
                             </svg>
                         </summary>
                         <div class="p-3 space-y-3">
-                            @include('report.asset-kapal._assets', ['assets' => $group['assets']])
-                            @include('report.asset-kapal._sources', $group)
+                            @include('report.asset-kapal._items', $group)
                         </div>
                     </details>
                 @endforeach
