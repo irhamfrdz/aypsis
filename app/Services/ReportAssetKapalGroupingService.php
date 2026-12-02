@@ -9,10 +9,10 @@ class ReportAssetKapalGroupingService
         $groups = [
             'mesin' => ['title' => 'Mesin & Kelistrikan'],
             'keselamatan' => ['title' => 'Alat Keselamatan Pelayaran'],
-            'lainnya' => ['title' => 'Barang & Aktivitas Lainnya'],
+            'lainnya' => ['title' => 'Asset Lainnya'],
         ];
         foreach (['assets', 'amprahans', 'bans', 'pembayarans'] as $source) {
-            $classified = $section[$source]->groupBy(function ($item) use ($source) {
+            $classified = $section[$source]->filter(fn ($item) => $this->isAssetItem($source, $item))->groupBy(function ($item) use ($source) {
                 $text = match ($source) {
                     'assets' => [$item->nama_asset, $item->kategori, $item->spesifikasi, $item->keterangan],
                     'amprahans' => [$item->stockAmprahan?->nama_barang, $item->stockAmprahan?->type_barang,
@@ -32,6 +32,43 @@ class ReportAssetKapalGroupingService
         }
 
         return array_values($groups);
+    }
+
+    public function isAssetItem(string $source, object $item): bool
+    {
+        // Eligibility uses the item name, not generic categories or incidental remarks.
+        $name = match ($source) {
+            'assets' => $item->nama_asset ?? '',
+            'amprahans' => $item->stockAmprahan?->nama_barang ?? '',
+            'bans' => $item->namaStockBan?->nama ?? '',
+            'pembayarans' => implode(' ', array_filter([
+                $item->keterangan ?? '',
+                ...collect($item->akun_details ?? [])->pluck('memo')->all(),
+            ])),
+            default => '',
+        };
+        $name = mb_strtolower($name);
+        $name = trim(preg_replace('/[^\p{L}\p{N}]+/u', ' ', $name));
+        if ($name === '' || preg_match('/\b(ongkos|ongkir|jasa|servis|service|sewa|angkut|angkutan|transportasi|upah|gaji|honor|tiket|parkir|tol|makan|minum|konsumsi|akomodasi|bongkar muat|retribusi|pelunasan hutang|biaya operasional)\b/u', $name)) {
+            return false;
+        }
+        // Consumables do not become assets just because they mention an engine or pump.
+        if (preg_match('/\b(isi ulang|refill|bahan bakar|bbm|bensin|pelumas|oli|grease|gemuk|cat|thinner|majun|deterjen|sabun|air minum)\b/u', $name)
+            && ! preg_match('/\b(filter|pompa|pump|seal|cooler|tangki|tank)\b/u', $name)) {
+            return false;
+        }
+        if (preg_match('/^(pembelian |beli |pembayaran )?(solar|gas|oksigen|nitrogen|co2)( liter| ltr| kg| tabung)?$/u', $name)) {
+            return false;
+        }
+        if ($source === 'assets') {
+            return true;
+        }
+        if ($source === 'pembayarans' && ! preg_match('/\b(pembelian|beli|pengadaan)\b/u', $name)) {
+            return false;
+        }
+
+        return $this->isMachinery($name) || $this->isSafetyEquipment($name)
+            || preg_match('/\b(meja|kursi|lemari|ranjang|kasur|kulkas|freezer|dispenser|kompor|oven|televisi|tv|komputer|laptop|printer|monitor|ac|air conditioner|kipas|radar|gps|ais|kompas|radio|vhf|echo sounder|teropong|jangkar|anchor|winch|crane|derek|rantai jangkar|tangki|tank|tool ?box|kunci pas|kunci ring|bor|gerinda|mesin las|ban luar|ban dalam|pulley)\b/u', $name) === 1;
     }
 
     public function isSafetyEquipment(string $text): bool
