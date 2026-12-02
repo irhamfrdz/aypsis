@@ -48,7 +48,7 @@
                     if (container) {
                         const table = document.createElement('table');
                         table.className = 'w-full text-sm';
-                        table.innerHTML = '<thead><tr class="border-b"><th class="p-2">Tagih</th><th>Aktivitas</th><th>S/T/S</th><th>Box</th><th>Itm</th><th>Tarif</th><th>Total</th><th class="p-2">Aksi Biaya</th></tr></thead>';
+                        table.innerHTML = '<thead><tr class="border-b"><th>Aktivitas</th><th>S/T/S</th><th>Box</th><th>Itm</th><th>Tarif</th><th>Total</th><th class="p-2">Aksi Biaya</th></tr></thead>';
                         const body = document.createElement('tbody');
                         const saved = activityData.previous[select.value];
                         activityData.prices.filter(price => String(price.ukuran).replace(/\D/g, '') === String(container.size)
@@ -56,9 +56,9 @@
                             const tr = document.createElement('tr');
                             tr.className = 'border-b';
                             const cell = document.createElement('td');
+                            cell.hidden = true;
                             const check = document.createElement('input');
                             check.type = 'checkbox';
-                            check.className = 'h-5 w-5 cursor-pointer';
                             check.setAttribute('aria-label', `Tagih ${price.kegiatan} ${price.status_kontainer}`);
                             check.name = `pelindo_sections[${section.dataset.sectionIndex}][rc_kegiatan][${select.value}][]`;
                             check.value = price.id;
