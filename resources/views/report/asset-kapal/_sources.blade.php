@@ -10,7 +10,7 @@
 @endphp
 @foreach($sources as $source)
 <div class="bg-white border border-gray-200 rounded-lg overflow-hidden">
-    <h2 class="px-4 py-3 font-semibold text-gray-800">{{ $source['title'] }} <span class="text-sm font-normal text-gray-500">({{ $source['items']->total() }} data)</span></h2>
+    <h2 class="px-4 py-3 font-semibold text-gray-800">{{ $source['title'] }} <span class="text-sm font-normal text-gray-500">({{ $source['items']->count() }} data)</span></h2>
     <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-gray-200 text-sm">
             <thead class="bg-gray-50 text-gray-600"><tr>
@@ -47,6 +47,5 @@
             </tbody>
         </table>
     </div>
-    <div class="p-4">{{ $source['items']->links() }}</div>
 </div>
 @endforeach

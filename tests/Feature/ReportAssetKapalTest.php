@@ -36,9 +36,23 @@ class ReportAssetKapalTest extends TestCase
         Schema::create('master_kapals', function (Blueprint $table) {
             $table->id();
             $table->string('nama_kapal');
+            $table->string('pelayaran');
             $table->softDeletes();
         });
-        DB::table('master_kapals')->insert(['id' => 1, 'nama_kapal' => 'KM TEST']);
+        DB::table('master_kapals')->insert([
+            ['id' => 1, 'nama_kapal' => 'KM TEST', 'pelayaran' => 'PT. ALEXINDO YAKIN PRIMA'],
+            ['id' => 2, 'nama_kapal' => 'KM OTHER', 'pelayaran' => 'PERUSAHAAN LAIN'],
+            ['id' => 3, 'nama_kapal' => 'KM SECOND', 'pelayaran' => 'pt alexindo yakinprima'],
+        ]);
+        foreach (['bls' => 'no_voyage', 'pergerakan_kapal' => 'voyage'] as $table => $column) {
+            Schema::create($table, function (Blueprint $table) use ($column) {
+                $table->id();
+                $table->string($column);
+                $table->string('nama_kapal');
+            });
+            DB::table($table)->insert([$column => 'TESTPJ26', 'nama_kapal' => 'KM. TEST']);
+            DB::table($table)->insert([$column => 'OTHERPJ26', 'nama_kapal' => 'KM OTHER']);
+        }
         $dates = ['assets' => 'tanggal_perolehan', 'stock_amprahan_usages' => 'tanggal_pengambilan',
             'stock_bans' => 'tanggal_kirim', 'pembayaran_aktivitas_lains' => 'tanggal'];
         foreach ($dates as $table => $date) {
@@ -51,18 +65,31 @@ class ReportAssetKapalTest extends TestCase
             if ($table === 'assets') $row['lokasi'] = 'Jakarta';
             DB::table($table)->insert($row);
         }
+        foreach ($dates as $table => $date) {
+            $row = [$date => '2026-12-10', 'kapal_id' => 2, 'nomor_voyage' => 'OTHERPJ26'];
+            if ($table === 'assets') $row['lokasi'] = 'Di kapal';
+            DB::table($table)->insert($row);
+        }
+        DB::table('bls')->insert(['no_voyage' => 'AMBIGUOUS', 'nama_kapal' => 'KM TEST']);
+        DB::table('pergerakan_kapal')->insert(['voyage' => 'AMBIGUOUS', 'nama_kapal' => 'KM OTHER']);
+        DB::table('pembayaran_aktivitas_lains')->insert(['tanggal' => '2026-12-10', 'nomor_voyage' => 'AMBIGUOUS']);
         $request = Request::create('/', 'GET', ['tanggal_dari' => '2026-12-01', 'tanggal_sampai' => '2026-12-31']);
         $data = app(ReportAssetKapalController::class)->view($request)->getData();
+        $this->assertSame([3, 1], $data['shipSections']->pluck('kapal.id')->all());
+        $section = $data['shipSections']->firstWhere('kapal.id', 1);
         foreach (['assets', 'amprahans', 'bans', 'pembayarans'] as $key) {
-            $this->assertSame(2, $data[$key]->total());
-            $this->assertSame([1, 2], $data[$key]->pluck('id')->all());
+            $this->assertCount(2, $section[$key]);
+            $this->assertSame([1, 2], $section[$key]->pluck('id')->all());
         }
-        $this->assertSame('amprahan_page', $data['amprahans']->getPageName());
-        $this->assertSame('ban_page', $data['bans']->getPageName());
-        $this->assertSame('pembayaran_page', $data['pembayarans']->getPageName());
-        $html = view('report.asset-kapal._sources', $data)->render();
+        $empty = $data['shipSections']->firstWhere('kapal.id', 3);
+        $this->assertTrue($empty['assets']->isEmpty());
+        $this->assertTrue($empty['pembayarans']->isEmpty());
+        $html = view('report.asset-kapal._sources', $section)->render();
         $this->assertStringContainsString('Stock Amprahan', $html);
         $this->assertStringContainsString('Stock Ban', $html);
         $this->assertStringContainsString('Pembayaran Aktivitas Lain', $html);
+        $this->assertStringNotContainsString('OTHERPJ26', $html);
+        $this->assertStringNotContainsString('AMBIGUOUS', $html);
+        $this->assertStringContainsString('Master Asset Kapal', view('report.asset-kapal._assets', $section)->render());
     }
 }
