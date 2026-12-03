@@ -112,9 +112,16 @@
             <details id="insurance-vehicle-details" class="mb-6 rounded-lg border border-gray-200 bg-white p-4" open>
                 <summary class="cursor-pointer font-semibold text-gray-800">Data Kendaraan Berdasarkan Asuransi (Tanpa Buntut)</summary>
                 <p class="mt-2 text-sm text-gray-500">Status berdasarkan keterangan perusahaan asuransi yang tersimpan, termasuk polis yang sudah lewat tempo.</p>
+                <div class="mt-3">
+                    <label for="insurance-date-filter" class="block text-sm font-medium text-gray-700">Tanggal Asuransi</label>
+                    <select id="insurance-date-filter" onchange="filterInsuranceDates(this.value)" class="mt-1 rounded-lg border-gray-300 text-sm">
+                        <option value="all">Semua Asset</option>
+                        <option value="no_date">Tanpa Tanggal Asuransi</option>
+                    </select>
+                </div>
                 @foreach(['insured' => 'Diasuransikan', 'uninsured' => 'Tidak diasuransikan', 'unknown' => 'Belum ada keterangan asuransi'] as $group => $label)
-                    <details class="mt-3 rounded-lg border border-gray-200 p-3">
-                        <summary class="cursor-pointer text-sm font-semibold">{{ $label }} ({{ $insuranceVehicles->get($group, collect())->count() }} kendaraan)</summary>
+                    <details data-insurance-group class="mt-3 rounded-lg border border-gray-200 p-3">
+                        <summary class="cursor-pointer text-sm font-semibold">{{ $label }} (<span data-insurance-count>{{ $insuranceVehicles->get($group, collect())->count() }}</span> kendaraan)</summary>
                         <div class="mt-3 overflow-x-auto">
                             <table class="min-w-full text-left text-sm">
                                 <thead class="bg-gray-50">
@@ -128,8 +135,8 @@
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    @forelse($insuranceVehicles->get($group, collect()) as $vehicle)
-                                        <tr class="border-t border-gray-100">
+                                    @foreach($insuranceVehicles->get($group, collect()) as $vehicle)
+                                        <tr data-insurance-row data-has-date="{{ $vehicle->tanggal_jatuh_tempo_asuransi ? '1' : '0' }}" class="border-t border-gray-100">
                                             <td class="p-2">{{ $vehicle->kode_no }}</td>
                                             <td class="p-2">{{ $vehicle->nomor_polisi ?? '-' }}</td>
                                             <td class="p-2">{{ $vehicle->merek ?? '-' }}</td>
@@ -137,9 +144,8 @@
                                             <td class="p-2">{{ $vehicle->asuransi ?? '-' }}</td>
                                             <td class="p-2">{{ $vehicle->tanggal_jatuh_tempo_asuransi?->format('d/m/Y') ?? '-' }}</td>
                                         </tr>
-                                    @empty
-                                        <tr><td colspan="6" class="p-3 text-gray-500">Tidak ada kendaraan.</td></tr>
-                                    @endforelse
+                                    @endforeach
+                                    <tr data-insurance-empty @if($insuranceVehicles->get($group, collect())->isNotEmpty()) hidden @endif><td colspan="6" class="p-3 text-gray-500">Tidak ada kendaraan sesuai filter.</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -538,6 +544,20 @@ body:has(.asset-expiry-dashboard) > header :is(button, a, span:not([class*="fa-"
 </style>
 
 <script>
+function filterInsuranceDates(value) {
+    document.querySelectorAll('[data-insurance-group]').forEach(group => {
+        let count = 0;
+        group.querySelectorAll('[data-insurance-row]').forEach(row => {
+            const visible = value === 'all' || row.dataset.hasDate === '0';
+            row.hidden = !visible;
+            if (visible) count++;
+        });
+        group.querySelector('[data-insurance-count]').textContent = count;
+        group.querySelector('[data-insurance-empty]').hidden = count > 0;
+        if (value === 'no_date') group.open = true;
+    });
+}
+
 // Store stats data for tab switching
 const statsData = @json($stats);
 
