@@ -5023,11 +5023,12 @@
                                 <td class="submodule">
                                     <span class="module-icon">🚜</span>
                                     Invoice ATB
+                                    <span class="block text-xs font-normal text-gray-500">Lihat/cetak, tambah, ubah/masukkan ke pranota, dan hapus invoice.</span>
                                 </td>
-                                <td><input type="checkbox" name="permissions[invoice-atb][view]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['view']) && $userMatrixPermissions['invoice-atb']['view']) checked @endif></td>
-                                <td><input type="checkbox" name="permissions[invoice-atb][create]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['create']) && $userMatrixPermissions['invoice-atb']['create']) checked @endif></td>
-                                <td><input type="checkbox" name="permissions[invoice-atb][update]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['update']) && $userMatrixPermissions['invoice-atb']['update']) checked @endif></td>
-                                <td><input type="checkbox" name="permissions[invoice-atb][delete]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['delete']) && $userMatrixPermissions['invoice-atb']['delete']) checked @endif></td>
+                                <td><input type="checkbox" title="Lihat daftar dan cetak Invoice ATB" aria-label="Lihat daftar dan cetak Invoice ATB" name="permissions[invoice-atb][view]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['view']) && $userMatrixPermissions['invoice-atb']['view']) checked @endif></td>
+                                <td><input type="checkbox" title="Tambah Invoice ATB" aria-label="Tambah Invoice ATB" name="permissions[invoice-atb][create]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['create']) && $userMatrixPermissions['invoice-atb']['create']) checked @endif></td>
+                                <td><input type="checkbox" title="Ubah Invoice ATB dan masukkan ke pranota" aria-label="Ubah Invoice ATB dan masukkan ke pranota" name="permissions[invoice-atb][update]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['update']) && $userMatrixPermissions['invoice-atb']['update']) checked @endif></td>
+                                <td><input type="checkbox" title="Hapus Invoice ATB" aria-label="Hapus Invoice ATB" name="permissions[invoice-atb][delete]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['invoice-atb']['delete']) && $userMatrixPermissions['invoice-atb']['delete']) checked @endif></td>
                                 <td class="empty-cell"></td>
                                 <td class="empty-cell"></td>
                                 <td class="empty-cell"></td>

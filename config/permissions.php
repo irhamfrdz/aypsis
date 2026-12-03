@@ -61,7 +61,7 @@ return [
             'sub_modules' => [
                 'invoice-atb-view' => 'Lihat dan cetak Invoice ATB',
                 'invoice-atb-create' => 'Buat Invoice ATB',
-                'invoice-atb-update' => 'Ubah Invoice ATB',
+                'invoice-atb-update' => 'Ubah Invoice ATB dan masukkan ke pranota',
                 'invoice-atb-delete' => 'Hapus Invoice ATB',
             ],
         ],
