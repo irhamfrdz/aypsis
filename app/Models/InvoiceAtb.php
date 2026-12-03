@@ -37,6 +37,11 @@ class InvoiceAtb extends Model
         return $this->hasMany(InvoiceAtbItem::class)->orderBy('id');
     }
 
+    public function pranotaAtb(): BelongsTo
+    {
+        return $this->belongsTo(PranotaAtb::class);
+    }
+
     public function akunKas(): BelongsTo
     {
         return $this->belongsTo(Coa::class, 'akun_kas_id');

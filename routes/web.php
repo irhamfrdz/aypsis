@@ -6819,6 +6819,7 @@ Route::prefix('invoice-atb')->name('invoice-atb.')->middleware('auth')->group(fu
         return app(\App\Http\Controllers\InvoiceAtbController::class)->buruhContainers($request);
     })->name('buruh-kontainer');
     Route::post('/', [$controller, 'store'])->name('store')->middleware('can:invoice-atb-create');
+    Route::post('/pranota', [$controller, 'storePranota'])->name('pranota.store')->middleware('can:invoice-atb-update');
     Route::get('/{invoiceAtb}/edit', [$controller, 'edit'])->name('edit')->middleware('can:invoice-atb-update');
     Route::put('/{invoiceAtb}', [$controller, 'update'])->name('update')->middleware('can:invoice-atb-update');
     Route::delete('/{invoiceAtb}', [$controller, 'destroy'])->name('destroy')->middleware('can:invoice-atb-delete');

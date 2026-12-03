@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\InvoiceAtb;
+use App\Models\PranotaAtb;
 use App\Models\Mobil;
 use App\Models\AlatBerat;
 use App\Models\KaryawanTidakTetap;
@@ -20,7 +21,7 @@ class InvoiceAtbController extends Controller
     public function index(Request $request)
     {
         $search = trim((string) $request->query('search', ''));
-        $invoices = InvoiceAtb::query()
+        $invoices = InvoiceAtb::with('pranotaAtb')
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('nomor_invoice', 'like', "%{$search}%")
                     ->orWhere('penerima', 'like', "%{$search}%")
@@ -97,6 +98,9 @@ class InvoiceAtbController extends Controller
 
         DB::transaction(function () use ($invoiceAtb, $data, $items) {
             $invoice = InvoiceAtb::whereKey($invoiceAtb->id)->lockForUpdate()->firstOrFail();
+            if ($invoice->pranota_atb_id) {
+                throw ValidationException::withMessages(['invoice' => 'Invoice sudah masuk pranota dan tidak dapat diubah atau dihapus.']);
+            }
             $invoice->update([
                 ...$data,
                 'total' => array_sum(array_column($items, 'subtotal')),
@@ -112,10 +116,49 @@ class InvoiceAtbController extends Controller
     {
         DB::transaction(function () use ($invoiceAtb) {
             $invoice = InvoiceAtb::whereKey($invoiceAtb->id)->lockForUpdate()->firstOrFail();
+            if ($invoice->pranota_atb_id) {
+                throw ValidationException::withMessages(['invoice' => 'Invoice sudah masuk pranota dan tidak dapat diubah atau dihapus.']);
+            }
             $invoice->delete();
         });
 
         return redirect()->route('invoice-atb.index')->with('success', 'Invoice ATB berhasil dihapus.');
+    }
+
+    public function storePranota(Request $request)
+    {
+        $data = $request->validate([
+            'invoice_ids' => 'required|array|min:1|max:200',
+            'invoice_ids.*' => 'required|integer|distinct|exists:invoice_atbs,id',
+            'tanggal' => 'required|date',
+            'catatan' => 'nullable|string|max:2000',
+        ]);
+        $pranota = DB::transaction(function () use ($data) {
+            $invoices = InvoiceAtb::whereIn('id', $data['invoice_ids'])->orderBy('id')->lockForUpdate()->get();
+            if ($invoices->count() !== count($data['invoice_ids'])) {
+                throw ValidationException::withMessages(['invoice_ids' => 'Sebagian invoice tidak lagi tersedia.']);
+            }
+            $totalCents = 0;
+            foreach ($invoices as $invoice) {
+                if ($invoice->pranota_atb_id || $invoice->status !== 'terbit' || (float) $invoice->total <= 0) {
+                    throw ValidationException::withMessages(['invoice_ids' => 'Invoice '.$invoice->nomor_invoice.' sudah masuk pranota atau belum memenuhi syarat.']);
+                }
+                $totalCents += (int) str_replace('.', '', $invoice->total);
+            }
+            if ($totalCents > 999999999999999) {
+                throw ValidationException::withMessages(['invoice_ids' => 'Total pranota melebihi batas nominal.']);
+            }
+            $pranota = PranotaAtb::create([
+                'nomor_pranota' => (string) Str::uuid(), 'tanggal' => $data['tanggal'],
+                'catatan' => $data['catatan'] ?? null,
+                'total' => sprintf('%d.%02d', intdiv($totalCents, 100), $totalCents % 100),
+                'status' => 'belum_dibayar', 'created_by' => Auth::id(),
+            ]);
+            $pranota->update(['nomor_pranota' => 'PATB-'.date('Ym', strtotime($data['tanggal'])).'-'.str_pad($pranota->id, 6, '0', STR_PAD_LEFT)]);
+            InvoiceAtb::whereIn('id', $invoices->modelKeys())->update(['pranota_atb_id' => $pranota->id, 'updated_at' => now()]);
+            return $pranota;
+        });
+        return redirect()->route('invoice-atb.index')->with('success', 'Invoice berhasil dimasukkan ke pranota '.$pranota->nomor_pranota.'.');
     }
 
     public function print(InvoiceAtb $invoiceAtb)

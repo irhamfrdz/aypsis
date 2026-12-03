@@ -12,6 +12,42 @@ use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_pranota_total_comes_from_invoices_and_duplicate_submission_is_rejected(): void
+    {
+        Schema::create('invoice_atbs', function (Blueprint $table) {
+            $table->id(); $table->string('nomor_invoice'); $table->decimal('total', 15, 2);
+            $table->string('status'); $table->unsignedBigInteger('pranota_atb_id')->nullable(); $table->timestamps();
+        });
+        Schema::create('pranota_atbs', function (Blueprint $table) {
+            $table->id(); $table->string('nomor_pranota')->unique(); $table->date('tanggal');
+            $table->text('catatan')->nullable(); $table->decimal('total', 15, 2); $table->string('status');
+            $table->unsignedBigInteger('created_by')->nullable(); $table->timestamps();
+        });
+        try {
+            \Illuminate\Support\Facades\DB::table('invoice_atbs')->insert([
+                ['id' => 1, 'nomor_invoice' => 'IATB-1', 'total' => '100.25', 'status' => 'terbit'],
+                ['id' => 2, 'nomor_invoice' => 'IATB-2', 'total' => '200.50', 'status' => 'terbit'],
+            ]);
+            $controller = new InvoiceAtbController;
+            $request = Request::create('/', 'POST', ['invoice_ids' => [1, 2], 'tanggal' => '2026-12-03', 'total' => 1]);
+            $controller->storePranota($request);
+            $pranota = \App\Models\PranotaAtb::sole();
+            $this->assertSame('300.75', $pranota->total);
+            $this->assertSame('belum_dibayar', $pranota->status);
+            $this->assertSame(2, InvoiceAtb::where('pranota_atb_id', $pranota->id)->count());
+            try {
+                $controller->storePranota($request);
+                $this->fail('Invoices already in a pranota must be rejected.');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->assertArrayHasKey('invoice_ids', $e->errors());
+            }
+            $this->assertSame(1, \App\Models\PranotaAtb::count());
+        } finally {
+            Schema::dropIfExists('invoice_atbs');
+            Schema::dropIfExists('pranota_atbs');
+        }
+    }
+
     public function test_repair_units_keep_mobile_and_heavy_equipment_ids_separate(): void
     {
         Schema::create('mobils', function (Blueprint $table) { $table->id(); $table->string('kode_no'); $table->string('nomor_polisi'); });
