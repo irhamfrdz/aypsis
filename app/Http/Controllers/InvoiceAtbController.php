@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\InvoiceAtb;
+use App\Models\Mobil;
+use App\Models\AlatBerat;
 use App\Models\KaryawanTidakTetap;
 use App\Models\Manifest;
 use Illuminate\Http\Request;
@@ -41,6 +43,7 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => new InvoiceAtb(['jenis_biaya' => $jenisBiaya]),
+            'repairOptions' => $jenisBiaya === 'service_forklift' ? $this->repairOptions() : collect(),
             'karyawanOptions' => $jenisBiaya === 'gaji_karyawan' ? KaryawanTidakTetap::orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']) : collect(),
             'buruhVoyages' => $jenisBiaya === 'buruh' ? $this->buruhVoyages() : collect(),
             ...$this->pelindoViewData(new InvoiceAtb(['jenis_biaya' => $jenisBiaya])),
@@ -78,6 +81,7 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => $invoiceAtb,
+            'repairOptions' => $invoiceAtb->jenis_biaya === 'service_forklift' ? $this->repairOptions() : collect(),
             'karyawanOptions' => $invoiceAtb->jenis_biaya === 'gaji_karyawan' ? KaryawanTidakTetap::orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']) : collect(),
             'buruhVoyages' => $this->buruhVoyages(),
             ...$this->pelindoViewData($invoiceAtb),
@@ -232,6 +236,39 @@ class InvoiceAtbController extends Controller
         ]]]);
     }
 
+    private function repairOptions()
+    {
+        return Mobil::orderBy('nomor_polisi')->get(['id', 'kode_no', 'nomor_polisi'])->map(fn ($unit) => [
+            'id' => 'mobil:'.$unit->id, 'label' => 'Mobil - '.$unit->nomor_polisi.' ('.$unit->kode_no.')',
+        ])->concat(AlatBerat::orderBy('nama')->get(['id', 'kode_alat', 'nama'])->map(fn ($unit) => [
+            'id' => 'alat_berat:'.$unit->id, 'label' => 'Alat Berat - '.$unit->nama.' ('.$unit->kode_alat.')',
+        ]))->values();
+    }
+
+    private function prepareRepairInvoice(Request $request): void
+    {
+        $input = $request->validate([
+            'items' => 'required|array|min:1|max:50',
+            'items.*.unit' => ['required', 'string', 'distinct', 'regex:/^(mobil|alat_berat):[1-9][0-9]*$/'],
+            'items.*.harga_satuan' => 'required|numeric|min:0.01|max:999999999999.99|decimal:0,2',
+        ]);
+        $options = $this->repairOptions()->keyBy('id');
+        $items = [];
+        foreach ($input['items'] as $index => $item) {
+            if (! $options->has($item['unit'])) {
+                throw ValidationException::withMessages(["items.$index.unit" => 'Pilih unit dari Master Mobil atau Master Alat Berat.']);
+            }
+            [$type, $id] = explode(':', $item['unit']);
+            $items[] = [
+                'mobil_id' => $type === 'mobil' ? (int) $id : null,
+                'alat_berat_id' => $type === 'alat_berat' ? (int) $id : null,
+                'uraian' => $options[$item['unit']]['label'], 'jumlah' => 1, 'satuan' => 'Unit',
+                'harga_satuan' => $item['harga_satuan'],
+            ];
+        }
+        $request->merge(['items' => $items]);
+    }
+
     private function prepareSalaryInvoice(Request $request): void
     {
         $input = $request->validate([
@@ -249,6 +286,9 @@ class InvoiceAtbController extends Controller
 
     private function validated(Request $request): array
     {
+        if ($request->input('jenis_biaya') === 'service_forklift') {
+            $this->prepareRepairInvoice($request);
+        }
         if ($request->input('jenis_biaya') === 'gaji_karyawan') {
             $this->prepareSalaryInvoice($request);
         }
@@ -268,6 +308,8 @@ class InvoiceAtbController extends Controller
             'catatan' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.karyawan_tidak_tetap_id' => ['exclude_unless:jenis_biaya,gaji_karyawan', 'required', 'integer', 'distinct', 'exists:karyawan_tidak_tetaps,id'],
+            'items.*.mobil_id' => ['exclude_unless:jenis_biaya,service_forklift', 'nullable', 'integer'],
+            'items.*.alat_berat_id' => ['exclude_unless:jenis_biaya,service_forklift', 'nullable', 'integer'],
             'items.*.uraian' => ['required', 'string', 'max:255'],
             'items.*.jumlah' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99', 'decimal:0,2'],
             'items.*.satuan' => ['nullable', 'string', 'max:50'],

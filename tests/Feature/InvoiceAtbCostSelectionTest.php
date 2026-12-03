@@ -12,6 +12,37 @@ use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_repair_units_keep_mobile_and_heavy_equipment_ids_separate(): void
+    {
+        Schema::create('mobils', function (Blueprint $table) { $table->id(); $table->string('kode_no'); $table->string('nomor_polisi'); });
+        Schema::create('alat_berats', function (Blueprint $table) { $table->id(); $table->string('kode_alat'); $table->string('nama'); });
+        try {
+            \Illuminate\Support\Facades\DB::table('mobils')->insert(['id' => 1, 'kode_no' => 'M1', 'nomor_polisi' => 'B1234']);
+            \Illuminate\Support\Facades\DB::table('alat_berats')->insert(['id' => 1, 'kode_alat' => 'A1', 'nama' => 'Forklift']);
+            $request = Request::create('/', 'POST', ['items' => [
+                ['unit' => 'mobil:1', 'harga_satuan' => 100000],
+                ['unit' => 'alat_berat:1', 'harga_satuan' => 200000],
+            ]]);
+            $method = new \ReflectionMethod(InvoiceAtbController::class, 'prepareRepairInvoice');
+            $controller = new InvoiceAtbController;
+            $method->invoke($controller, $request);
+            $this->assertSame(1, $request->input('items.0.mobil_id'));
+            $this->assertNull($request->input('items.0.alat_berat_id'));
+            $this->assertSame(1, $request->input('items.1.alat_berat_id'));
+            $this->assertStringContainsString('Forklift', $request->input('items.1.uraian'));
+            $request->merge(['items' => [['unit' => 'mobil:999', 'harga_satuan' => 100]]]);
+            try {
+                $method->invoke($controller, $request);
+                $this->fail('Unknown unit must be rejected.');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->assertArrayHasKey('items.0.unit', $e->errors());
+            }
+        } finally {
+            Schema::dropIfExists('mobils');
+            Schema::dropIfExists('alat_berats');
+        }
+    }
+
     public function test_salary_uses_employee_name_and_rejects_duplicate_employees(): void
     {
         Schema::create('karyawan_tidak_tetaps', function (Blueprint $table) {
@@ -148,6 +179,8 @@ class InvoiceAtbCostSelectionTest extends TestCase
         });
         Schema::create('manifests', function (Blueprint $table) { $table->id(); $table->string('nama_kapal'); $table->string('no_voyage'); });
         Schema::create('karyawan_tidak_tetaps', function (Blueprint $table) { $table->id(); $table->string('nik'); $table->string('nama_lengkap'); });
+        Schema::create('mobils', function (Blueprint $table) { $table->id(); $table->string('kode_no'); $table->string('nomor_polisi'); });
+        Schema::create('alat_berats', function (Blueprint $table) { $table->id(); $table->string('kode_alat'); $table->string('nama'); });
         Schema::create('akun_coa', function (Blueprint $table) {
             $table->id();
             $table->string('tipe_akun');
@@ -164,6 +197,8 @@ class InvoiceAtbCostSelectionTest extends TestCase
             }
         } finally {
             Schema::dropIfExists('karyawan_tidak_tetaps');
+            Schema::dropIfExists('mobils');
+            Schema::dropIfExists('alat_berats');
             Schema::dropIfExists('akun_coa');
             Schema::dropIfExists('manifests');
         }

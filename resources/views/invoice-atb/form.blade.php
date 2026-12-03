@@ -65,6 +65,8 @@
             <input id="pelindo_nominal" type="hidden">
         @elseif($invoice->jenis_biaya === 'buruh')
             @include('invoice-atb._buruh-items')
+        @elseif($invoice->jenis_biaya === 'service_forklift')
+            @include('invoice-atb._repair-items')
         @elseif($invoice->jenis_biaya === 'gaji_karyawan')
             @include('invoice-atb._salary-items')
         @else
@@ -96,7 +98,7 @@
     </form>
 </div>
 
-@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'gaji_karyawan']))
+@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'gaji_karyawan', 'service_forklift']))
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const items = document.getElementById('items');
