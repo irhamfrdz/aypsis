@@ -41,18 +41,18 @@
                 </div>
             @endif
         </div>
-        <div class="grid gap-4 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
             <div>
-                <label for="tanggal_transaksi" class="mb-1 block text-sm font-medium">Tanggal Invoice <span class="text-red-600">*</span></label>
-                <input id="tanggal_transaksi" name="tanggal_transaksi" type="date" required value="{{ old('tanggal_transaksi', $invoice->tanggal_transaksi?->format('Y-m-d') ?? now()->format('Y-m-d')) }}" class="w-full rounded border-gray-300 text-sm">
+                <label for="tanggal_transaksi" class="mb-2 block text-sm font-medium text-gray-700">Tanggal Invoice <span class="text-red-600">*</span></label>
+                <input id="tanggal_transaksi" name="tanggal_transaksi" type="date" required value="{{ old('tanggal_transaksi', $invoice->tanggal_transaksi?->format('Y-m-d') ?? now()->format('Y-m-d')) }}" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-200">
             </div>
             <div>
-                <label for="penerima" class="mb-1 block text-sm font-medium">Penerima</label>
-                <input id="penerima" name="penerima" value="{{ old('penerima', $invoice->penerima) }}" class="w-full rounded border-gray-300 text-sm">
+                <label for="penerima" class="mb-2 block text-sm font-medium text-gray-700">Penerima</label>
+                <input type="text" maxlength="255" placeholder="Masukkan nama penerima" id="penerima" name="penerima" value="{{ old('penerima', $invoice->penerima) }}" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-200">
             </div>
-            <div>
-                <label for="referensi" class="mb-1 block text-sm font-medium">Referensi</label>
-                <input id="referensi" name="referensi" value="{{ old('referensi', $invoice->referensi) }}" class="w-full rounded border-gray-300 text-sm">
+            <div class="md:col-span-2">
+                <label for="referensi" class="mb-2 block text-sm font-medium text-gray-700">Referensi</label>
+                <input type="text" maxlength="255" placeholder="Masukkan nomor atau keterangan referensi" id="referensi" name="referensi" value="{{ old('referensi', $invoice->referensi) }}" class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-sm focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-200">
             </div>
         </div>
         <p class="mt-3 text-xs text-gray-500">Invoice diproses ke pranota terlebih dahulu sebelum pembayaran.</p>
