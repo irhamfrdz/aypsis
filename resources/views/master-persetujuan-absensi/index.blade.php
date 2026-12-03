@@ -207,6 +207,23 @@
             .replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
+    function approvalAttachmentPreview(path) {
+        let value = String(path || '').trim();
+        if (!value) return '';
+        // Lampiran yang diunggah melalui rekap disimpan pada disk public Laravel.
+        if (/^\/?izin-lampiran\//i.test(value)) {
+            value = 'storage/' + value.replace(/^\/+/, '');
+        }
+        const url = approvalMediaAttribute(value);
+        const isPdf = /\.pdf(?:[?#]|$)/i.test(value);
+
+        if (isPdf) {
+            return `<a href="${url}" target="_blank" rel="noopener noreferrer" class="flex flex-col items-center justify-center gap-2 text-blue-600 text-sm text-center p-3" style="width: 100%; height: 100%;" aria-label="Buka lampiran PDF"><i class="fas fa-file-pdf text-3xl" aria-hidden="true"></i><span>Lihat lampiran PDF</span></a>`;
+        }
+
+        return `<button type="button" class="approval-photo-trigger" data-approval-photo aria-label="Perbesar lampiran izin" title="Klik untuk memperbesar lampiran"><img src="${url}" style="width: 100%; height: 100%; object-fit: cover;" alt="Lampiran Izin Karyawan" onerror="this.hidden = true; this.nextElementSibling.hidden = false; this.parentElement.querySelector('.approval-photo-hint').hidden = true;" /><span hidden class="text-xs text-center text-slate-500 px-2" role="status">Foto tidak dapat dimuat</span><span class="approval-photo-hint"><i class="fas fa-magnifying-glass-plus" aria-hidden="true"></i> Perbesar foto</span></button><a href="${url}" target="_blank" rel="noopener noreferrer" class="absolute bottom-0 inset-x-0 bg-white text-blue-600 text-xs text-center py-1">Buka lampiran asli</a>`;
+    }
+
     function switchTab(tabType) {
         activeTab = tabType;
         const tabAbsen = document.getElementById('tab-absen');
@@ -446,7 +463,7 @@
                         ${item.lampiran 
                             ? `
                             <div style="width: 112px; height: 144px;" class="bg-slate-50 rounded-xl overflow-hidden border border-slate-200 flex-shrink-0 flex items-center justify-center relative animate-fade-in">
-                                <img src="${approvalMediaAttribute(item.lampiran)}" style="width: 100%; height: 100%; object-fit: cover; cursor: zoom-in;" class="animate-fade-in" alt="Lampiran Izin Karyawan" onclick="window.open(this.src, '_blank')" />
+                                ${approvalAttachmentPreview(item.lampiran)}
                             </div>
                             `
                             : ''
@@ -472,7 +489,7 @@
                                     ${item.waktu ? `<div><span class="text-gray-400 font-medium"><i class="fa-solid fa-clock mr-1.5"></i></span>Waktu: <span class="font-semibold text-gray-800">${item.waktu}</span></div>` : ''}
                                     <div>
                                         <span class="text-gray-400 font-medium"><i class="fa-solid fa-paperclip mr-1.5"></i></span>
-                                        Lampiran: <span class="font-semibold ${item.lampiran ? 'text-emerald-600' : 'text-gray-500'}">${item.lampiran ? 'Ada (Klik foto)' : 'Tidak ada'}</span>
+                                        Lampiran: <span class="font-semibold ${item.lampiran ? 'text-emerald-600' : 'text-gray-500'}">${item.lampiran ? 'Ada (Klik lampiran)' : 'Tidak ada'}</span>
                                     </div>
                                 </div>
 
