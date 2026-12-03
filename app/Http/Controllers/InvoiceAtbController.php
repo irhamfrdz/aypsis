@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 
 class InvoiceAtbController extends Controller
 {
@@ -33,10 +34,15 @@ class InvoiceAtbController extends Controller
         return view('invoice-atb.index', compact('invoices', 'search'));
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        $jenisBiaya = $request->query('jenis_biaya');
+        if (! is_string($jenisBiaya) || ! array_key_exists($jenisBiaya, InvoiceAtb::JENIS_BIAYA)) {
+            return view('invoice-atb.pilih-jenis', ['jenisBiayaOptions' => InvoiceAtb::JENIS_BIAYA]);
+        }
+
         return view('invoice-atb.form', [
-            'invoice' => new InvoiceAtb,
+            'invoice' => new InvoiceAtb(['jenis_biaya' => $jenisBiaya]),
             'akunKas' => $this->cashAccounts(),
             'akunLawan' => Coa::orderBy('nomor_akun')->get(),
         ]);
@@ -132,6 +138,7 @@ class InvoiceAtbController extends Controller
     private function validated(Request $request): array
     {
         $data = $request->validate([
+            'jenis_biaya' => [$request->isMethod('post') ? 'required' : 'nullable', Rule::in(array_keys(InvoiceAtb::JENIS_BIAYA))],
             'tanggal_transaksi' => ['required', 'date'],
             'arus_kas' => ['required', 'in:masuk,keluar'],
             'akun_kas_id' => ['required', 'integer', 'exists:akun_coa,id'],

@@ -22,6 +22,23 @@
         @if($editing)
             <p class="mb-5 text-sm text-gray-600">Nomor invoice: <strong>{{ $invoice->nomor_invoice }}</strong></p>
         @endif
+        <div class="mb-5">
+            @if($editing)
+                <label for="jenis_biaya" class="mb-1 block text-sm font-medium">Jenis Biaya</label>
+                <select id="jenis_biaya" name="jenis_biaya" class="w-full rounded border-gray-300 text-sm">
+                    <option value="">Belum ditentukan</option>
+                    @foreach(\App\Models\InvoiceAtb::JENIS_BIAYA as $key => $label)
+                        <option value="{{ $key }}" @selected(old('jenis_biaya', $invoice->jenis_biaya) === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            @else
+                <input type="hidden" name="jenis_biaya" value="{{ old('jenis_biaya', $invoice->jenis_biaya) }}">
+                <div class="flex items-center justify-between gap-3 rounded-lg bg-pink-50 p-4">
+                    <div><span class="block text-xs text-gray-500">Jenis Biaya</span><strong class="text-pink-800">{{ \App\Models\InvoiceAtb::JENIS_BIAYA[old('jenis_biaya', $invoice->jenis_biaya)] ?? 'Pilih jenis biaya' }}</strong></div>
+                    <a href="{{ route('invoice-atb.create') }}" class="text-sm text-pink-700 hover:underline">Ganti jenis biaya</a>
+                </div>
+            @endif
+        </div>
         <div class="grid gap-4 md:grid-cols-2">
             <div>
                 <label for="tanggal_transaksi" class="mb-1 block text-sm font-medium">Tanggal Invoice <span class="text-red-600">*</span></label>

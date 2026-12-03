@@ -37,7 +37,12 @@
             <tbody class="divide-y divide-gray-100">
                 @forelse($invoices as $invoice)
                     <tr>
-                        <td class="px-4 py-3 font-medium">{{ $invoice->nomor_invoice }}</td>
+                        <td class="px-4 py-3 font-medium">
+                            {{ $invoice->nomor_invoice }}
+                            @if($invoice->jenis_biaya)
+                                <span class="mt-1 block text-xs font-normal text-pink-700">{{ \App\Models\InvoiceAtb::JENIS_BIAYA[$invoice->jenis_biaya] ?? $invoice->jenis_biaya }}</span>
+                            @endif
+                        </td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->tanggal_transaksi?->format('d/m/Y') }}</td>
                         <td class="px-4 py-3">{{ $invoice->pihak_terkait ?: '-' }}</td>
                         <td class="px-4 py-3">Kas {{ ucfirst($invoice->arus_kas) }}</td>

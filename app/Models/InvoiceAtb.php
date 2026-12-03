@@ -8,9 +8,22 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class InvoiceAtb extends Model
 {
+    public const JENIS_BIAYA = [
+        'pelindo' => 'Biaya Pelindo',
+        'buruh' => 'Biaya Buruh',
+        'tally' => 'Biaya Tally',
+        'trucking' => 'Biaya Trucking',
+        'service_forklift' => 'Biaya Service Forklift',
+        'klaim_barang' => 'Biaya Klaim Barang',
+        'karantina' => 'Biaya Karantina',
+        'komisi' => 'Biaya Komisi',
+        'gaji_karyawan' => 'Biaya Gaji Karyawan',
+        'pengiriman_dokumen' => 'Biaya Pengiriman Dokumen',
+    ];
+
     protected $fillable = [
         'nomor_invoice', 'tanggal_transaksi', 'arus_kas', 'akun_kas_id', 'akun_lawan_id', 'pihak_terkait',
-        'referensi', 'total', 'status', 'catatan', 'created_by',
+        'referensi', 'total', 'status', 'catatan', 'created_by', 'jenis_biaya',
     ];
 
     protected $casts = [
