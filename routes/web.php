@@ -6802,6 +6802,18 @@ Route::prefix('invoice-atb')->name('invoice-atb.')->middleware('auth')->group(fu
     $controller = \App\Http\Controllers\InvoiceAtbController::class;
     Route::get('/', [$controller, 'index'])->name('index')->middleware('can:invoice-atb-view');
     Route::get('/create', [$controller, 'create'])->name('create')->middleware('can:invoice-atb-create');
+    Route::get('/pelindo-jumlah', function (\Illuminate\Http\Request $request) {
+        abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
+        return app(\App\Http\Controllers\BiayaKapalController::class)->getPelindoJumlah($request);
+    })->name('pelindo-jumlah');
+    Route::get('/pelindo-penumpukan', function (\Illuminate\Http\Request $request) {
+        abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
+        return app(\App\Http\Controllers\BiayaKapalController::class)->getPelindoPenumpukan($request);
+    })->name('pelindo-penumpukan');
+    Route::get('/pelindo-rc', function (\Illuminate\Http\Request $request) {
+        abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
+        return app(\App\Http\Controllers\BiayaKapalController::class)->getPelindoRc($request);
+    })->name('pelindo-rc');
     Route::post('/', [$controller, 'store'])->name('store')->middleware('can:invoice-atb-create');
     Route::get('/{invoiceAtb}/edit', [$controller, 'edit'])->name('edit')->middleware('can:invoice-atb-update');
     Route::put('/{invoiceAtb}', [$controller, 'update'])->name('update')->middleware('can:invoice-atb-update');

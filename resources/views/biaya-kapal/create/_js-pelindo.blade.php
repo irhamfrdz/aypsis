@@ -2,9 +2,9 @@
     const pelindoBarangOptions = @json($pelindoBarangOptions);
     const pelindoKebersihanOptions = @json($pelindoKebersihanOptions);
     const pelindoPalkaOptions = @json($pelindoPalkaOptions);
-    const pelindoJumlahUrl = @json(route('biaya-kapal.pelindo-jumlah'));
-    const pelindoPenumpukanUrl = @json(route('biaya-kapal.pelindo-penumpukan'));
-    const pelindoRcUrl = @json(route('biaya-kapal.pelindo-rc'));
+    const pelindoJumlahUrl = @json($invoicePelindoJumlahUrl ?? route('biaya-kapal.pelindo-jumlah'));
+    const pelindoPenumpukanUrl = @json($invoicePelindoPenumpukanUrl ?? route('biaya-kapal.pelindo-penumpukan'));
+    const pelindoRcUrl = @json($invoicePelindoRcUrl ?? route('biaya-kapal.pelindo-rc'));
     const pelindoWrapper = document.getElementById('pelindo_wrapper');
     const pelindoSectionsContainer = document.getElementById('pelindo_sections_container');
     const pelindoCountCache = new Map();

@@ -12,6 +12,24 @@ use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_pelindo_uses_server_quote_instead_of_submitted_invoice_price(): void
+    {
+        $this->mock(\App\Http\Controllers\BiayaKapalController::class, function ($mock) {
+            $mock->shouldReceive('preparePelindoSections')->once()
+                ->withArgs(fn ($request, $input, $force) => $force === true && $input['pelindo_biaya_admin_nota'] === '10000')
+                ->andReturn([['nominal' => '125000.00', 'nama_kapal' => ['TEST']], [['biaya' => '100000.00']]]);
+        });
+        $request = Request::create('/invoice-atb', 'POST', [
+            'pelindo_sections' => [['kapal' => 'TEST']],
+            'pelindo_biaya_admin_nota' => '10.000',
+            'items' => [['harga_satuan' => 1]],
+        ]);
+        $controller = new InvoiceAtbController(app(CoaTransactionService::class));
+        (new \ReflectionMethod($controller, 'preparePelindoInvoice'))->invoke($controller, $request);
+        $this->assertSame('125000.00', $request->input('items.0.harga_satuan'));
+        $this->assertSame('100000.00', $request->attributes->get('pelindo_data')['details'][0]['biaya']);
+    }
+
     public function test_create_starts_with_cost_cards_and_invalid_values_cannot_skip_selection(): void
     {
         $controller = new InvoiceAtbController(app(CoaTransactionService::class));
@@ -24,6 +42,9 @@ class InvoiceAtbCostSelectionTest extends TestCase
 
     public function test_each_cost_card_opens_form_with_selected_cost(): void
     {
+        $this->mock(\App\Http\Controllers\BiayaKapalController::class, function ($mock) {
+            $mock->shouldReceive('pelindoFormData')->once()->andReturn([]);
+        });
         Schema::create('akun_coa', function (Blueprint $table) {
             $table->id();
             $table->string('tipe_akun');

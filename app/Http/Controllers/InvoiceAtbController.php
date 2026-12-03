@@ -45,6 +45,7 @@ class InvoiceAtbController extends Controller
             'invoice' => new InvoiceAtb(['jenis_biaya' => $jenisBiaya]),
             'akunKas' => $this->cashAccounts(),
             'akunLawan' => Coa::orderBy('nomor_akun')->get(),
+            ...$this->pelindoViewData(new InvoiceAtb(['jenis_biaya' => $jenisBiaya])),
         ]);
     }
 
@@ -84,6 +85,7 @@ class InvoiceAtbController extends Controller
             'invoice' => $invoiceAtb,
             'akunKas' => $this->cashAccounts(),
             'akunLawan' => Coa::orderBy('nomor_akun')->get(),
+            ...$this->pelindoViewData($invoiceAtb),
         ]);
     }
 
@@ -135,8 +137,53 @@ class InvoiceAtbController extends Controller
         return view('invoice-atb.print', ['invoice' => $invoiceAtb]);
     }
 
+    private function pelindoViewData(InvoiceAtb $invoice): array
+    {
+        if ($invoice->jenis_biaya !== 'pelindo') {
+            return [];
+        }
+        $saved = $invoice->pelindo_data ?? [];
+        return [
+            ...app(BiayaKapalController::class)->pelindoFormData(),
+            'pelindoSections' => $saved['input']['pelindo_sections'] ?? [],
+            'pelindoAdjustment' => $saved['calculated']['adjustment'] ?? 0,
+            'biayaKapal' => (object) ($saved['calculated'] ?? []),
+            'invoicePelindoJumlahUrl' => route('invoice-atb.pelindo-jumlah'),
+            'invoicePelindoPenumpukanUrl' => route('invoice-atb.pelindo-penumpukan'),
+            'invoicePelindoRcUrl' => route('invoice-atb.pelindo-rc'),
+        ];
+    }
+
+    private function preparePelindoInvoice(Request $request): void
+    {
+        foreach (['pelindo_biaya_admin_nota', 'pelindo_adjustment'] as $field) {
+            if (is_string($request->input($field))) {
+                $request->merge([$field => str_replace('.', '', $request->input($field))]);
+            }
+        }
+        $input = $request->validate([
+            'pelindo_sections' => ['required', 'array', 'min:1'],
+            'pelindo_biaya_admin_nota' => ['nullable', 'integer', 'between:0,9999999999999'],
+            'pelindo_adjustment' => ['nullable', 'integer', 'between:-9999999999999,9999999999999'],
+            'pelindo_ppn_active' => ['nullable', 'boolean'],
+            'pelindo_jumlah_palka' => ['nullable', 'integer', 'min:0', 'max:4294967295'],
+        ]);
+        [$calculated, $details] = app(BiayaKapalController::class)->preparePelindoSections(
+            $request, ['jenis_biaya' => 'pelindo', ...$input], true
+        );
+        $request->attributes->set('pelindo_data', ['input' => $input, 'calculated' => $calculated, 'details' => $details]);
+        // Never trust a submitted price: use the same server quote as Biaya Kapal.
+        $request->merge(['items' => [[
+            'uraian' => 'Tagihan Pelindo - '.implode(', ', $calculated['nama_kapal']),
+            'jumlah' => 1, 'satuan' => 'Tagihan', 'harga_satuan' => $calculated['nominal'],
+        ]]]);
+    }
+
     private function validated(Request $request): array
     {
+        if ($request->input('jenis_biaya') === 'pelindo') {
+            $this->preparePelindoInvoice($request);
+        }
         $data = $request->validate([
             'jenis_biaya' => [$request->isMethod('post') ? 'required' : 'nullable', Rule::in(array_keys(InvoiceAtb::JENIS_BIAYA))],
             'tanggal_transaksi' => ['required', 'date'],
@@ -157,6 +204,8 @@ class InvoiceAtbController extends Controller
         if (! $this->cashAccounts()->contains('id', (int) $data['akun_kas_id'])) {
             throw ValidationException::withMessages(['akun_kas_id' => 'Pilih akun Kas/Bank bertipe Aset.']);
         }
+
+        $data['pelindo_data'] = $request->input('jenis_biaya') === 'pelindo' ? $request->attributes->get('pelindo_data') : null;
 
         return $data;
     }

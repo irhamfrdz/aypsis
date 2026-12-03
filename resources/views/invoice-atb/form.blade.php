@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @php($editing = $invoice->exists)
+@php($isPelindo = $invoice->jenis_biaya === 'pelindo')
 @section('title', ($editing ? 'Ubah' : 'Tambah').' Invoice ATB')
 
 @section('content')
@@ -26,8 +27,9 @@
             @if($editing)
                 <label for="jenis_biaya" class="mb-1 block text-sm font-medium">Jenis Biaya</label>
                 <select id="jenis_biaya" name="jenis_biaya" class="w-full rounded border-gray-300 text-sm">
-                    <option value="">Belum ditentukan</option>
+                    @unless($isPelindo)<option value="">Belum ditentukan</option>@endunless
                     @foreach(\App\Models\InvoiceAtb::JENIS_BIAYA as $key => $label)
+                        @continue(($key === 'pelindo') !== $isPelindo)
                         <option value="{{ $key }}" @selected(old('jenis_biaya', $invoice->jenis_biaya) === $key)>{{ $label }}</option>
                     @endforeach
                 </select>
@@ -87,6 +89,10 @@
         </div>
         <p class="mt-3 text-xs text-gray-500">Status Draft tidak membuat jurnal COA. Saat Terbit, kas masuk mendebit akun kas; kas keluar mengkredit akun kas.</p>
 
+        @if($isPelindo)
+            @include('biaya-kapal.create._section-pelindo')
+            <input id="pelindo_nominal" type="hidden">
+        @else
         <div class="mt-7 flex items-center justify-between gap-2">
             <h2 class="text-lg font-semibold">Rincian Invoice</h2>
             <button id="add-item" type="button" class="rounded border border-pink-600 px-3 py-2 text-sm text-pink-700 hover:bg-pink-50">Tambah Rincian</button>
@@ -103,6 +109,7 @@
             @endforeach
         </div>
         <div class="mt-3 text-right text-sm font-semibold">Perkiraan total: <span id="estimated-total">Rp 0,00</span></div>
+        @endif
         <div class="mt-5">
             <label for="catatan" class="mb-1 block text-sm font-medium">Catatan</label>
             <textarea id="catatan" name="catatan" rows="3" class="w-full rounded border-gray-300 text-sm">{{ old('catatan', $invoice->catatan) }}</textarea>
@@ -114,6 +121,7 @@
     </form>
 </div>
 
+@if(!$isPelindo)
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const items = document.getElementById('items');
@@ -152,4 +160,16 @@ document.addEventListener('DOMContentLoaded', () => {
     updateTotal();
 });
 </script>
+@else
+<script>
+    const selectedJenisBiaya = { nama: 'Tagihan Pelindo' };
+    const jenisBiayaSelect = document.createElement('select');
+    jenisBiayaSelect.add(new Option('Pelindo', 'pelindo', true, true));
+    const nominalInput = document.getElementById('pelindo_nominal');
+    const wrapper = document.getElementById('pelindo_wrapper');
+    wrapper.classList.remove('hidden');
+    wrapper.querySelectorAll('input, select').forEach(input => input.disabled = false);
+    @include('biaya-kapal.create._js-pelindo')
+</script>
+@endif
 @endsection

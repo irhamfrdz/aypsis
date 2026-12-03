@@ -147,9 +147,9 @@ class BiayaKapalController extends Controller
         }
     }
 
-    private function preparePelindoSections(Request $request, array $validated): array
+    public function preparePelindoSections(Request $request, array $validated, bool $forcePelindo = false): array
     {
-        $isTagihanPelindo = KlasifikasiBiaya::where('kode', $validated['jenis_biaya'])
+        $isTagihanPelindo = $forcePelindo || KlasifikasiBiaya::where('kode', $validated['jenis_biaya'])
             ->whereRaw('LOWER(nama) LIKE ?', ['%tagihan pelindo%'])
             ->exists();
 
@@ -485,7 +485,7 @@ class BiayaKapalController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function pelindoFormData(): array
     {
         $pelindoBarangOptions = PricelistPelindo::aktif()
             ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?, ?)', ['masa 1', 'masa 1b', 'masa 2'])
@@ -536,6 +536,13 @@ class BiayaKapalController extends Controller
             ->values();
 
         $pelindoManifestVoyages = $this->pelindoManifestVoyages();
+
+        return compact('pelindoBarangOptions', 'pelindoJenisTagihanOptions', 'pelindoLokasiOptions', 'pelindoKebersihanOptions', 'pelindoPalkaOptions', 'pelindoManifestVoyages');
+    }
+
+    public function create()
+    {
+        extract($this->pelindoFormData());
 
         // Get list of ships for dropdown
         $kapals = MasterKapal::where('status', 'aktif')
