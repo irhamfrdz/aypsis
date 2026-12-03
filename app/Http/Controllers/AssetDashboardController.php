@@ -16,13 +16,30 @@ class AssetDashboardController extends Controller
         $thirtyDaysLater = $today->copy()->addDays(30);
 
         // ASURANSI - tanggal_jatuh_tempo_asuransi
-        $asuransiExpiring = Mobil::whereNotNull('tanggal_jatuh_tempo_asuransi')
+        // Buntut tidak termasuk aset yang dipantau asuransinya.
+        $asuransiAssets = Mobil::where(function ($query) {
+            $query->whereNull('jenis')
+                ->orWhereRaw('UPPER(TRIM(jenis)) NOT LIKE ?', ['%BUNTUT%']);
+        });
+
+        $insuranceVehicles = (clone $asuransiAssets)->orderBy('nomor_polisi')->get()
+            ->groupBy(function ($mobil) {
+                $name = strtolower(trim($mobil->asuransi ?? ''));
+
+                if ($name === '' || $name === '-') {
+                    return 'unknown';
+                }
+
+                return str_contains($name, 'tidak') ? 'uninsured' : 'insured';
+            });
+
+        $asuransiExpiring = (clone $asuransiAssets)->whereNotNull('tanggal_jatuh_tempo_asuransi')
             ->whereDate('tanggal_jatuh_tempo_asuransi', '>=', $today)
             ->whereDate('tanggal_jatuh_tempo_asuransi', '<=', $thirtyDaysLater)
             ->orderBy('tanggal_jatuh_tempo_asuransi', 'asc')
             ->get();
 
-        $asuransiExpired = Mobil::whereNotNull('tanggal_jatuh_tempo_asuransi')
+        $asuransiExpired = (clone $asuransiAssets)->whereNotNull('tanggal_jatuh_tempo_asuransi')
             ->whereDate('tanggal_jatuh_tempo_asuransi', '<', $today)
             ->orderBy('tanggal_jatuh_tempo_asuransi', 'desc')
             ->get();
@@ -66,10 +83,13 @@ class AssetDashboardController extends Controller
         // Statistics for each type
         $stats = [
             'asuransi' => [
-                'total_assets' => Mobil::whereNotNull('tanggal_jatuh_tempo_asuransi')->count(),
+                'total_assets' => $insuranceVehicles->get('insured', collect())->count(),
                 'expiring_soon' => $asuransiExpiring->count(),
                 'expired' => $asuransiExpired->count(),
-                'no_date' => Mobil::whereNull('tanggal_jatuh_tempo_asuransi')->count(),
+                'no_date' => (clone $asuransiAssets)->whereNull('tanggal_jatuh_tempo_asuransi')->count(),
+                'insured' => $insuranceVehicles->get('insured', collect())->count(),
+                'uninsured' => $insuranceVehicles->get('uninsured', collect())->count(),
+                'unknown' => $insuranceVehicles->get('unknown', collect())->count(),
             ],
             'plat' => [
                 'total_assets' => Mobil::whereNotNull('pajak_stnk')->count(),
@@ -106,6 +126,6 @@ class AssetDashboardController extends Controller
             'pajak' => $pajakExpired,
         ];
 
-        return view('dashboards.asset-expiry', compact('expiringAssets', 'expiredAssets', 'stats'));
+        return view('dashboards.asset-expiry', compact('expiringAssets', 'expiredAssets', 'stats', 'insuranceVehicles'));
     }
 }

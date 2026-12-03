@@ -46,6 +46,11 @@
                     </svg>
                 </div>
             </div>
+            <div id="insurance-breakdown" class="mt-3 space-y-1 text-sm">
+                <p class="text-green-700">Diasuransikan: <strong>{{ $stats['asuransi']['insured'] }}</strong></p>
+                <p class="text-red-700">Tidak diasuransikan: <strong>{{ $stats['asuransi']['uninsured'] }}</strong></p>
+                <p class="text-gray-600">Belum ada keterangan: <strong>{{ $stats['asuransi']['unknown'] }}</strong></p>
+            </div>
         </div>
 
         <!-- Expiring Soon Card -->
@@ -547,6 +552,7 @@ function switchTab(tabName) {
 
     // Update statistics cards counts
     document.getElementById('total-assets-count').textContent = statsData[tabName].total_assets;
+    document.getElementById('insurance-breakdown').classList.toggle('hidden', tabName !== 'asuransi');
     document.getElementById('expiring-count').textContent = statsData[tabName].expiring_soon;
     document.getElementById('expired-count').textContent = statsData[tabName].expired;
     document.getElementById('nodate-count').textContent = statsData[tabName].no_date;
