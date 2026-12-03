@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class InvoiceAtbItem extends Model
 {
-    protected $fillable = ['uraian', 'jumlah', 'satuan', 'harga_satuan', 'subtotal'];
+    protected $fillable = ['karyawan_id', 'uraian', 'jumlah', 'satuan', 'harga_satuan', 'subtotal'];
 
     protected $casts = [
         'jumlah' => 'decimal:2',

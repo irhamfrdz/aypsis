@@ -65,6 +65,8 @@
             <input id="pelindo_nominal" type="hidden">
         @elseif($invoice->jenis_biaya === 'buruh')
             @include('invoice-atb._buruh-items')
+        @elseif($invoice->jenis_biaya === 'gaji_karyawan')
+            @include('invoice-atb._salary-items')
         @else
         <div class="mt-7 flex items-center justify-between gap-2">
             <h2 class="text-lg font-semibold">Rincian Invoice</h2>
@@ -94,7 +96,7 @@
     </form>
 </div>
 
-@if(!$isPelindo && $invoice->jenis_biaya !== 'buruh')
+@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'gaji_karyawan']))
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const items = document.getElementById('items');
