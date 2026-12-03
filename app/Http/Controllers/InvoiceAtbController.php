@@ -118,23 +118,55 @@ class InvoiceAtbController extends Controller
         return view('invoice-atb.print', ['invoice' => $invoiceAtb]);
     }
 
+    private function normalizeBuruhShip(string $value): string
+    {
+        return str_replace('  ', ' ', strtoupper(trim(str_replace('.', '', $value))));
+    }
+
+    private function normalizeBuruhContainer(string $value): string
+    {
+        return strtoupper(str_replace([' ', '-'], '', trim($value)));
+    }
+
+    private function buruhManifestQuery(string $ship, string $voyage)
+    {
+        return Manifest::query()
+            ->whereRaw("UPPER(TRIM(REPLACE(REPLACE(nama_kapal, '.', ''), '  ', ' '))) = ?", [$this->normalizeBuruhShip($ship)])
+            ->whereRaw('UPPER(TRIM(no_voyage)) = ?', [strtoupper(trim($voyage))]);
+    }
+
+    private function buruhContainerOptions(string $ship, string $voyage)
+    {
+        return $this->buruhManifestQuery($ship, $voyage)->whereNotNull('nomor_kontainer')
+            ->pluck('nomor_kontainer')->map(fn ($value) => $this->normalizeBuruhContainer($value))
+            ->reject(fn ($value) => in_array($value, ['', '-', 'CARGO'], true))->unique()->sort()->values();
+    }
+
     public function buruhContainers(Request $request)
     {
         $data = $request->validate(['nama_kapal' => 'required|string|max:255', 'no_voyage' => 'required|string|max:255']);
-        return response()->json(Manifest::where('nama_kapal', $data['nama_kapal'])->where('no_voyage', $data['no_voyage'])
-            ->whereNotNull('nomor_kontainer')->where('nomor_kontainer', '!=', '')
-            ->select('nomor_kontainer')->distinct()->orderBy('nomor_kontainer')->pluck('nomor_kontainer'));
+        return response()->json($this->buruhContainerOptions($data['nama_kapal'], $data['no_voyage']));
     }
 
     private function prepareBuruhInvoice(Request $request): void
     {
+        $rows = $request->input('items');
+        if (is_array($rows)) {
+            foreach ($rows as &$row) {
+                if (is_array($row) && is_string($row['nomor_kontainer'] ?? null)) {
+                    $row['nomor_kontainer'] = $this->normalizeBuruhContainer($row['nomor_kontainer']);
+                }
+            }
+            unset($row);
+            $request->merge(['items' => $rows]);
+        }
         $input = $request->validate([
             'nama_kapal' => 'required|string|max:255', 'no_voyage' => 'required|string|max:255',
             'items' => 'required|array|min:1|max:50',
             'items.*.nomor_kontainer' => 'required|string|max:255|distinct',
             'items.*.harga_satuan' => 'required|numeric|min:0|max:999999999999.99|decimal:0,2',
         ]);
-        $allowed = Manifest::where('nama_kapal', $input['nama_kapal'])->where('no_voyage', $input['no_voyage'])->pluck('nomor_kontainer')->all();
+        $allowed = $this->buruhContainerOptions($input['nama_kapal'], $input['no_voyage'])->all();
         foreach ($input['items'] as $index => $item) {
             if (! in_array($item['nomor_kontainer'], $allowed, true)) {
                 throw ValidationException::withMessages(["items.$index.nomor_kontainer" => 'Kontainer tidak berada pada kapal dan voyage yang dipilih.']);
@@ -150,7 +182,9 @@ class InvoiceAtbController extends Controller
         return Manifest::query()->select('nama_kapal', 'no_voyage')
             ->whereNotNull('nama_kapal')->where('nama_kapal', '!=', '')
             ->whereNotNull('no_voyage')->where('no_voyage', '!=', '')
-            ->distinct()->orderBy('nama_kapal')->orderByDesc('no_voyage')->get();
+            ->distinct()->orderBy('nama_kapal')->orderByDesc('no_voyage')->get()
+            ->map(fn ($row) => (object) ['nama_kapal' => $this->normalizeBuruhShip($row->nama_kapal), 'no_voyage' => strtoupper(trim($row->no_voyage))])
+            ->unique(fn ($row) => $row->nama_kapal.'|'.$row->no_voyage)->values();
     }
 
     private function pelindoViewData(InvoiceAtb $invoice): array
@@ -218,11 +252,11 @@ class InvoiceAtbController extends Controller
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0', 'max:999999999999.99', 'decimal:0,2'],
         ]);
 
-        if (($data['jenis_biaya'] ?? null) === 'buruh' && ! Manifest::where('nama_kapal', $data['nama_kapal'])->where('no_voyage', $data['no_voyage'])->exists()) {
+        if (($data['jenis_biaya'] ?? null) === 'buruh' && ! $this->buruhManifestQuery($data['nama_kapal'], $data['no_voyage'])->exists()) {
             throw ValidationException::withMessages(['no_voyage' => 'Pilih voyage yang sesuai dengan kapal pada manifest.']);
         }
-        $data['nama_kapal'] = $data['nama_kapal'] ?? null;
-        $data['no_voyage'] = $data['no_voyage'] ?? null;
+        $data['nama_kapal'] = isset($data['nama_kapal']) ? $this->normalizeBuruhShip($data['nama_kapal']) : null;
+        $data['no_voyage'] = isset($data['no_voyage']) ? strtoupper(trim($data['no_voyage'])) : null;
         $data['status'] = 'terbit';
         $data['pelindo_data'] = $request->input('jenis_biaya') === 'pelindo' ? $request->attributes->get('pelindo_data') : null;
 

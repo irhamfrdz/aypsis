@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const select = row.querySelector('select');
         select.add(new Option('Pilih kontainer', ''));
         options.forEach(value => select.add(new Option(value, value)));
-        const previous = saved.nomor_kontainer || saved.uraian || '';
+        const previous = String(saved.nomor_kontainer || saved.uraian || '').replace(/[ -]/g, '').trim().toUpperCase();
         if (previous && !options.includes(previous)) select.add(new Option(previous + ' (tidak tersedia)', previous));
         select.value = previous;
         select.setCustomValidity(previous && !options.includes(previous) ? 'Pilih kontainer yang tersedia pada voyage ini.' : '');

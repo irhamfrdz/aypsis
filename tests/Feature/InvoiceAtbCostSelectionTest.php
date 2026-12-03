@@ -19,17 +19,26 @@ class InvoiceAtbCostSelectionTest extends TestCase
         });
         try {
             \Illuminate\Support\Facades\DB::table('manifests')->insert([
-                ['nama_kapal' => 'TEST', 'no_voyage' => 'V1', 'nomor_kontainer' => 'ABCD1234567'],
+                ['nama_kapal' => 'T.E.S.T', 'no_voyage' => ' v1 ', 'nomor_kontainer' => 'abcd 123-4567'],
                 ['nama_kapal' => 'TEST', 'no_voyage' => 'V2', 'nomor_kontainer' => 'OTHER123456'],
             ]);
             $controller = new InvoiceAtbController;
             $method = new \ReflectionMethod($controller, 'prepareBuruhInvoice');
             $request = Request::create('/', 'POST', ['nama_kapal' => 'TEST', 'no_voyage' => 'V1',
-                'items' => [['nomor_kontainer' => 'ABCD1234567', 'harga_satuan' => '250000', 'jumlah' => 99]],
+                'items' => [['nomor_kontainer' => 'ab cd-1234567', 'harga_satuan' => '250000', 'jumlah' => 99]],
             ]);
             $method->invoke($controller, $request);
             $this->assertSame(1, $request->input('items.0.jumlah'));
             $this->assertSame('ABCD1234567', $request->input('items.0.uraian'));
+            $options = $controller->buruhContainers(Request::create('/', 'GET', ['nama_kapal' => 'test', 'no_voyage' => 'v1']));
+            $this->assertSame(['ABCD1234567'], $options->getData(true));
+            $request->merge(['items' => [['nomor_kontainer' => 'ABCD1234567', 'harga_satuan' => 100], ['nomor_kontainer' => 'abcd 123-4567', 'harga_satuan' => 100]]]);
+            try {
+                $method->invoke($controller, $request);
+                $this->fail('Duplicate normalized containers must be rejected.');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->assertArrayHasKey('items.1.nomor_kontainer', $e->errors());
+            }
             $request->merge(['items' => [['nomor_kontainer' => 'OTHER123456', 'harga_satuan' => 100]]]);
             try {
                 $method->invoke($controller, $request);

@@ -4,7 +4,7 @@
         <select id="buruh-kapal" name="nama_kapal" required class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-pink-500 focus:ring-2 focus:ring-pink-200">
             <option value="">Pilih kapal</option>
             @foreach($buruhVoyages->pluck('nama_kapal')->unique() as $kapal)
-                <option value="{{ $kapal }}" @selected(old('nama_kapal', $invoice->nama_kapal) === $kapal)>{{ $kapal }}</option>
+                <option value="{{ $kapal }}" @selected(str_replace('  ', ' ', strtoupper(trim(str_replace('.', '', old('nama_kapal', $invoice->nama_kapal) ?? '')))) === $kapal)>{{ $kapal }}</option>
             @endforeach
         </select>
     </div>
@@ -24,6 +24,6 @@
         voyage.value = previous;
     };
     ship.addEventListener('change', () => update());
-    update(@json(old('no_voyage', $invoice->no_voyage)));
+    update(@json(strtoupper(trim(old('no_voyage', $invoice->no_voyage) ?? ''))));
 })();
 </script>
