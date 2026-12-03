@@ -12,6 +12,36 @@ use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_labor_container_must_match_ship_and_voyage_and_quantity_is_one(): void
+    {
+        Schema::create('manifests', function (Blueprint $table) {
+            $table->id(); $table->string('nama_kapal'); $table->string('no_voyage'); $table->string('nomor_kontainer');
+        });
+        try {
+            \Illuminate\Support\Facades\DB::table('manifests')->insert([
+                ['nama_kapal' => 'TEST', 'no_voyage' => 'V1', 'nomor_kontainer' => 'ABCD1234567'],
+                ['nama_kapal' => 'TEST', 'no_voyage' => 'V2', 'nomor_kontainer' => 'OTHER123456'],
+            ]);
+            $controller = new InvoiceAtbController;
+            $method = new \ReflectionMethod($controller, 'prepareBuruhInvoice');
+            $request = Request::create('/', 'POST', ['nama_kapal' => 'TEST', 'no_voyage' => 'V1',
+                'items' => [['nomor_kontainer' => 'ABCD1234567', 'harga_satuan' => '250000', 'jumlah' => 99]],
+            ]);
+            $method->invoke($controller, $request);
+            $this->assertSame(1, $request->input('items.0.jumlah'));
+            $this->assertSame('ABCD1234567', $request->input('items.0.uraian'));
+            $request->merge(['items' => [['nomor_kontainer' => 'OTHER123456', 'harga_satuan' => 100]]]);
+            try {
+                $method->invoke($controller, $request);
+                $this->fail('Container from another voyage must be rejected.');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->assertArrayHasKey('items.0.nomor_kontainer', $e->errors());
+            }
+        } finally {
+            Schema::dropIfExists('manifests');
+        }
+    }
+
     public function test_invoice_validates_without_accounts_and_ignores_submitted_account_fields(): void
     {
         $request = Request::create('/invoice-atb', 'POST', [

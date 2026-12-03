@@ -118,6 +118,33 @@ class InvoiceAtbController extends Controller
         return view('invoice-atb.print', ['invoice' => $invoiceAtb]);
     }
 
+    public function buruhContainers(Request $request)
+    {
+        $data = $request->validate(['nama_kapal' => 'required|string|max:255', 'no_voyage' => 'required|string|max:255']);
+        return response()->json(Manifest::where('nama_kapal', $data['nama_kapal'])->where('no_voyage', $data['no_voyage'])
+            ->whereNotNull('nomor_kontainer')->where('nomor_kontainer', '!=', '')
+            ->select('nomor_kontainer')->distinct()->orderBy('nomor_kontainer')->pluck('nomor_kontainer'));
+    }
+
+    private function prepareBuruhInvoice(Request $request): void
+    {
+        $input = $request->validate([
+            'nama_kapal' => 'required|string|max:255', 'no_voyage' => 'required|string|max:255',
+            'items' => 'required|array|min:1|max:50',
+            'items.*.nomor_kontainer' => 'required|string|max:255|distinct',
+            'items.*.harga_satuan' => 'required|numeric|min:0|max:999999999999.99|decimal:0,2',
+        ]);
+        $allowed = Manifest::where('nama_kapal', $input['nama_kapal'])->where('no_voyage', $input['no_voyage'])->pluck('nomor_kontainer')->all();
+        foreach ($input['items'] as $index => $item) {
+            if (! in_array($item['nomor_kontainer'], $allowed, true)) {
+                throw ValidationException::withMessages(["items.$index.nomor_kontainer" => 'Kontainer tidak berada pada kapal dan voyage yang dipilih.']);
+            }
+        }
+        $request->merge(['items' => array_map(fn ($item) => [
+            'uraian' => $item['nomor_kontainer'], 'jumlah' => 1, 'satuan' => 'Kontainer', 'harga_satuan' => $item['harga_satuan'],
+        ], $input['items'])]);
+    }
+
     private function buruhVoyages()
     {
         return Manifest::query()->select('nama_kapal', 'no_voyage')
@@ -170,6 +197,9 @@ class InvoiceAtbController extends Controller
 
     private function validated(Request $request): array
     {
+        if ($request->input('jenis_biaya') === 'buruh') {
+            $this->prepareBuruhInvoice($request);
+        }
         if ($request->input('jenis_biaya') === 'pelindo') {
             $this->preparePelindoInvoice($request);
         }

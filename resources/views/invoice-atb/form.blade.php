@@ -63,6 +63,8 @@
         @if($isPelindo)
             @include('biaya-kapal.create._section-pelindo')
             <input id="pelindo_nominal" type="hidden">
+        @elseif($invoice->jenis_biaya === 'buruh')
+            @include('invoice-atb._buruh-items')
         @else
         <div class="mt-7 flex items-center justify-between gap-2">
             <h2 class="text-lg font-semibold">Rincian Invoice</h2>
@@ -92,7 +94,7 @@
     </form>
 </div>
 
-@if(!$isPelindo)
+@if(!$isPelindo && $invoice->jenis_biaya !== 'buruh')
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const items = document.getElementById('items');
@@ -131,7 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateTotal();
 });
 </script>
-@else
+@elseif($isPelindo)
 <script>
     const selectedJenisBiaya = { nama: 'Tagihan Pelindo' };
     const jenisBiayaSelect = document.createElement('select');
