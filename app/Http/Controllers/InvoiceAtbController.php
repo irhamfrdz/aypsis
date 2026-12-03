@@ -204,6 +204,7 @@ class InvoiceAtbController extends Controller
             ...app(BiayaKapalController::class)->pelindoFormData(),
             'pelindoSections' => $saved['input']['pelindo_sections'] ?? [],
             'pelindoAdjustment' => $saved['calculated']['adjustment'] ?? 0,
+            'pelindoDefaultLokasi' => 'Tanjung Pinang',
             'biayaKapal' => (object) ($saved['calculated'] ?? []),
             'invoicePelindoJumlahUrl' => route('invoice-atb.pelindo-jumlah'),
             'invoicePelindoPenumpukanUrl' => route('invoice-atb.pelindo-penumpukan'),
