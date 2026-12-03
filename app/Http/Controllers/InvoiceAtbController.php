@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\InvoiceAtb;
-use App\Models\Karyawan;
+use App\Models\KaryawanTidakTetap;
 use App\Models\Manifest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,7 +41,7 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => new InvoiceAtb(['jenis_biaya' => $jenisBiaya]),
-            'karyawanOptions' => $jenisBiaya === 'gaji_karyawan' ? Karyawan::orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']) : collect(),
+            'karyawanOptions' => $jenisBiaya === 'gaji_karyawan' ? KaryawanTidakTetap::orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']) : collect(),
             'buruhVoyages' => $jenisBiaya === 'buruh' ? $this->buruhVoyages() : collect(),
             ...$this->pelindoViewData(new InvoiceAtb(['jenis_biaya' => $jenisBiaya])),
         ]);
@@ -78,7 +78,7 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => $invoiceAtb,
-            'karyawanOptions' => $invoiceAtb->jenis_biaya === 'gaji_karyawan' ? Karyawan::orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']) : collect(),
+            'karyawanOptions' => $invoiceAtb->jenis_biaya === 'gaji_karyawan' ? KaryawanTidakTetap::orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']) : collect(),
             'buruhVoyages' => $this->buruhVoyages(),
             ...$this->pelindoViewData($invoiceAtb),
         ]);
@@ -236,13 +236,13 @@ class InvoiceAtbController extends Controller
     {
         $input = $request->validate([
             'items' => 'required|array|min:1|max:50',
-            'items.*.karyawan_id' => 'required|integer|distinct|exists:karyawans,id',
+            'items.*.karyawan_tidak_tetap_id' => 'required|integer|distinct|exists:karyawan_tidak_tetaps,id',
             'items.*.harga_satuan' => 'required|numeric|min:0.01|max:999999999999.99|decimal:0,2',
         ]);
-        $employees = Karyawan::whereIn('id', array_column($input['items'], 'karyawan_id'))->get()->keyBy('id');
+        $employees = KaryawanTidakTetap::whereIn('id', array_column($input['items'], 'karyawan_tidak_tetap_id'))->get()->keyBy('id');
         $request->merge(['items' => array_map(fn ($item) => [
-            'karyawan_id' => (int) $item['karyawan_id'],
-            'uraian' => $employees[$item['karyawan_id']]->nama_lengkap,
+            'karyawan_tidak_tetap_id' => (int) $item['karyawan_tidak_tetap_id'],
+            'uraian' => $employees[$item['karyawan_tidak_tetap_id']]->nama_lengkap,
             'jumlah' => 1, 'satuan' => 'Karyawan', 'harga_satuan' => $item['harga_satuan'],
         ], $input['items'])]);
     }
@@ -267,7 +267,7 @@ class InvoiceAtbController extends Controller
             'referensi' => ['nullable', 'string', 'max:255'],
             'catatan' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
-            'items.*.karyawan_id' => ['exclude_unless:jenis_biaya,gaji_karyawan', 'required', 'integer', 'distinct', 'exists:karyawans,id'],
+            'items.*.karyawan_tidak_tetap_id' => ['exclude_unless:jenis_biaya,gaji_karyawan', 'required', 'integer', 'distinct', 'exists:karyawan_tidak_tetaps,id'],
             'items.*.uraian' => ['required', 'string', 'max:255'],
             'items.*.jumlah' => ['required', 'numeric', 'min:0.01', 'max:9999999999.99', 'decimal:0,2'],
             'items.*.satuan' => ['nullable', 'string', 'max:50'],

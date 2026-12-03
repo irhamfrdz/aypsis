@@ -14,32 +14,32 @@ class InvoiceAtbCostSelectionTest extends TestCase
 {
     public function test_salary_uses_employee_name_and_rejects_duplicate_employees(): void
     {
-        Schema::create('karyawans', function (Blueprint $table) {
+        Schema::create('karyawan_tidak_tetaps', function (Blueprint $table) {
             $table->id(); $table->string('nama_lengkap');
         });
         try {
-            \Illuminate\Support\Facades\DB::table('karyawans')->insert(['id' => 1, 'nama_lengkap' => 'Karyawan Test']);
+            \Illuminate\Support\Facades\DB::table('karyawan_tidak_tetaps')->insert(['id' => 1, 'nama_lengkap' => 'Karyawan Test']);
             $request = Request::create('/', 'POST', ['items' => [
-                ['karyawan_id' => 1, 'harga_satuan' => '5000000', 'jumlah' => 10, 'uraian' => 'Nama palsu'],
+                ['karyawan_tidak_tetap_id' => 1, 'harga_satuan' => '5000000', 'jumlah' => 10, 'uraian' => 'Nama palsu'],
             ]]);
             $controller = new InvoiceAtbController;
             $method = new \ReflectionMethod($controller, 'prepareSalaryInvoice');
             $method->invoke($controller, $request);
             $this->assertSame('Karyawan Test', $request->input('items.0.uraian'));
             $this->assertSame(1, $request->input('items.0.jumlah'));
-            $this->assertSame(1, $request->input('items.0.karyawan_id'));
+            $this->assertSame(1, $request->input('items.0.karyawan_tidak_tetap_id'));
             $request->merge(['items' => [
-                ['karyawan_id' => 1, 'harga_satuan' => 100],
-                ['karyawan_id' => 1, 'harga_satuan' => 200],
+                ['karyawan_tidak_tetap_id' => 1, 'harga_satuan' => 100],
+                ['karyawan_tidak_tetap_id' => 1, 'harga_satuan' => 200],
             ]]);
             try {
                 $method->invoke($controller, $request);
                 $this->fail('Duplicate employees must be rejected.');
             } catch (\Illuminate\Validation\ValidationException $e) {
-                $this->assertArrayHasKey('items.1.karyawan_id', $e->errors());
+                $this->assertArrayHasKey('items.1.karyawan_tidak_tetap_id', $e->errors());
             }
         } finally {
-            Schema::dropIfExists('karyawans');
+            Schema::dropIfExists('karyawan_tidak_tetaps');
         }
     }
 
@@ -147,7 +147,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
             $mock->shouldReceive('pelindoFormData')->once()->andReturn([]);
         });
         Schema::create('manifests', function (Blueprint $table) { $table->id(); $table->string('nama_kapal'); $table->string('no_voyage'); });
-        Schema::create('karyawans', function (Blueprint $table) { $table->id(); $table->string('nik'); $table->string('nama_lengkap'); });
+        Schema::create('karyawan_tidak_tetaps', function (Blueprint $table) { $table->id(); $table->string('nik'); $table->string('nama_lengkap'); });
         Schema::create('akun_coa', function (Blueprint $table) {
             $table->id();
             $table->string('tipe_akun');
@@ -163,7 +163,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
                 $this->assertSame($key, $view->getData()['invoice']->jenis_biaya);
             }
         } finally {
-            Schema::dropIfExists('karyawans');
+            Schema::dropIfExists('karyawan_tidak_tetaps');
             Schema::dropIfExists('akun_coa');
             Schema::dropIfExists('manifests');
         }
