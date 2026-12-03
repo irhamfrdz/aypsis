@@ -20,6 +20,16 @@ class MasterDataAbkTest extends TestCase
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
 
+        Schema::create('master_kapals', function (Blueprint $table) {
+            $table->id();
+            $table->softDeletes();
+        });
+        Schema::create('kapal_abk_assignments', function (Blueprint $table) {
+            $table->unsignedBigInteger('karyawan_id');
+            $table->unsignedBigInteger('kapal_id');
+            $table->timestamps();
+        });
+
         Schema::create('karyawans', function (Blueprint $table) {
             $table->id();
             foreach (['nik', 'nama_lengkap', 'divisi', 'pekerjaan', 'cabang'] as $column) {
@@ -52,6 +62,24 @@ class MasterDataAbkTest extends TestCase
 
         $data = $controller->abkIndex(Request::create('/', 'GET', ['show_berhenti' => '1']))->getData();
         $this->assertSame(['003'], $data['karyawans']->pluck('nik')->all());
+    }
+
+    public function test_export_filters_exclude_non_abk_and_preserve_branch_and_status_filters(): void
+    {
+        $controller = new KaryawanController;
+        $filter = new \ReflectionMethod($controller, 'applyKaryawanFilters');
+
+        foreach ([
+            [['abk_only' => 1], ['001', '002']],
+            [['abk_only' => 1, 'show_all' => 1], ['003', '001', '002']],
+            [['abk_only' => 1, 'show_berhenti' => 1], ['003']],
+            [['abk_only' => 1, 'cabang' => 'BATAM'], ['002']],
+            [[], ['001', '002', '004']],
+        ] as [$parameters, $expected]) {
+            $query = \App\Models\Karyawan::query();
+            $filter->invoke($controller, $query, Request::create('/', 'GET', $parameters));
+            $this->assertSame($expected, $query->pluck('nik')->all());
+        }
     }
 
     public function test_abk_permissions_save_and_reload_without_selecting_general_employee_permissions(): void

@@ -79,6 +79,12 @@ class KaryawanController extends Controller
      */
     private function applyKaryawanFilters($query, Request $request)
     {
+        if ($request->boolean('abk_only')) {
+            $query->where(function ($q) {
+                $q->where('divisi', 'ABK')->orWhere('pekerjaan', 'ABK');
+            });
+        }
+
         if ($request->boolean('belum_punya_user')) {
             $query->whereDoesntHave('user');
         }
@@ -154,7 +160,8 @@ class KaryawanController extends Controller
                     ->orWhere('tempat_lahir', 'LIKE', "%{$search}%")
                     ->orWhere('agama', 'LIKE', "%{$search}%")
                     ->orWhere('divisi', 'LIKE', "%{$search}%")
-                    ->orWhere('pekerjaan', 'penempatan', 'LIKE', "%{$search}%")
+                    ->orWhere('pekerjaan', 'LIKE', "%{$search}%")
+                    ->orWhere('penempatan', 'LIKE', "%{$search}%")
                     ->orWhere('status_pajak', 'LIKE', "%{$search}%")
                     ->orWhere('nama_bank', 'LIKE', "%{$search}%")
                     ->orWhere('bank_cabang', 'LIKE', "%{$search}%")
