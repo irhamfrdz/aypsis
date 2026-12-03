@@ -10,8 +10,20 @@ class AttendanceApprovalAccess
 {
     public const PERMISSION_TABLES = ['permohonan_izins', 'cutis', 'persetujuan_absensi_lupas', 'persetujuan_absensi_lemburs'];
 
+    private static function isHrd(User $user): bool
+    {
+        return in_array('HRD', [
+            strtoupper(trim($user->karyawan?->pekerjaan ?? '')),
+            strtoupper(trim($user->karyawan?->divisi ?? '')),
+        ], true);
+    }
+
     public static function scopeEmployee(Builder $query, User $user): Builder
     {
+        if (self::isHrd($user)) {
+            return $query;
+        }
+
         $picId = $user->karyawan?->id;
 
         return $picId === null ? $query->whereRaw('1 = 0') : $query->where('karyawans.pic_absensi_id', $picId);
@@ -21,6 +33,10 @@ class AttendanceApprovalAccess
     {
         abort_unless($user->can('approval-absensi-view'), 403);
         abort_unless(in_array($table, self::PERMISSION_TABLES, true), 422, 'Jenis permohonan tidak valid.');
+        if (!$pendingOnly && self::isHrd($user)) {
+            return DB::table($table)->where('id', $id)->firstOrFail();
+        }
+
         $picId = $user->karyawan?->id;
         abort_if($picId === null, 403);
         $query = DB::table($table)->where('id', $id)->whereExists(function ($query) use ($table, $picId) {
