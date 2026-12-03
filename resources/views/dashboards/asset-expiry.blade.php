@@ -108,6 +108,45 @@
     <!-- Tab Contents -->
     @foreach(['asuransi', 'plat', 'kir', 'pajak'] as $type)
     <div id="content-{{ $type }}" class="tab-content {{ $type !== 'asuransi' ? 'hidden' : '' }}">
+        @if($type === 'asuransi')
+            <details id="insurance-vehicle-details" class="mb-6 rounded-lg border border-gray-200 bg-white p-4" open>
+                <summary class="cursor-pointer font-semibold text-gray-800">Data Kendaraan Berdasarkan Asuransi (Tanpa Buntut)</summary>
+                <p class="mt-2 text-sm text-gray-500">Status berdasarkan keterangan perusahaan asuransi yang tersimpan, termasuk polis yang sudah lewat tempo.</p>
+                @foreach(['insured' => 'Diasuransikan', 'uninsured' => 'Tidak diasuransikan', 'unknown' => 'Belum ada keterangan asuransi'] as $group => $label)
+                    <details class="mt-3 rounded-lg border border-gray-200 p-3">
+                        <summary class="cursor-pointer text-sm font-semibold">{{ $label }} ({{ $insuranceVehicles->get($group, collect())->count() }} kendaraan)</summary>
+                        <div class="mt-3 overflow-x-auto">
+                            <table class="min-w-full text-left text-sm">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="p-2">Kode Asset</th>
+                                        <th class="p-2">Plat</th>
+                                        <th class="p-2">Merek</th>
+                                        <th class="p-2">Jenis</th>
+                                        <th class="p-2">Asuransi</th>
+                                        <th class="p-2">Jatuh Tempo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @forelse($insuranceVehicles->get($group, collect()) as $vehicle)
+                                        <tr class="border-t border-gray-100">
+                                            <td class="p-2">{{ $vehicle->kode_no }}</td>
+                                            <td class="p-2">{{ $vehicle->nomor_polisi ?? '-' }}</td>
+                                            <td class="p-2">{{ $vehicle->merek ?? '-' }}</td>
+                                            <td class="p-2">{{ $vehicle->jenis ?? '-' }}</td>
+                                            <td class="p-2">{{ $vehicle->asuransi ?? '-' }}</td>
+                                            <td class="p-2">{{ $vehicle->tanggal_jatuh_tempo_asuransi?->format('d/m/Y') ?? '-' }}</td>
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="6" class="p-3 text-gray-500">Tidak ada kendaraan.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                @endforeach
+            </details>
+        @endif
         @php
             $typeLabels = [
                 'asuransi' => 'Asuransi',
