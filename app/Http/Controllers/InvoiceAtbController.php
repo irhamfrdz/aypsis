@@ -2,10 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Coa;
-use App\Models\CoaTransaction;
 use App\Models\InvoiceAtb;
-use App\Services\CoaTransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +12,6 @@ use Illuminate\Validation\Rule;
 
 class InvoiceAtbController extends Controller
 {
-    public function __construct(private CoaTransactionService $coaTransactionService) {}
 
     public function index(Request $request)
     {
@@ -43,8 +39,6 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => new InvoiceAtb(['jenis_biaya' => $jenisBiaya]),
-            'akunKas' => $this->cashAccounts(),
-            'akunLawan' => Coa::orderBy('nomor_akun')->get(),
             ...$this->pelindoViewData(new InvoiceAtb(['jenis_biaya' => $jenisBiaya])),
         ]);
     }
@@ -67,9 +61,6 @@ class InvoiceAtbController extends Controller
                 'nomor_invoice' => 'IATB-'.date('Ym', strtotime($data['tanggal_transaksi'])).'-'.str_pad($invoice->id, 6, '0', STR_PAD_LEFT),
             ]);
             $invoice->items()->createMany($items);
-            if ($invoice->status === 'terbit') {
-                $this->postJournal($invoice);
-            }
 
             return $invoice;
         });
@@ -83,8 +74,6 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => $invoiceAtb,
-            'akunKas' => $this->cashAccounts(),
-            'akunLawan' => Coa::orderBy('nomor_akun')->get(),
             ...$this->pelindoViewData($invoiceAtb),
         ]);
     }
@@ -98,19 +87,12 @@ class InvoiceAtbController extends Controller
 
         DB::transaction(function () use ($invoiceAtb, $data, $items) {
             $invoice = InvoiceAtb::whereKey($invoiceAtb->id)->lockForUpdate()->firstOrFail();
-            $this->lockAccounts([$invoice->akun_kas_id, $invoice->akun_lawan_id, $data['akun_kas_id'], $data['akun_lawan_id']]);
-            if ($invoice->status === 'terbit') {
-                $this->reverseJournal($invoice);
-            }
             $invoice->update([
                 ...$data,
                 'total' => array_sum(array_column($items, 'subtotal')),
             ]);
             $invoice->items()->delete();
             $invoice->items()->createMany($items);
-            if ($invoice->status === 'terbit') {
-                $this->postJournal($invoice);
-            }
         });
 
         return redirect()->route('invoice-atb.index')->with('success', 'Invoice ATB berhasil diperbarui.');
@@ -120,10 +102,6 @@ class InvoiceAtbController extends Controller
     {
         DB::transaction(function () use ($invoiceAtb) {
             $invoice = InvoiceAtb::whereKey($invoiceAtb->id)->lockForUpdate()->firstOrFail();
-            $this->lockAccounts([$invoice->akun_kas_id, $invoice->akun_lawan_id]);
-            if ($invoice->status === 'terbit') {
-                $this->reverseJournal($invoice);
-            }
             $invoice->delete();
         });
 
@@ -132,7 +110,7 @@ class InvoiceAtbController extends Controller
 
     public function print(InvoiceAtb $invoiceAtb)
     {
-        $invoiceAtb->load('items', 'akunKas', 'akunLawan');
+        $invoiceAtb->load('items');
 
         return view('invoice-atb.print', ['invoice' => $invoiceAtb]);
     }
@@ -187,9 +165,6 @@ class InvoiceAtbController extends Controller
         $data = $request->validate([
             'jenis_biaya' => [$request->isMethod('post') ? 'required' : 'nullable', Rule::in(array_keys(InvoiceAtb::JENIS_BIAYA))],
             'tanggal_transaksi' => ['required', 'date'],
-            'arus_kas' => ['required', 'in:masuk,keluar'],
-            'akun_kas_id' => ['required', 'integer', 'exists:akun_coa,id'],
-            'akun_lawan_id' => ['required', 'integer', 'exists:akun_coa,id', 'different:akun_kas_id'],
             'pihak_terkait' => ['nullable', 'string', 'max:255'],
             'referensi' => ['nullable', 'string', 'max:255'],
             'status' => ['required', 'in:draft,terbit'],
@@ -200,10 +175,6 @@ class InvoiceAtbController extends Controller
             'items.*.satuan' => ['nullable', 'string', 'max:50'],
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0', 'max:999999999999.99', 'decimal:0,2'],
         ]);
-
-        if (! $this->cashAccounts()->contains('id', (int) $data['akun_kas_id'])) {
-            throw ValidationException::withMessages(['akun_kas_id' => 'Pilih akun Kas/Bank bertipe Aset.']);
-        }
 
         $data['pelindo_data'] = $request->input('jenis_biaya') === 'pelindo' ? $request->attributes->get('pelindo_data') : null;
 
@@ -229,18 +200,6 @@ class InvoiceAtbController extends Controller
         return $calculated;
     }
 
-    private function cashAccounts()
-    {
-        return Coa::where('tipe_akun', 'Aset')
-            ->where(function ($query) {
-                $query->where('nama_akun', 'like', '%kas%')
-                    ->orWhere('nama_akun', 'like', '%bank%')
-                    ->orWhere('nama_akun', 'like', '%cash%');
-            })
-            ->orderBy('nomor_akun')
-            ->get();
-    }
-
     private function validateTotal(array $data, array $items): void
     {
         if ($data['status'] === 'terbit' && array_sum(array_column($items, 'subtotal')) <= 0) {
@@ -248,40 +207,4 @@ class InvoiceAtbController extends Controller
         }
     }
 
-    private function lockAccounts(array $ids): void
-    {
-        Coa::whereIn('id', array_unique($ids))->orderBy('id')->lockForUpdate()->get();
-    }
-
-    private function postJournal(InvoiceAtb $invoice): void
-    {
-        $this->lockAccounts([$invoice->akun_kas_id, $invoice->akun_lawan_id]);
-        $kas = Coa::findOrFail($invoice->akun_kas_id);
-        $lawan = Coa::findOrFail($invoice->akun_lawan_id);
-        if ($kas->tipe_akun !== 'Aset' || ! preg_match('/kas|bank|cash/i', $kas->nama_akun)) {
-            throw ValidationException::withMessages(['akun_kas_id' => 'Pilih akun Kas/Bank bertipe Aset.']);
-        }
-
-        $jumlah = (float) $invoice->total;
-        $debit = $invoice->arus_kas === 'masuk' ? $kas : $lawan;
-        $kredit = $invoice->arus_kas === 'masuk' ? $lawan : $kas;
-        if (! $this->coaTransactionService->recordDoubleEntry(
-            ['nama_akun' => $debit->nama_akun, 'coa_id' => $debit->id, 'jumlah' => $jumlah],
-            ['nama_akun' => $kredit->nama_akun, 'coa_id' => $kredit->id, 'jumlah' => $jumlah],
-            $invoice->tanggal_transaksi->format('Y-m-d'),
-            $invoice->nomor_invoice,
-            'invoice_atb',
-            'Invoice ATB '.ucfirst($invoice->arus_kas).' - '.($invoice->catatan ?: $invoice->pihak_terkait)
-        )) {
-            throw new \RuntimeException('Jurnal COA Invoice ATB gagal dicatat.');
-        }
-    }
-
-    private function reverseJournal(InvoiceAtb $invoice): void
-    {
-        $count = CoaTransaction::where('nomor_referensi', $invoice->nomor_invoice)->count();
-        if ($count !== 2 || ! $this->coaTransactionService->deleteTransactionByReference($invoice->nomor_invoice)) {
-            throw new \RuntimeException('Jurnal COA Invoice ATB tidak lengkap; perubahan dibatalkan.');
-        }
-    }
 }

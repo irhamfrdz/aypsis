@@ -12,6 +12,22 @@ use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_invoice_validates_without_accounts_and_ignores_submitted_account_fields(): void
+    {
+        $request = Request::create('/invoice-atb', 'POST', [
+            'jenis_biaya' => 'buruh', 'tanggal_transaksi' => '2026-12-03',
+            'status' => 'terbit',
+            'items' => [['uraian' => 'Buruh', 'jumlah' => 1, 'harga_satuan' => 10000]],
+            'akun_kas_id' => 999, 'akun_lawan_id' => 998, 'arus_kas' => 'keluar',
+        ]);
+        $controller = new InvoiceAtbController;
+        $data = (new \ReflectionMethod($controller, 'validated'))->invoke($controller, $request);
+        $this->assertSame('terbit', $data['status']);
+        foreach (['akun_kas_id', 'akun_lawan_id', 'arus_kas'] as $field) {
+            $this->assertArrayNotHasKey($field, $data);
+        }
+    }
+
     public function test_new_pelindo_section_renders_without_saved_palka_or_ppn(): void
     {
         $html = view('biaya-kapal.create._section-pelindo', [
@@ -38,7 +54,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
             'pelindo_biaya_admin_nota' => '10.000',
             'items' => [['harga_satuan' => 1]],
         ]);
-        $controller = new InvoiceAtbController(app(CoaTransactionService::class));
+        $controller = new InvoiceAtbController;
         (new \ReflectionMethod($controller, 'preparePelindoInvoice'))->invoke($controller, $request);
         $this->assertSame('125000.00', $request->input('items.0.harga_satuan'));
         $this->assertSame('100000.00', $request->attributes->get('pelindo_data')['details'][0]['biaya']);
@@ -46,7 +62,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
 
     public function test_create_starts_with_cost_cards_and_invalid_values_cannot_skip_selection(): void
     {
-        $controller = new InvoiceAtbController(app(CoaTransactionService::class));
+        $controller = new InvoiceAtbController;
         foreach ([[], ['jenis_biaya' => 'unknown'], ['jenis_biaya' => ['pelindo']]] as $query) {
             $view = $controller->create(Request::create('/invoice-atb/create', 'GET', $query));
             $this->assertSame('invoice-atb.pilih-jenis', $view->name());
@@ -67,7 +83,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
         });
 
         try {
-            $controller = new InvoiceAtbController(app(CoaTransactionService::class));
+            $controller = new InvoiceAtbController;
             foreach (array_keys(InvoiceAtb::JENIS_BIAYA) as $key) {
                 $view = $controller->create(Request::create('/invoice-atb/create', 'GET', ['jenis_biaya' => $key]));
                 $this->assertSame('invoice-atb.form', $view->name());

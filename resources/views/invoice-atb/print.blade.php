@@ -29,13 +29,10 @@
             @if($invoice->jenis_biaya)
                 <strong>Jenis biaya:</strong> {{ \App\Models\InvoiceAtb::JENIS_BIAYA[$invoice->jenis_biaya] ?? $invoice->jenis_biaya }}<br>
             @endif
-            <strong>Arus kas:</strong> Kas {{ ucfirst($invoice->arus_kas) }}
         </div>
         <div>
             <strong>Pihak terkait:</strong> {{ $invoice->pihak_terkait ?: '-' }}<br>
             <strong>Referensi:</strong> {{ $invoice->referensi ?: '-' }}<br>
-            <strong>Akun Kas/Bank:</strong> {{ $invoice->akunKas?->nomor_akun }} - {{ $invoice->akunKas?->nama_akun }}<br>
-            <strong>Akun Lawan:</strong> {{ $invoice->akunLawan?->nomor_akun }} - {{ $invoice->akunLawan?->nama_akun }}
         </div>
     </div>
     <table>

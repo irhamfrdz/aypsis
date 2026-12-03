@@ -50,32 +50,7 @@
                 <label for="status" class="mb-1 block text-sm font-medium">Status <span class="text-red-600">*</span></label>
                 <select id="status" name="status" required class="w-full rounded border-gray-300 text-sm">
                     <option value="draft" @selected(old('status', $invoice->status ?? 'draft') === 'draft')>Draft</option>
-                    <option value="terbit" @selected(old('status', $invoice->status) === 'terbit')>Terbit dan catat ke COA</option>
-                </select>
-            </div>
-            <div>
-                <label for="arus_kas" class="mb-1 block text-sm font-medium">Arus Kas <span class="text-red-600">*</span></label>
-                <select id="arus_kas" name="arus_kas" required class="w-full rounded border-gray-300 text-sm">
-                    <option value="keluar" @selected(old('arus_kas', $invoice->arus_kas ?? 'keluar') === 'keluar')>Kas Keluar</option>
-                    <option value="masuk" @selected(old('arus_kas', $invoice->arus_kas) === 'masuk')>Kas Masuk</option>
-                </select>
-            </div>
-            <div>
-                <label for="akun_kas_id" class="mb-1 block text-sm font-medium">Akun Kas/Bank <span class="text-red-600">*</span></label>
-                <select id="akun_kas_id" name="akun_kas_id" required class="w-full rounded border-gray-300 text-sm">
-                    <option value="">Pilih akun kas</option>
-                    @foreach($akunKas as $akun)
-                        <option value="{{ $akun->id }}" @selected((string) old('akun_kas_id', $invoice->akun_kas_id) === (string) $akun->id)>{{ $akun->nomor_akun }} - {{ $akun->nama_akun }}</option>
-                    @endforeach
-                </select>
-            </div>
-            <div>
-                <label for="akun_lawan_id" class="mb-1 block text-sm font-medium">Akun Lawan <span class="text-red-600">*</span></label>
-                <select id="akun_lawan_id" name="akun_lawan_id" required class="w-full rounded border-gray-300 text-sm">
-                    <option value="">Pilih akun lawan</option>
-                    @foreach($akunLawan as $akun)
-                        <option value="{{ $akun->id }}" @selected((string) old('akun_lawan_id', $invoice->akun_lawan_id) === (string) $akun->id)>{{ $akun->nomor_akun }} - {{ $akun->nama_akun }}</option>
-                    @endforeach
+                    <option value="terbit" @selected(old('status', $invoice->status) === 'terbit')>Terbit</option>
                 </select>
             </div>
             <div>
@@ -87,7 +62,7 @@
                 <input id="referensi" name="referensi" value="{{ old('referensi', $invoice->referensi) }}" class="w-full rounded border-gray-300 text-sm">
             </div>
         </div>
-        <p class="mt-3 text-xs text-gray-500">Status Draft tidak membuat jurnal COA. Saat Terbit, kas masuk mendebit akun kas; kas keluar mengkredit akun kas.</p>
+        <p class="mt-3 text-xs text-gray-500">Invoice diproses ke pranota terlebih dahulu sebelum pembayaran.</p>
 
         @if($isPelindo)
             @include('biaya-kapal.create._section-pelindo')

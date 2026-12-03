@@ -7,7 +7,7 @@
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">Invoice ATB</h1>
-            <p class="text-sm text-gray-500">Dokumen kas layanan Alat Berat yang terhubung dengan akun COA.</p>
+            <p class="text-sm text-gray-500">Tagihan biaya ATB untuk diproses ke pranota sebelum pembayaran.</p>
         </div>
         @can('invoice-atb-create')
             <a href="{{ route('invoice-atb.create') }}" class="rounded bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700">Tambah Invoice</a>
@@ -31,7 +31,7 @@
             <thead class="bg-gray-50 text-left text-gray-700">
                 <tr>
                     <th class="px-4 py-3">Nomor Invoice</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pihak Terkait</th>
-                    <th class="px-4 py-3">Arus Kas</th><th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
+                    <th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-gray-100">
@@ -45,7 +45,6 @@
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->tanggal_transaksi?->format('d/m/Y') }}</td>
                         <td class="px-4 py-3">{{ $invoice->pihak_terkait ?: '-' }}</td>
-                        <td class="px-4 py-3">Kas {{ ucfirst($invoice->arus_kas) }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">Rp {{ number_format((float) $invoice->total, 2, ',', '.') }}</td>
                         <td class="px-4 py-3">{{ ucfirst($invoice->status) }}</td>
                         <td class="px-4 py-3 whitespace-nowrap">
@@ -62,7 +61,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-4 py-8 text-center text-gray-500">Belum ada Invoice ATB.</td></tr>
+                    <tr><td colspan="6" class="px-4 py-8 text-center text-gray-500">Belum ada Invoice ATB.</td></tr>
                 @endforelse
             </tbody>
         </table>
