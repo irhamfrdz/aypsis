@@ -15,7 +15,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
     public function test_invoice_validates_without_accounts_and_ignores_submitted_account_fields(): void
     {
         $request = Request::create('/invoice-atb', 'POST', [
-            'jenis_biaya' => 'buruh', 'tanggal_transaksi' => '2026-12-03',
+            'jenis_biaya' => 'tally', 'tanggal_transaksi' => '2026-12-03',
             'status' => 'draft', 'penerima' => 'PT Penerima',
             'items' => [['uraian' => 'Buruh', 'jumlah' => 1, 'harga_satuan' => 10000]],
             'akun_kas_id' => 999, 'akun_lawan_id' => 998, 'arus_kas' => 'keluar',
@@ -76,6 +76,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
         $this->mock(\App\Http\Controllers\BiayaKapalController::class, function ($mock) {
             $mock->shouldReceive('pelindoFormData')->once()->andReturn([]);
         });
+        Schema::create('manifests', function (Blueprint $table) { $table->id(); $table->string('nama_kapal'); $table->string('no_voyage'); });
         Schema::create('akun_coa', function (Blueprint $table) {
             $table->id();
             $table->string('tipe_akun');
@@ -92,6 +93,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
             }
         } finally {
             Schema::dropIfExists('akun_coa');
+            Schema::dropIfExists('manifests');
         }
     }
 }

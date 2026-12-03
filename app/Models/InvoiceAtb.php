@@ -23,7 +23,7 @@ class InvoiceAtb extends Model
 
     protected $fillable = [
         'nomor_invoice', 'tanggal_transaksi', 'arus_kas', 'akun_kas_id', 'akun_lawan_id', 'penerima',
-        'referensi', 'total', 'status', 'catatan', 'created_by', 'jenis_biaya', 'pelindo_data',
+        'referensi', 'total', 'status', 'catatan', 'created_by', 'jenis_biaya', 'pelindo_data', 'nama_kapal', 'no_voyage',
     ];
 
     protected $casts = [

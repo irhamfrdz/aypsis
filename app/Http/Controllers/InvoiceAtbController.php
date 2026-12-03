@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\InvoiceAtb;
+use App\Models\Manifest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => new InvoiceAtb(['jenis_biaya' => $jenisBiaya]),
+            'buruhVoyages' => $jenisBiaya === 'buruh' ? $this->buruhVoyages() : collect(),
             ...$this->pelindoViewData(new InvoiceAtb(['jenis_biaya' => $jenisBiaya])),
         ]);
     }
@@ -74,6 +76,7 @@ class InvoiceAtbController extends Controller
 
         return view('invoice-atb.form', [
             'invoice' => $invoiceAtb,
+            'buruhVoyages' => $this->buruhVoyages(),
             ...$this->pelindoViewData($invoiceAtb),
         ]);
     }
@@ -113,6 +116,14 @@ class InvoiceAtbController extends Controller
         $invoiceAtb->load('items');
 
         return view('invoice-atb.print', ['invoice' => $invoiceAtb]);
+    }
+
+    private function buruhVoyages()
+    {
+        return Manifest::query()->select('nama_kapal', 'no_voyage')
+            ->whereNotNull('nama_kapal')->where('nama_kapal', '!=', '')
+            ->whereNotNull('no_voyage')->where('no_voyage', '!=', '')
+            ->distinct()->orderBy('nama_kapal')->orderByDesc('no_voyage')->get();
     }
 
     private function pelindoViewData(InvoiceAtb $invoice): array
@@ -164,6 +175,8 @@ class InvoiceAtbController extends Controller
         }
         $data = $request->validate([
             'jenis_biaya' => [$request->isMethod('post') ? 'required' : 'nullable', Rule::in(array_keys(InvoiceAtb::JENIS_BIAYA))],
+            'nama_kapal' => ['exclude_unless:jenis_biaya,buruh', 'required', 'string', 'max:255'],
+            'no_voyage' => ['exclude_unless:jenis_biaya,buruh', 'required', 'string', 'max:255'],
             'tanggal_transaksi' => ['required', 'date'],
             'penerima' => ['nullable', 'string', 'max:255'],
             'referensi' => ['nullable', 'string', 'max:255'],
@@ -175,6 +188,11 @@ class InvoiceAtbController extends Controller
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0', 'max:999999999999.99', 'decimal:0,2'],
         ]);
 
+        if (($data['jenis_biaya'] ?? null) === 'buruh' && ! Manifest::where('nama_kapal', $data['nama_kapal'])->where('no_voyage', $data['no_voyage'])->exists()) {
+            throw ValidationException::withMessages(['no_voyage' => 'Pilih voyage yang sesuai dengan kapal pada manifest.']);
+        }
+        $data['nama_kapal'] = $data['nama_kapal'] ?? null;
+        $data['no_voyage'] = $data['no_voyage'] ?? null;
         $data['status'] = 'terbit';
         $data['pelindo_data'] = $request->input('jenis_biaya') === 'pelindo' ? $request->attributes->get('pelindo_data') : null;
 

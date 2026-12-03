@@ -32,6 +32,10 @@
         </div>
         <div>
             <strong>Penerima:</strong> {{ $invoice->penerima ?: '-' }}<br>
+            @if($invoice->jenis_biaya === 'buruh')
+                <strong>Kapal:</strong> {{ $invoice->nama_kapal ?: '-' }}<br>
+                <strong>Voyage:</strong> {{ $invoice->no_voyage ?: '-' }}<br>
+            @endif
             <strong>Referensi:</strong> {{ $invoice->referensi ?: '-' }}<br>
         </div>
     </div>

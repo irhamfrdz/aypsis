@@ -57,6 +57,9 @@
         </div>
         <p class="mt-3 text-xs text-gray-500">Invoice diproses ke pranota terlebih dahulu sebelum pembayaran.</p>
 
+        @if($invoice->jenis_biaya === 'buruh')
+            @include('invoice-atb._buruh-voyage')
+        @endif
         @if($isPelindo)
             @include('biaya-kapal.create._section-pelindo')
             <input id="pelindo_nominal" type="hidden">
