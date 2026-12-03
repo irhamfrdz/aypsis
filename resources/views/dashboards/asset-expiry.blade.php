@@ -95,6 +95,7 @@
                     <p class="text-3xl font-bold text-gray-600 mt-2">
                         <span id="nodate-count">{{ $stats['asuransi']['no_date'] }}</span>
                     </p>
+                    <button id="nodate-details-button" type="button" onclick="showAssetsWithoutInsuranceDate()" class="mt-2 text-sm text-blue-600 hover:underline">Lihat detail asset</button>
                 </div>
                 <div class="p-2 bg-gray-100 rounded-full">
                     <svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -109,6 +110,38 @@
     @foreach(['asuransi', 'plat', 'kir', 'pajak'] as $type)
     <div id="content-{{ $type }}" class="tab-content {{ $type !== 'asuransi' ? 'hidden' : '' }}">
         @if($type === 'asuransi')
+            @php
+                $assetsWithoutInsuranceDate = $insuranceVehicles->flatten(1)->filter(fn ($vehicle) => $vehicle->tanggal_jatuh_tempo_asuransi === null);
+            @endphp
+            <details id="assets-without-insurance-date" class="mb-6 rounded-lg border border-gray-200 bg-white p-4">
+                <summary class="cursor-pointer font-semibold text-gray-800">Detail Asset Tanpa Tanggal Asuransi ({{ $assetsWithoutInsuranceDate->count() }} asset)</summary>
+                <div class="mt-3 overflow-x-auto">
+                    <table class="min-w-full text-left text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="p-2">Kode Asset</th>
+                                <th class="p-2">Plat</th>
+                                <th class="p-2">Merek</th>
+                                <th class="p-2">Jenis</th>
+                                <th class="p-2">Asuransi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @forelse($assetsWithoutInsuranceDate as $vehicle)
+                                <tr class="border-t border-gray-100">
+                                    <td class="p-2">{{ $vehicle->kode_no }}</td>
+                                    <td class="p-2">{{ $vehicle->nomor_polisi ?? '-' }}</td>
+                                    <td class="p-2">{{ $vehicle->merek ?? '-' }}</td>
+                                    <td class="p-2">{{ $vehicle->jenis ?? '-' }}</td>
+                                    <td class="p-2">{{ $vehicle->asuransi ?? '-' }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="p-3 text-gray-500">Semua asset sudah memiliki tanggal asuransi.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </details>
             <details id="insurance-vehicle-details" class="mb-6 rounded-lg border border-gray-200 bg-white p-4" open>
                 <summary class="cursor-pointer font-semibold text-gray-800">Data Kendaraan Berdasarkan Asuransi (Tanpa Buntut)</summary>
                 <p class="mt-2 text-sm text-gray-500">Status berdasarkan keterangan perusahaan asuransi yang tersimpan, termasuk polis yang sudah lewat tempo.</p>
@@ -544,6 +577,12 @@ body:has(.asset-expiry-dashboard) > header :is(button, a, span:not([class*="fa-"
 </style>
 
 <script>
+function showAssetsWithoutInsuranceDate() {
+    const details = document.getElementById('assets-without-insurance-date');
+    details.open = true;
+    details.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 function filterInsuranceDates(value) {
     document.querySelectorAll('[data-insurance-group]').forEach(group => {
         let count = 0;
@@ -612,6 +651,7 @@ function switchTab(tabName) {
     // Update statistics cards counts
     document.getElementById('total-assets-count').textContent = statsData[tabName].total_assets;
     document.getElementById('insurance-breakdown').classList.toggle('hidden', tabName !== 'asuransi');
+    document.getElementById('nodate-details-button').classList.toggle('hidden', tabName !== 'asuransi');
     document.getElementById('expiring-count').textContent = statsData[tabName].expiring_soon;
     document.getElementById('expired-count').textContent = statsData[tabName].expired;
     document.getElementById('nodate-count').textContent = statsData[tabName].no_date;
