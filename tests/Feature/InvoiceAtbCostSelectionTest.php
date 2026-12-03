@@ -20,13 +20,14 @@ class InvoiceAtbCostSelectionTest extends TestCase
             \Illuminate\Support\Facades\DB::table('mobils')->insert(['id' => 1, 'kode_no' => 'M1', 'nomor_polisi' => 'B1234']);
             \Illuminate\Support\Facades\DB::table('alat_berats')->insert(['id' => 1, 'kode_alat' => 'A1', 'nama' => 'Forklift']);
             $request = Request::create('/', 'POST', ['items' => [
-                ['unit' => 'mobil:1', 'harga_satuan' => 100000],
+                ['unit' => 'mobil:1', 'harga_satuan' => 100000, 'catatan_perbaikan' => 'Ganti oli'],
                 ['unit' => 'alat_berat:1', 'harga_satuan' => 200000],
             ]]);
             $method = new \ReflectionMethod(InvoiceAtbController::class, 'prepareRepairInvoice');
             $controller = new InvoiceAtbController;
             $method->invoke($controller, $request);
             $this->assertSame(1, $request->input('items.0.mobil_id'));
+            $this->assertSame('Ganti oli', $request->input('items.0.catatan_perbaikan'));
             $this->assertNull($request->input('items.0.alat_berat_id'));
             $this->assertSame(1, $request->input('items.1.alat_berat_id'));
             $this->assertStringContainsString('Forklift', $request->input('items.1.uraian'));

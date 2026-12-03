@@ -44,7 +44,7 @@
         <tbody>
             @foreach($invoice->items as $item)
                 <tr>
-                    <td>{{ $loop->iteration }}</td><td>{{ $item->uraian }}</td>
+                    <td>{{ $loop->iteration }}</td><td>{{ $item->uraian }}@if($item->catatan_perbaikan)<div class="muted" style="white-space: pre-wrap; margin-top: 4px;">{{ $item->catatan_perbaikan }}</div>@endif</td>
                     <td class="right">{{ number_format((float) $item->jumlah, 2, ',', '.') }}</td><td>{{ $item->satuan ?: '-' }}</td>
                     <td class="right">Rp {{ number_format((float) $item->harga_satuan, 2, ',', '.') }}</td>
                     <td class="right">Rp {{ number_format((float) $item->subtotal, 2, ',', '.') }}</td>

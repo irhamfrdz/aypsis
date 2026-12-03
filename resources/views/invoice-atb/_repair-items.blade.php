@@ -29,12 +29,13 @@ document.addEventListener('DOMContentLoaded', () => {
     function addRow(item = {}) {
         const row = document.createElement('div');
         row.className = 'grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 md:grid-cols-3';
-        row.innerHTML = `<label class="text-sm font-medium">Unit<select required name="items[${index}][unit]" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></select></label><label class="text-sm font-medium">Biaya Perbaikan (Rp)<input required type="number" min="0.01" step="0.01" max="999999999999.99" name="items[${index}][harga_satuan]" placeholder="0" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></label><div class="flex items-end"><button type="button" class="rounded border border-red-300 px-3 py-2 text-sm text-red-700">Hapus</button></div>`;
+        row.innerHTML = `<label class="text-sm font-medium">Unit<select required name="items[${index}][unit]" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></select></label><label class="text-sm font-medium">Biaya Perbaikan (Rp)<input required type="number" min="0.01" step="0.01" max="999999999999.99" name="items[${index}][harga_satuan]" placeholder="0" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></label><div class="flex items-end"><button type="button" class="rounded border border-red-300 px-3 py-2 text-sm text-red-700">Hapus</button></div><label class="text-sm font-medium md:col-span-3">Catatan Perbaikan<textarea name="items[${index}][catatan_perbaikan]" rows="3" maxlength="2000" placeholder="Contoh: ganti oli, perbaikan rem, atau penggantian suku cadang" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></textarea></label>`;
         const select = row.querySelector('select');
         select.add(new Option('Pilih kendaraan / alat berat', ''));
         units.forEach(unit => select.add(new Option(unit.label, String(unit.id))));
         select.value = item.unit || (item.mobil_id ? `mobil:${item.mobil_id}` : item.alat_berat_id ? `alat_berat:${item.alat_berat_id}` : '');
         row.querySelector('input').value = item.harga_satuan ?? '';
+        row.querySelector('textarea').value = item.catatan_perbaikan ?? '';
         row.querySelector('input').addEventListener('input', update);
         select.addEventListener('change', update);
         row.querySelector('button').addEventListener('click', () => { row.remove(); update(); });

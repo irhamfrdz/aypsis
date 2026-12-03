@@ -249,6 +249,7 @@ class InvoiceAtbController extends Controller
     {
         $input = $request->validate([
             'items' => 'required|array|min:1|max:50',
+            'items.*.catatan_perbaikan' => 'nullable|string|max:2000',
             'items.*.unit' => ['required', 'string', 'distinct', 'regex:/^(mobil|alat_berat):[1-9][0-9]*$/'],
             'items.*.harga_satuan' => 'required|numeric|min:0.01|max:999999999999.99|decimal:0,2',
         ]);
@@ -264,6 +265,7 @@ class InvoiceAtbController extends Controller
                 'alat_berat_id' => $type === 'alat_berat' ? (int) $id : null,
                 'uraian' => $options[$item['unit']]['label'], 'jumlah' => 1, 'satuan' => 'Unit',
                 'harga_satuan' => $item['harga_satuan'],
+                'catatan_perbaikan' => $item['catatan_perbaikan'] ?? null,
             ];
         }
         $request->merge(['items' => $items]);
@@ -308,6 +310,7 @@ class InvoiceAtbController extends Controller
             'catatan' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.karyawan_tidak_tetap_id' => ['exclude_unless:jenis_biaya,gaji_karyawan', 'required', 'integer', 'distinct', 'exists:karyawan_tidak_tetaps,id'],
+            'items.*.catatan_perbaikan' => ['exclude_unless:jenis_biaya,service_forklift', 'nullable', 'string', 'max:2000'],
             'items.*.mobil_id' => ['exclude_unless:jenis_biaya,service_forklift', 'nullable', 'integer'],
             'items.*.alat_berat_id' => ['exclude_unless:jenis_biaya,service_forklift', 'nullable', 'integer'],
             'items.*.uraian' => ['required', 'string', 'max:255'],
