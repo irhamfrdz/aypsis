@@ -47,15 +47,8 @@
                 <input id="tanggal_transaksi" name="tanggal_transaksi" type="date" required value="{{ old('tanggal_transaksi', $invoice->tanggal_transaksi?->format('Y-m-d') ?? now()->format('Y-m-d')) }}" class="w-full rounded border-gray-300 text-sm">
             </div>
             <div>
-                <label for="status" class="mb-1 block text-sm font-medium">Status <span class="text-red-600">*</span></label>
-                <select id="status" name="status" required class="w-full rounded border-gray-300 text-sm">
-                    <option value="draft" @selected(old('status', $invoice->status ?? 'draft') === 'draft')>Draft</option>
-                    <option value="terbit" @selected(old('status', $invoice->status) === 'terbit')>Terbit</option>
-                </select>
-            </div>
-            <div>
-                <label for="pihak_terkait" class="mb-1 block text-sm font-medium">Pihak Terkait</label>
-                <input id="pihak_terkait" name="pihak_terkait" value="{{ old('pihak_terkait', $invoice->pihak_terkait) }}" class="w-full rounded border-gray-300 text-sm">
+                <label for="penerima" class="mb-1 block text-sm font-medium">Penerima</label>
+                <input id="penerima" name="penerima" value="{{ old('penerima', $invoice->penerima) }}" class="w-full rounded border-gray-300 text-sm">
             </div>
             <div>
                 <label for="referensi" class="mb-1 block text-sm font-medium">Referensi</label>

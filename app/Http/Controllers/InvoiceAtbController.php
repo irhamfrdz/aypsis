@@ -19,7 +19,7 @@ class InvoiceAtbController extends Controller
         $invoices = InvoiceAtb::query()
             ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search) {
                 $query->where('nomor_invoice', 'like', "%{$search}%")
-                    ->orWhere('pihak_terkait', 'like', "%{$search}%")
+                    ->orWhere('penerima', 'like', "%{$search}%")
                     ->orWhere('referensi', 'like', "%{$search}%");
             }))
             ->orderByDesc('tanggal_transaksi')
@@ -165,9 +165,8 @@ class InvoiceAtbController extends Controller
         $data = $request->validate([
             'jenis_biaya' => [$request->isMethod('post') ? 'required' : 'nullable', Rule::in(array_keys(InvoiceAtb::JENIS_BIAYA))],
             'tanggal_transaksi' => ['required', 'date'],
-            'pihak_terkait' => ['nullable', 'string', 'max:255'],
+            'penerima' => ['nullable', 'string', 'max:255'],
             'referensi' => ['nullable', 'string', 'max:255'],
-            'status' => ['required', 'in:draft,terbit'],
             'catatan' => ['nullable', 'string', 'max:2000'],
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.uraian' => ['required', 'string', 'max:255'],
@@ -176,6 +175,7 @@ class InvoiceAtbController extends Controller
             'items.*.harga_satuan' => ['required', 'numeric', 'min:0', 'max:999999999999.99', 'decimal:0,2'],
         ]);
 
+        $data['status'] = 'terbit';
         $data['pelindo_data'] = $request->input('jenis_biaya') === 'pelindo' ? $request->attributes->get('pelindo_data') : null;
 
         return $data;

@@ -19,7 +19,7 @@
     @endif
 
     <form method="GET" class="mb-4 flex gap-2">
-        <input type="search" name="search" value="{{ $search }}" placeholder="Cari nomor invoice, pihak terkait, atau referensi" class="w-full max-w-md rounded border-gray-300 text-sm">
+        <input type="search" name="search" value="{{ $search }}" placeholder="Cari nomor invoice, penerima, atau referensi" class="w-full max-w-md rounded border-gray-300 text-sm">
         <button class="rounded bg-gray-800 px-4 py-2 text-sm text-white">Cari</button>
         @if($search !== '')
             <a href="{{ route('invoice-atb.index') }}" class="rounded border px-4 py-2 text-sm">Reset</a>
@@ -30,7 +30,7 @@
         <table class="min-w-full divide-y divide-gray-200 text-sm">
             <thead class="bg-gray-50 text-left text-gray-700">
                 <tr>
-                    <th class="px-4 py-3">Nomor Invoice</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Pihak Terkait</th>
+                    <th class="px-4 py-3">Nomor Invoice</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Penerima</th>
                     <th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                 </tr>
             </thead>
@@ -44,7 +44,7 @@
                             @endif
                         </td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->tanggal_transaksi?->format('d/m/Y') }}</td>
-                        <td class="px-4 py-3">{{ $invoice->pihak_terkait ?: '-' }}</td>
+                        <td class="px-4 py-3">{{ $invoice->penerima ?: '-' }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">Rp {{ number_format((float) $invoice->total, 2, ',', '.') }}</td>
                         <td class="px-4 py-3">{{ ucfirst($invoice->status) }}</td>
                         <td class="px-4 py-3 whitespace-nowrap">

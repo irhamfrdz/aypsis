@@ -31,7 +31,7 @@
             @endif
         </div>
         <div>
-            <strong>Pihak terkait:</strong> {{ $invoice->pihak_terkait ?: '-' }}<br>
+            <strong>Penerima:</strong> {{ $invoice->penerima ?: '-' }}<br>
             <strong>Referensi:</strong> {{ $invoice->referensi ?: '-' }}<br>
         </div>
     </div>

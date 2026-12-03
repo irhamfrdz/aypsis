@@ -16,13 +16,14 @@ class InvoiceAtbCostSelectionTest extends TestCase
     {
         $request = Request::create('/invoice-atb', 'POST', [
             'jenis_biaya' => 'buruh', 'tanggal_transaksi' => '2026-12-03',
-            'status' => 'terbit',
+            'status' => 'draft', 'penerima' => 'PT Penerima',
             'items' => [['uraian' => 'Buruh', 'jumlah' => 1, 'harga_satuan' => 10000]],
             'akun_kas_id' => 999, 'akun_lawan_id' => 998, 'arus_kas' => 'keluar',
         ]);
         $controller = new InvoiceAtbController;
         $data = (new \ReflectionMethod($controller, 'validated'))->invoke($controller, $request);
         $this->assertSame('terbit', $data['status']);
+        $this->assertSame('PT Penerima', $data['penerima']);
         foreach (['akun_kas_id', 'akun_lawan_id', 'arus_kas'] as $field) {
             $this->assertArrayNotHasKey($field, $data);
         }
