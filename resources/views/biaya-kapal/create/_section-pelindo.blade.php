@@ -27,7 +27,7 @@
         </div>
         <div>
             <label for="pelindo_jumlah_palka" class="mb-2 block text-sm font-medium text-gray-700">Jumlah Palka</label>
-            <input type="number" id="pelindo_jumlah_palka" name="pelindo_jumlah_palka" min="0" step="1" value="{{ old('pelindo_jumlah_palka', isset($biayaKapal) ? $biayaKapal->pelindo_jumlah_palka : '') }}" placeholder="0" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-2">
+            <input type="number" id="pelindo_jumlah_palka" name="pelindo_jumlah_palka" min="0" step="1" value="{{ old('pelindo_jumlah_palka', $biayaKapal->pelindo_jumlah_palka ?? '') }}" placeholder="0" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-2">
             <p id="pelindo_palka_hint" class="mt-1 text-xs text-gray-500">Masukkan jumlah palka; biaya dihitung dari tarif Pricelist Pelindo.</p>
             @error('pelindo_jumlah_palka') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
         </div>
@@ -61,7 +61,7 @@
                 <label for="pelindo_ppn" class="text-sm font-medium text-gray-700">PPN 11%</label>
                 <label class="inline-flex items-center gap-2 text-sm text-gray-700">
                     <input type="hidden" name="pelindo_ppn_active" value="0">
-                    <input type="checkbox" id="pelindo_ppn_active" name="pelindo_ppn_active" value="1" @checked(old('pelindo_ppn_active', isset($biayaKapal) && (float) $biayaKapal->ppn > 0)) class="rounded border-gray-300 text-blue-600"> Aktif
+                    <input type="checkbox" id="pelindo_ppn_active" name="pelindo_ppn_active" value="1" @checked(old('pelindo_ppn_active', (float) ($biayaKapal->ppn ?? 0) > 0)) class="rounded border-gray-300 text-blue-600"> Aktif
                 </label>
             </div>
             <div class="relative">

@@ -12,6 +12,20 @@ use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_new_pelindo_section_renders_without_saved_palka_or_ppn(): void
+    {
+        $html = view('biaya-kapal.create._section-pelindo', [
+            'biayaKapal' => (object) [],
+            'pelindoManifestVoyages' => collect(),
+            'pelindoJenisTagihanOptions' => collect(),
+            'pelindoLokasiOptions' => collect(),
+            'errors' => new \Illuminate\Support\ViewErrorBag,
+        ])->render();
+
+        $this->assertStringContainsString('id="pelindo_jumlah_palka"', $html);
+        $this->assertStringContainsString('id="pelindo_ppn_active"', $html);
+    }
+
     public function test_pelindo_uses_server_quote_instead_of_submitted_invoice_price(): void
     {
         $this->mock(\App\Http\Controllers\BiayaKapalController::class, function ($mock) {
