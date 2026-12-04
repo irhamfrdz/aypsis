@@ -205,7 +205,8 @@ class InvoiceAtbCostSelectionTest extends TestCase
         foreach ([[], ['jenis_biaya' => 'unknown'], ['jenis_biaya' => ['pelindo']]] as $query) {
             $view = $controller->create(Request::create('/invoice-atb/create', 'GET', $query));
             $this->assertSame('invoice-atb.pilih-jenis', $view->name());
-            $this->assertCount(10, $view->getData()['jenisBiayaOptions']);
+            $this->assertCount(11, $view->getData()['jenisBiayaOptions']);
+            $this->assertSame('Biaya Forklift', $view->getData()['jenisBiayaOptions']['forklift']);
         }
     }
 

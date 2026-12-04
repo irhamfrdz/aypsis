@@ -13,6 +13,7 @@ class InvoiceAtb extends Model
         'buruh' => 'Biaya Buruh',
         'tally' => 'Biaya Tally',
         'trucking' => 'Biaya Trucking',
+        'forklift' => 'Biaya Forklift',
         'service_forklift' => 'Biaya Perbaikan Alat Berat dan Kendaraan',
         'klaim_barang' => 'Biaya Klaim Barang',
         'karantina' => 'Biaya Karantina',
