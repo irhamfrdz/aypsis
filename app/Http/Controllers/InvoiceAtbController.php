@@ -73,7 +73,7 @@ class InvoiceAtbController extends Controller
             return $invoice;
         });
 
-        return redirect()->route('invoice-atb.print', $invoice)->with('success', 'Invoice ATB berhasil dibuat.');
+        return redirect()->route('invoice-atb.create')->with('success', 'Invoice ATB berhasil dibuat.');
     }
 
     public function edit(InvoiceAtb $invoiceAtb)
