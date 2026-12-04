@@ -165,7 +165,7 @@ class InvoiceAtbController extends Controller
     {
         $invoiceAtb->load('items');
 
-        return view('invoice-atb.print', ['invoice' => $invoiceAtb]);
+        return view($invoiceAtb->jenis_biaya === 'pelindo' ? 'invoice-atb.print-pelindo' : 'invoice-atb.print', ['invoice' => $invoiceAtb]);
     }
 
     private function normalizeBuruhShip(string $value): string
