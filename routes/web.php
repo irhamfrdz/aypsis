@@ -6818,6 +6818,10 @@ Route::prefix('invoice-atb')->name('invoice-atb.')->middleware('auth')->group(fu
         abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
         return app(\App\Http\Controllers\InvoiceAtbController::class)->buruhContainers($request);
     })->name('buruh-kontainer');
+    Route::get('/trucking-manifest', function (\Illuminate\Http\Request $request) {
+        abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
+        return app(\App\Http\Controllers\InvoiceAtbController::class)->truckingManifests($request);
+    })->name('trucking-manifest');
     Route::post('/', [$controller, 'store'])->name('store')->middleware('can:invoice-atb-create');
     Route::post('/pranota', [$controller, 'storePranota'])->name('pranota.store')->middleware('can:invoice-atb-update');
     Route::get('/{invoiceAtb}/edit', [$controller, 'edit'])->name('edit')->middleware('can:invoice-atb-update');

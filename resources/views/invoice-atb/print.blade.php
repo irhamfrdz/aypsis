@@ -32,7 +32,7 @@
         </div>
         <div>
             <strong>Penerima:</strong> {{ $invoice->penerima ?: '-' }}<br>
-            @if($invoice->jenis_biaya === 'buruh')
+            @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking']))
                 <strong>Kapal:</strong> {{ $invoice->nama_kapal ?: '-' }}<br>
                 <strong>Voyage:</strong> {{ $invoice->no_voyage ?: '-' }}<br>
             @endif
@@ -40,18 +40,19 @@
         </div>
     </div>
     <table>
-        <thead><tr><th>No.</th><th>Uraian</th><th class="right">Jumlah</th><th>Satuan</th><th class="right">Harga Satuan</th><th class="right">Subtotal</th></tr></thead>
+        <thead><tr><th>No.</th><th>{{ $invoice->jenis_biaya === 'trucking' ? 'Nomor BL / Kontainer' : 'Uraian' }}</th>@if($invoice->jenis_biaya === 'trucking')<th>Tanggal Kirim</th>@endif<th class="right">Jumlah</th><th>Satuan</th><th class="right">Harga Satuan</th><th class="right">Subtotal</th></tr></thead>
         <tbody>
             @foreach($invoice->items as $item)
                 <tr>
                     <td>{{ $loop->iteration }}</td><td>{{ $item->uraian }}@if($item->catatan_perbaikan)<div class="muted" style="white-space: pre-wrap; margin-top: 4px;">{{ $item->catatan_perbaikan }}</div>@endif</td>
+                    @if($invoice->jenis_biaya === 'trucking')<td>{{ $item->tanggal_kirim?->format('d/m/Y') ?? '-' }}</td>@endif
                     <td class="right">{{ number_format((float) $item->jumlah, 2, ',', '.') }}</td><td>{{ $item->satuan ?: '-' }}</td>
                     <td class="right">Rp {{ number_format((float) $item->harga_satuan, 2, ',', '.') }}</td>
                     <td class="right">Rp {{ number_format((float) $item->subtotal, 2, ',', '.') }}</td>
                 </tr>
             @endforeach
         </tbody>
-        <tfoot><tr><th colspan="5" class="right">Total</th><th class="right">Rp {{ number_format((float) $invoice->total, 2, ',', '.') }}</th></tr></tfoot>
+        <tfoot><tr><th colspan="{{ $invoice->jenis_biaya === 'trucking' ? 6 : 5 }}" class="right">Total</th><th class="right">Rp {{ number_format((float) $invoice->total, 2, ',', '.') }}</th></tr></tfoot>
     </table>
     @if($invoice->catatan)
         <div class="notes"><strong>Catatan:</strong><br>{{ $invoice->catatan }}</div>

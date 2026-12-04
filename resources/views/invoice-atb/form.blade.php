@@ -57,7 +57,7 @@
         </div>
         <p class="mt-3 text-xs text-gray-500">Invoice diproses ke pranota terlebih dahulu sebelum pembayaran.</p>
 
-        @if($invoice->jenis_biaya === 'buruh')
+        @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking']))
             @include('invoice-atb._buruh-voyage')
         @endif
         @if($isPelindo)
@@ -65,6 +65,8 @@
             <input id="pelindo_nominal" type="hidden">
         @elseif($invoice->jenis_biaya === 'buruh')
             @include('invoice-atb._buruh-items')
+        @elseif($invoice->jenis_biaya === 'trucking')
+            @include('invoice-atb._trucking-items')
         @elseif($invoice->jenis_biaya === 'service_forklift')
             @include('invoice-atb._repair-items')
         @elseif($invoice->jenis_biaya === 'gaji_karyawan')
@@ -93,12 +95,12 @@
         </div>
         <div class="mt-6 flex justify-end gap-2">
             <a href="{{ route('invoice-atb.index') }}" class="rounded border px-4 py-2 text-sm">Batal</a>
-            <button class="rounded bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700">Simpan Invoice</button>
+            <button id="invoice-save" type="submit" class="rounded bg-pink-600 px-4 py-2 text-sm font-medium text-white hover:bg-pink-700 disabled:opacity-50">Simpan Invoice</button>
         </div>
     </form>
 </div>
 
-@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'gaji_karyawan', 'service_forklift']))
+@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'gaji_karyawan', 'service_forklift']))
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const items = document.getElementById('items');
