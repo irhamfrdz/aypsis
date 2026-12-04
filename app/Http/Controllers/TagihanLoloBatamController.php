@@ -15,6 +15,35 @@ use Illuminate\Support\Facades\Validator;
 
 class TagihanLoloBatamController extends Controller
 {
+    public function updateOperator(Request $request, string $sumber, int $id)
+    {
+        abort_unless(\Illuminate\Support\Facades\Gate::any(['tagihan-lolo-batam-create', 'tagihan-lolo-batam-update']), 403);
+        abort_unless(in_array($sumber, ['bongkaran', 'langsir'], true), 404);
+        $data = $request->validate([
+            'tipe' => 'required|in:AYP,VENDOR',
+            'karyawan_id' => 'nullable|required_if:tipe,AYP|integer|exists:karyawans,id',
+            'vendor_nama' => 'nullable|required_if:tipe,VENDOR|string|max:255',
+        ]);
+        DB::transaction(function () use ($sumber, $id, $data) {
+            $model = $sumber === 'bongkaran' ? SuratJalanBongkaranBatam::class : LangsirBatam::class;
+            $source = $model::lockForUpdate()->findOrFail($id);
+            abort_unless($source->menggunakan_lolo, 422, 'Data ini tidak menggunakan LOLO.');
+            $sourceColumn = $sumber === 'bongkaran' ? 'surat_jalan_bongkaran_id' : 'langsir_batam_id';
+            abort_if(TagihanLoloBatamItem::where($sourceColumn, $id)->exists(), 422, 'Operator sudah masuk tagihan. Ubah melalui form edit tagihan.');
+            $attributes = [
+                'tipe_operator_lolo' => $data['tipe'],
+                'operator_lolo_vendor' => $data['tipe'] === 'VENDOR' ? trim($data['vendor_nama']) : null,
+                ($sumber === 'bongkaran' ? 'operator_lolo_karyawan_id' : 'operator_lolo_1_id') => $data['tipe'] === 'AYP' ? $data['karyawan_id'] : null,
+            ];
+            if ($sumber === 'langsir' && $data['tipe'] === 'VENDOR') {
+                $attributes['operator_lolo_2_id'] = null;
+            }
+            $source->update($attributes);
+        });
+
+        return response()->json(['message' => 'Operator tersimpan.']);
+    }
+
     public function index(Request $request)
     {
         $activeTab = $request->get('tab', 'kontainer');
@@ -108,7 +137,7 @@ class TagihanLoloBatamController extends Controller
 
         // Bongkaran Batam containers with LOLO = 1
         if ($sumber === 'all' || $sumber === 'bongkaran') {
-            $bongkaranQuery = SuratJalanBongkaranBatam::with(['manifest', 'kapal'])->where('menggunakan_lolo', 1);
+            $bongkaranQuery = SuratJalanBongkaranBatam::with(['manifest', 'kapal', 'operatorLoloKaryawan'])->where('menggunakan_lolo', 1);
             if ($kapalFilter) {
                 $bongkaranQuery->where(function ($query) use ($kapalFilter) {
                     $query->where('nama_kapal', $kapalFilter)
@@ -151,8 +180,8 @@ class TagihanLoloBatamController extends Controller
                     continue;
                 }
 
-                $operatorName = null;
-                $tipeOperator = null;
+                $operatorName = $b->tipe_operator_lolo === 'VENDOR' ? $b->operator_lolo_vendor : $b->operatorLoloKaryawan?->nama_lengkap;
+                $tipeOperator = $b->tipe_operator_lolo;
                 if ($tagihanItem) {
                     $tlb = $tagihanItem->tagihanLoloBatam;
                     $tipeOperator = $tagihanItem->tipe_operator ?: ($tlb->tipe_operator ?? null);
@@ -188,6 +217,7 @@ class TagihanLoloBatamController extends Controller
                     'lokasi' => $b->lokasi ?? 'Batam',
                     'is_billed' => $isBilled,
                     'tipe_operator' => $tipeOperator,
+                    'operator_karyawan_id' => $b->operator_lolo_karyawan_id,
                     'operator' => $operatorName,
                     'tagihan_id' => $tagihanItem && $tagihanItem->tagihanLoloBatam ? $tagihanItem->tagihanLoloBatam->id : null,
                     'nomor_tagihan' => $tagihanItem && $tagihanItem->tagihanLoloBatam ? $tagihanItem->tagihanLoloBatam->nomor_tagihan : null,
@@ -199,7 +229,7 @@ class TagihanLoloBatamController extends Controller
 
         // Langsir Batam containers with LOLO = 1
         if (($sumber === 'all' || $sumber === 'langsir') && ! $kapalFilter && ! $voyageFilter) {
-            $langsirQuery = LangsirBatam::where('menggunakan_lolo', 1);
+            $langsirQuery = LangsirBatam::with('operatorLoloKaryawan')->where('menggunakan_lolo', 1);
 
             if ($search && $activeTab !== 'faktur') {
                 $langsirQuery->where(function ($q) use ($search) {
@@ -231,8 +261,8 @@ class TagihanLoloBatamController extends Controller
                     continue;
                 }
 
-                $operatorName = null;
-                $tipeOperator = null;
+                $operatorName = $l->tipe_operator_lolo === 'VENDOR' ? $l->operator_lolo_vendor : $l->operatorLoloKaryawan?->nama_lengkap;
+                $tipeOperator = $l->tipe_operator_lolo;
                 if ($tagihanItem) {
                     $tlb = $tagihanItem->tagihanLoloBatam;
                     $tipeOperator = $tagihanItem->tipe_operator ?: ($tlb->tipe_operator ?? null);
@@ -252,6 +282,7 @@ class TagihanLoloBatamController extends Controller
 
                 $containers->push((object) [
                     'sumber' => 'langsir',
+                    'operator_karyawan_id' => $l->operator_lolo_1_id,
                     'id' => $l->id,
                     'nomor_surat_jalan' => $l->no_surat_jalan ?? $l->no_transaksi,
                     'tanggal' => $l->tanggal,

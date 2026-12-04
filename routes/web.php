@@ -4225,6 +4225,8 @@ Route::middleware([
         Route::get('tagihan-lolo-batam/api/pending-lolo', [\App\Http\Controllers\TagihanLoloBatamController::class, 'getPendingLolo'])
             ->name('tagihan-lolo-batam.api.pending-lolo')
             ->middleware('can:tagihan-lolo-batam-view');
+        Route::patch('tagihan-lolo-batam/operator/{sumber}/{id}', [\App\Http\Controllers\TagihanLoloBatamController::class, 'updateOperator'])
+            ->name('tagihan-lolo-batam.operator.update');
         Route::get('tagihan-lolo-batam/{tagihanLoloBatam}/print', [\App\Http\Controllers\TagihanLoloBatamController::class, 'print'])
             ->name('tagihan-lolo-batam.print')
             ->middleware('can:tagihan-lolo-batam-print');

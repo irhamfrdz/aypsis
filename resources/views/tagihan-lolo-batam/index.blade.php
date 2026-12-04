@@ -267,13 +267,13 @@
                                             <span class="text-xs text-gray-400">-</span>
                                         @endif
                                     @else
-                                        <div class="flex flex-col gap-1.5 min-w-[210px]">
+                                        <div id="row_operator_{{ $c->sumber }}_{{ $c->id }}" class="flex flex-col gap-1.5 min-w-[210px]">
                                             <div class="flex items-center gap-3">
                                                 <label class="inline-flex items-center text-xs font-semibold text-gray-700 cursor-pointer">
                                                     <input type="radio" 
                                                            name="operators[{{ $c->sumber }}][{{ $c->id }}][tipe]" 
                                                            value="AYP" 
-                                                           checked 
+                                                           @checked(($c->tipe_operator ?: 'AYP') === 'AYP')
                                                            onchange="toggleRowOperator('{{ $c->sumber }}', {{ $c->id }}, this.value)" 
                                                            class="text-indigo-600 focus:ring-indigo-500 text-xs">
                                                     <span class="ml-1 text-xs">Operator AYP</span>
@@ -282,28 +282,34 @@
                                                     <input type="radio" 
                                                            name="operators[{{ $c->sumber }}][{{ $c->id }}][tipe]" 
                                                            value="VENDOR" 
+                                                           @checked($c->tipe_operator === 'VENDOR')
                                                            onchange="toggleRowOperator('{{ $c->sumber }}', {{ $c->id }}, this.value)" 
                                                            class="text-indigo-600 focus:ring-indigo-500 text-xs">
                                                     <span class="ml-1 text-xs">Vendor</span>
                                                 </label>
                                             </div>
 
-                                            <div id="row_operator_ayp_{{ $c->sumber }}_{{ $c->id }}">
+                                            <div id="row_operator_ayp_{{ $c->sumber }}_{{ $c->id }}" @class(['hidden' => $c->tipe_operator === 'VENDOR'])>
                                                 <select name="operators[{{ $c->sumber }}][{{ $c->id }}][karyawan_id]" 
+                                                        onchange="saveRowOperator('{{ $c->sumber }}', {{ $c->id }})"
                                                         class="w-full text-xs py-1 px-2.5 rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500 bg-white">
                                                     <option value="">-- Pilih Operator AYP --</option>
                                                     @foreach($karyawanOperators as $ko)
-                                                        <option value="{{ $ko->id }}">{{ $ko->nama_lengkap }}{{ $ko->pekerjaan ? ' ('.$ko->pekerjaan.')' : ($ko->divisi ? ' ('.$ko->divisi.')' : '') }}</option>
+                                                        <option value="{{ $ko->id }}" @selected($c->operator_karyawan_id == $ko->id)>{{ $ko->nama_lengkap }}{{ $ko->pekerjaan ? ' ('.$ko->pekerjaan.')' : ($ko->divisi ? ' ('.$ko->divisi.')' : '') }}</option>
                                                     @endforeach
                                                 </select>
                                             </div>
 
-                                            <div id="row_operator_vendor_{{ $c->sumber }}_{{ $c->id }}" class="hidden">
+                                            <div id="row_operator_vendor_{{ $c->sumber }}_{{ $c->id }}" @class(['hidden' => $c->tipe_operator !== 'VENDOR'])>
                                                 <input type="text" 
                                                        name="operators[{{ $c->sumber }}][{{ $c->id }}][vendor_nama]" 
+                                                       value="{{ $c->tipe_operator === 'VENDOR' ? $c->operator : '' }}"
+                                                       maxlength="255"
+                                                       onchange="saveRowOperator('{{ $c->sumber }}', {{ $c->id }})"
                                                        placeholder="Ketik nama vendor..." 
                                                        class="w-full text-xs py-1 px-2.5 rounded-lg border-gray-300 focus:ring-indigo-500 focus:border-indigo-500">
                                             </div>
+                                            <span class="operator-save-status text-xs text-gray-500" role="status" aria-live="polite"></span>
                                         </div>
                                     @endif
                                 </td>
@@ -485,6 +491,44 @@
         } else {
             if (aypBox) aypBox.classList.add('hidden');
             if (vendorBox) vendorBox.classList.remove('hidden');
+        }
+        saveRowOperator(sumber, id);
+    }
+
+    async function saveRowOperator(sumber, id) {
+        const row = document.getElementById(`row_operator_${sumber}_${id}`);
+        if (!row || row.dataset.saving === '1') return;
+        const status = row.querySelector('.operator-save-status');
+        const tipe = row.querySelector('input[type="radio"]:checked').value;
+        const karyawanId = row.querySelector('select').value;
+        const vendorName = row.querySelector('input[type="text"]').value.trim();
+        if ((tipe === 'AYP' && !karyawanId) || (tipe === 'VENDOR' && !vendorName)) {
+            status.textContent = tipe === 'AYP' ? 'Pilih operator untuk menyimpan.' : 'Isi nama vendor untuk menyimpan.';
+            return;
+        }
+        row.dataset.saving = '1';
+        const controls = [...row.querySelectorAll('input, select')];
+        controls.forEach(control => control.disabled = true);
+        status.textContent = 'Menyimpan operator...';
+        status.className = 'operator-save-status text-xs text-gray-500';
+        try {
+            const url = {{ \Illuminate\Support\Js::from(route('tagihan-lolo-batam.operator.update', ['sumber' => '__SOURCE__', 'id' => '__ID__'], false)) }}
+                .replace('__SOURCE__', encodeURIComponent(sumber)).replace('__ID__', encodeURIComponent(id));
+            const response = await fetch(url, {
+                method: 'PATCH',
+                headers: {'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': @json(csrf_token())},
+                body: JSON.stringify({tipe, karyawan_id: tipe === 'AYP' ? karyawanId : null, vendor_nama: tipe === 'VENDOR' ? vendorName : null}),
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || data.message || 'Gagal menyimpan operator.');
+            status.textContent = 'Operator tersimpan.';
+            status.className = 'operator-save-status text-xs text-green-600';
+        } catch (error) {
+            status.textContent = error.message || 'Gagal menyimpan operator. Pilih ulang untuk mencoba kembali.';
+            status.className = 'operator-save-status text-xs text-red-600';
+        } finally {
+            row.dataset.saving = '0';
+            controls.forEach(control => control.disabled = false);
         }
     }
 

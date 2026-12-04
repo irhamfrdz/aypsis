@@ -185,6 +185,8 @@ class TagihanLoloBatamCompleteTest extends TestCase
             $table->unsignedBigInteger('operator_karyawan_id')->nullable();
             $table->decimal('tarif', 15, 2)->default(0);
             $table->integer('jumlah')->default(1);
+            $table->date('tanggal_lolo')->nullable();
+            $table->json('tanggal_lolo_list')->nullable();
             $table->decimal('total', 15, 2)->default(0);
             $table->string('keterangan')->nullable();
             $table->timestamps();
@@ -216,6 +218,52 @@ class TagihanLoloBatamCompleteTest extends TestCase
         Gate::before(function () {
             return true;
         });
+    }
+
+    public function test_pending_operator_is_saved_to_source_and_restored_after_reload(): void
+    {
+        foreach (['surat_jalan_bongkaran_batams', 'langsir_batams'] as $name) {
+            Schema::table($name, function (Blueprint $table) use ($name) {
+                $table->string('tipe_operator_lolo')->nullable();
+                $table->string('operator_lolo_vendor')->nullable();
+                $table->unsignedBigInteger($name === 'langsir_batams' ? 'operator_lolo_1_id' : 'operator_lolo_karyawan_id')->nullable();
+                if ($name === 'langsir_batams') {
+                    $table->unsignedBigInteger('operator_lolo_2_id')->nullable();
+                }
+            });
+        }
+        $operatorId = DB::table('karyawans')->insertGetId(['nama_lengkap' => 'Operator Uji', 'pekerjaan' => 'OPERATOR FORKLIFT']);
+        $bongkaran = SuratJalanBongkaranBatam::create(['nomor_surat_jalan' => 'SJB-OP', 'menggunakan_lolo' => true]);
+        $langsir = LangsirBatam::create(['no_transaksi' => 'LNG-OP', 'menggunakan_lolo' => true]);
+        foreach (['bongkaran' => $bongkaran, 'langsir' => $langsir] as $source => $model) {
+            $url = route('tagihan-lolo-batam.operator.update', ['sumber' => $source, 'id' => $model->id]);
+            $this->patchJson($url, ['tipe' => 'AYP', 'karyawan_id' => $operatorId])->assertOk();
+            $model->refresh();
+            $this->assertSame('AYP', $model->tipe_operator_lolo);
+            $this->assertSame('Operator Uji', $model->operatorLoloKaryawan->nama_lengkap);
+            $data = app(\App\Http\Controllers\TagihanLoloBatamController::class)
+                ->index(\Illuminate\Http\Request::create('/', 'GET', ['sumber' => $source]))->getData();
+            $row = $data['pendingContainers']->getCollection()->first();
+            $this->assertEquals($operatorId, $row->operator_karyawan_id);
+            $this->assertSame('AYP', $row->tipe_operator);
+
+            $this->patchJson($url, ['tipe' => 'VENDOR', 'vendor_nama' => 'Vendor Uji'])->assertOk();
+            $this->assertSame('VENDOR', $model->fresh()->tipe_operator_lolo);
+            $this->assertSame('Vendor Uji', $model->fresh()->operator_lolo_vendor);
+            $this->assertNull($model->fresh()->operatorLoloKaryawan);
+            $data = app(\App\Http\Controllers\TagihanLoloBatamController::class)
+                ->index(\Illuminate\Http\Request::create('/', 'GET', ['sumber' => $source]))->getData();
+            $this->assertSame('Vendor Uji', $data['pendingContainers']->getCollection()->first()->operator);
+            $this->patchJson($url, ['tipe' => 'AYP', 'karyawan_id' => 99999])->assertUnprocessable();
+            $this->assertSame('Vendor Uji', $model->fresh()->operator_lolo_vendor);
+        }
+        DB::table('tagihan_lolo_batam_items')->insert([
+            'tagihan_lolo_batam_id' => 999, 'surat_jalan_bongkaran_id' => $bongkaran->id, 'nomor_kontainer' => 'TEST',
+        ]);
+        $this->patchJson(route('tagihan-lolo-batam.operator.update', ['sumber' => 'bongkaran', 'id' => $bongkaran->id]), [
+            'tipe' => 'VENDOR', 'vendor_nama' => 'Tidak boleh berubah',
+        ])->assertUnprocessable();
+        $this->assertSame('Vendor Uji', $bongkaran->fresh()->operator_lolo_vendor);
     }
 
     public function test_master_pricelist_lolo_batam_crud()

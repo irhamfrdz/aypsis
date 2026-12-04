@@ -48,6 +48,11 @@ class LangsirBatam extends Model
         'menggunakan_lolo' => 'boolean',
     ];
 
+    public function operatorLoloKaryawan()
+    {
+        return $this->belongsTo(Karyawan::class, 'operator_lolo_1_id');
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class, 'input_by');
