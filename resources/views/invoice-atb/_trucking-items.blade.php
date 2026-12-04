@@ -3,7 +3,7 @@
         <h2 class="text-lg font-semibold">Rincian Biaya Trucking</h2>
         <button type="button" id="trucking-add" disabled class="rounded border border-pink-600 px-3 py-2 text-sm text-pink-700 disabled:opacity-50">Tambah Rincian</button>
     </div>
-    <p class="mt-2 text-xs text-gray-500">Pilih nomor BL/kontainer dari manifest, lalu isi tanggal kirim dan harga per pengiriman.</p>
+    <p class="mt-2 text-xs text-gray-500">Ketik nomor BL atau kontainer pada pencarian dropdown, lalu isi tanggal kirim dan harga per pengiriman.</p>
     <p id="trucking-status" class="my-3 text-sm text-gray-500" aria-live="polite">Pilih kapal dan voyage terlebih dahulu.</p>
     <button type="button" id="trucking-retry" hidden class="mb-3 text-sm text-pink-700 underline">Coba muat kembali</button>
     <div id="trucking-items" class="space-y-3"></div>
@@ -21,6 +21,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const initial = @json(old('items', $invoice->exists ? $invoice->items->toArray() : []));
     let options = [], retryRows = [], index = 0, requestId = 0;
     const currency = value => new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'}).format(value);
+    function destroySearch(root) {
+        if (typeof jQuery === 'undefined' || !jQuery.fn.select2) return;
+        jQuery(root).find('select').each(function () {
+            jQuery(this).off('.trucking');
+            if (jQuery(this).hasClass('select2-hidden-accessible')) jQuery(this).select2('destroy');
+        });
+    }
     function update() {
         const cents = [...rows.querySelectorAll('.trucking-price')].reduce((sum, input) => sum + Math.round((Number(input.value) || 0) * 100), 0);
         document.getElementById('trucking-total').textContent = currency(cents / 100);
@@ -44,8 +51,23 @@ document.addEventListener('DOMContentLoaded', () => {
         select.addEventListener('change', () => select.setCustomValidity(''));
         row.querySelector('[type="date"]').value = String(saved.tanggal_kirim ?? '').slice(0, 10);
         row.querySelector('.trucking-price').value = saved.harga_satuan ?? '';
-        row.querySelector('button').addEventListener('click', () => { row.remove(); update(); });
+        row.querySelector('button').addEventListener('click', () => { destroySearch(row); row.remove(); update(); });
         rows.append(row);
+        if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
+            jQuery(select).select2({
+                width: '100%',
+                placeholder: 'Cari nomor BL / kontainer',
+                minimumResultsForSearch: 0,
+                language: { noResults: () => 'Nomor BL/kontainer tidak ditemukan.' },
+            }).on('change.trucking', () => select.setCustomValidity(''))
+                .on('select2:open.trucking', () => {
+                    const search = document.querySelector('.select2-container--open .select2-search__field');
+                    if (search) {
+                        search.placeholder = 'Ketik nomor BL atau kontainer...';
+                        search.focus();
+                    }
+                });
+        }
         index++;
         update();
     }
@@ -53,6 +75,7 @@ document.addEventListener('DOMContentLoaded', () => {
         retryRows = saved;
         const current = ++requestId;
         options = [];
+        destroySearch(rows);
         rows.replaceChildren();
         retry.hidden = true;
         update();
