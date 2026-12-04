@@ -1,6 +1,9 @@
 (function (root) {
     root.prepareBpjsSubmission = function (form, parseAmount, formulas = []) {
         const fields = Array.from(form.querySelectorAll('[name^="details["]')).filter(field => !field.disabled);
+        // A previous submission has already packed these fields and removed their names.
+        // Keep that payload intact if submission is triggered again before navigation.
+        if (!fields.length && form.querySelector('[name="details_json"]')) return;
         const details = {};
         fields.forEach(field => {
             const match = field.name.match(/^details\[([^\]]+)\]\[([^\]]+)\]$/);

@@ -13,7 +13,7 @@ test('264 employee rows become one payload while preserving IDs and fractional a
                 removeAttribute() { this.name = ''; } });
         }
     }
-    const form = { payload: null, inputs: {}, querySelectorAll: () => fields,
+    const form = { payload: null, inputs: {}, querySelectorAll: () => fields.filter(field => field.name.startsWith('details[')),
         querySelector(selector) { return this.inputs[selector]; },
         appendChild(element) { this.inputs[`[name="${element.name}"]`] = element; if (element.name === 'details_json') this.payload = element; } };
     globalThis.document = { createElement: () => ({}) };
@@ -27,6 +27,9 @@ test('264 employee rows become one payload while preserving IDs and fractional a
     assert.equal(details[263].jht_biaya, 100000.8);
     assert.equal(form.payload.name, 'details_json');
     assert.equal(fields.filter(field => field.name).length, 0);
+    // A second submit event must not replace all 264 employees with an empty list.
+    prepareBpjsSubmission(form, BpjsJamsostek.parseAmount);
+    assert.deepEqual(JSON.parse(form.payload.value), details);
 });
 
 test('submission captures employee metadata, automatic zero and manual summaries plus formula variables', () => {

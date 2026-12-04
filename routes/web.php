@@ -8079,6 +8079,14 @@ Route::middleware(['auth',
     Route::resource('gerak-voyage', \App\Http\Controllers\GerakVoyageController::class)->middleware('can:gerak-voyage-view');
 
     // Master Jadwal Kapal Berlabuh
+    Route::get('master-jadwal-kapal-berlabuh/universal', [\App\Http\Controllers\MasterJadwalKapalBerlabuhController::class, 'universal'])
+        ->name('master-jadwal-kapal-berlabuh.universal');
+    Route::post('master-jadwal-kapal-berlabuh/universal', [\App\Http\Controllers\MasterJadwalKapalBerlabuhController::class, 'storeUniversal'])
+        ->name('master-jadwal-kapal-berlabuh.universal.store');
+    Route::put('master-jadwal-kapal-berlabuh/universal/{id}', [\App\Http\Controllers\MasterJadwalKapalBerlabuhController::class, 'updateUniversal'])
+        ->name('master-jadwal-kapal-berlabuh.universal.update');
+    Route::delete('master-jadwal-kapal-berlabuh/universal/{id}', [\App\Http\Controllers\MasterJadwalKapalBerlabuhController::class, 'destroyUniversal'])
+        ->name('master-jadwal-kapal-berlabuh.universal.destroy');
     Route::get('master-jadwal-kapal-berlabuh/export', [\App\Http\Controllers\MasterJadwalKapalBerlabuhController::class, 'export'])
         ->name('master-jadwal-kapal-berlabuh.export')
         ->middleware('can:master-jadwal-kapal-berlabuh-export');

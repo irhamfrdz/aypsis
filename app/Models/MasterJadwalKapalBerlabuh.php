@@ -23,6 +23,7 @@ class MasterJadwalKapalBerlabuh extends Model
         'tanggal_eta',
         'status',
         'keterangan',
+        'posisi',
         'created_by',
         'updated_by',
     ];

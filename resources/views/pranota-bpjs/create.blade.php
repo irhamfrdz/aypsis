@@ -1679,11 +1679,13 @@ document.addEventListener('DOMContentLoaded', async function() {
 
     // Bersihkan format angka Indonesia sebelum submit
     document.getElementById('pranota-form').addEventListener('submit', function(event) {
-        if (isGenerating || isRefreshing) { event.preventDefault(); return; }
+        if (isGenerating || isRefreshing || this.bpjsSubmitting) { event.preventDefault(); return; }
         pendingSearch.flush();
         pendingUpdate.flush();
         BpjsAllowances.flush(container);
         prepareBpjsSubmission(this, parseIdNumber, rumusBpjs);
+        this.bpjsSubmitting = true;
+        this.querySelectorAll('button[type="submit"]').forEach(button => { button.disabled = true; });
     });
     
     document.getElementById('btn-generate-all').addEventListener('click', async () => {

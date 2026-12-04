@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exports\MasterJadwalKapalBerlabuhExport;
+use App\Models\JadwalKapalBerlabuhUniversal;
 use App\Models\MasterJadwalKapalBerlabuh;
 use App\Models\MasterKapal;
 use App\Models\MasterPelabuhan;
@@ -14,9 +15,9 @@ class MasterJadwalKapalBerlabuhController extends Controller
     public function __construct()
     {
         $this->middleware('permission:master-jadwal-kapal-berlabuh-view', ['only' => ['index', 'show']]);
-        $this->middleware('permission:master-jadwal-kapal-berlabuh-create', ['only' => ['create', 'store']]);
-        $this->middleware('permission:master-jadwal-kapal-berlabuh-update', ['only' => ['edit', 'update']]);
-        $this->middleware('permission:master-jadwal-kapal-berlabuh-delete', ['only' => ['destroy']]);
+        $this->middleware('permission:master-jadwal-kapal-berlabuh-create', ['only' => ['create', 'store', 'universal', 'storeUniversal']]);
+        $this->middleware('permission:master-jadwal-kapal-berlabuh-update', ['only' => ['edit', 'update', 'updateUniversal']]);
+        $this->middleware('permission:master-jadwal-kapal-berlabuh-delete', ['only' => ['destroy', 'destroyUniversal']]);
         $this->middleware('permission:master-jadwal-kapal-berlabuh-export', ['only' => ['export']]);
     }
 
@@ -82,6 +83,90 @@ class MasterJadwalKapalBerlabuhController extends Controller
         return view('master-jadwal-kapal-berlabuh.index', compact('jadwals', 'stats', 'pelabuhanList', 'kapalList'));
     }
 
+    public function universal()
+    {
+        $normalize = fn ($column) => "UPPER(REPLACE(REPLACE(TRIM({$column}), '.', ''), ' ', ''))";
+        $lastVoyage = \App\Models\Manifest::query()->select('no_voyage')
+            ->whereRaw($normalize('manifests.nama_kapal').' = '.$normalize('master_kapals.nama_kapal'))
+            ->whereNotNull('no_voyage')->whereRaw("TRIM(no_voyage) <> ''")
+            ->orderByRaw('COALESCE(tanggal_berangkat, tanggal_muat, DATE(created_at)) DESC')
+            ->orderByDesc('id')->limit(1);
+        $masterKapals = MasterKapal::where('status', 'aktif')->select(['id', 'nama_kapal'])
+            ->selectSub($lastVoyage, 'last_voyage')->orderBy('nama_kapal')->get();
+
+        $savedJadwals = JadwalKapalBerlabuhUniversal::orderByDesc('id')->paginate(25);
+
+        return view('master-jadwal-kapal-berlabuh.universal', compact('masterKapals', 'savedJadwals'));
+    }
+
+    public function storeUniversal(Request $request)
+    {
+        $validated = $this->validateUniversal($request);
+        $kapals = MasterKapal::whereIn('id', array_column($validated['jadwals'], 'master_kapal_id'))->get()->keyBy('id');
+        \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $kapals) {
+            foreach ($validated['jadwals'] as $row) {
+                JadwalKapalBerlabuhUniversal::create($this->universalAttributes($row, $kapals[$row['master_kapal_id']]) + ['created_by' => auth()->id()]);
+            }
+        });
+
+        return redirect()->route('master-jadwal-kapal-berlabuh.universal')
+            ->with('success', count($validated['jadwals']).' jadwal kapal berhasil disimpan.');
+    }
+
+    private function validateUniversal(Request $request, int $max = 100): array
+    {
+        return $request->validate([
+            'jadwals' => 'required|array|min:1|max:'.$max,
+            'jadwals.*.master_kapal_id' => ['required', 'integer', 'distinct', \Illuminate\Validation\Rule::exists('master_kapals', 'id')->where('status', 'aktif')->whereNull('deleted_at')],
+            'jadwals.*.no_voyage' => 'nullable|string|max:100',
+            'jadwals.*.tanggal_etd' => 'required|date_format:Y-m-d',
+            'jadwals.*.estimasi_hari' => 'sometimes|required|integer|min:0|max:3650',
+            'jadwals.*.tanggal_eta' => 'nullable|date_format:Y-m-d',
+            'jadwals.*.posisi' => 'nullable|string|max:255',
+            'jadwals.*.keterangan' => 'nullable|string|max:5000',
+        ], [
+            'jadwals.required' => 'Pilih minimal satu kapal untuk dibuatkan jadwal.',
+            'jadwals.*.master_kapal_id.distinct' => 'Kapal yang sama hanya boleh dipilih satu kali.',
+        ]);
+    }
+
+    private function universalAttributes(array $row, MasterKapal $kapal): array
+    {
+        return [
+            'master_kapal_id' => $row['master_kapal_id'],
+            'nama_kapal' => $kapal->nama_kapal,
+            'no_voyage' => $row['no_voyage'] ?? null,
+            'tanggal_etd' => $row['tanggal_etd'] ?? null,
+            'estimasi_hari' => (int) ($row['estimasi_hari'] ?? 3),
+            'tanggal_eta' => \Carbon\CarbonImmutable::parse($row['tanggal_etd'])->addDays((int) ($row['estimasi_hari'] ?? 3))->toDateString(),
+            'posisi' => $row['posisi'] ?? null,
+            'keterangan' => $row['keterangan'] ?? null,
+            'status' => 'aktif',
+        ];
+    }
+
+    public function updateUniversal(Request $request, $id)
+    {
+        $jadwal = JadwalKapalBerlabuhUniversal::findOrFail($id);
+        $validated = $this->validateUniversal($request, 1);
+        $row = array_values($validated['jadwals'])[0];
+        $kapal = MasterKapal::findOrFail($row['master_kapal_id']);
+        $attributes = $this->universalAttributes($row, $kapal);
+        unset($attributes['status']);
+        $jadwal->update($attributes + ['updated_by' => auth()->id()]);
+
+        return redirect()->route('master-jadwal-kapal-berlabuh.universal')
+            ->with('success', 'Jadwal kapal berhasil diperbarui.');
+    }
+
+    public function destroyUniversal($id)
+    {
+        JadwalKapalBerlabuhUniversal::findOrFail($id)->delete();
+
+        return redirect()->route('master-jadwal-kapal-berlabuh.universal')
+            ->with('success', 'Jadwal kapal berhasil dihapus.');
+    }
+
     /**
      * Show the form for creating a new resource.
      */
@@ -114,6 +199,7 @@ class MasterJadwalKapalBerlabuhController extends Controller
             'tanggal_eta' => 'nullable|date',
             'status' => 'required|in:aktif,selesai,batal',
             'keterangan' => 'nullable|string',
+            'posisi' => 'nullable|string|max:255',
         ], [
             'pelabuhan.required' => 'Pelabuhan / Rute Tujuan wajib diisi.',
             'nama_kapal.required' => 'Nama kapal wajib diisi.',
@@ -189,6 +275,7 @@ class MasterJadwalKapalBerlabuhController extends Controller
             'tanggal_eta' => 'nullable|date',
             'status' => 'required|in:aktif,selesai,batal',
             'keterangan' => 'nullable|string',
+            'posisi' => 'nullable|string|max:255',
         ], [
             'pelabuhan.required' => 'Pelabuhan / Rute Tujuan wajib diisi.',
             'nama_kapal.required' => 'Nama kapal wajib diisi.',

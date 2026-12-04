@@ -12,6 +12,29 @@ use Tests\TestCase;
 
 class PranotaBpjsSubmissionTest extends TestCase
 {
+    public function test_empty_submission_cannot_create_a_pranota_or_clear_existing_details(): void
+    {
+        $this->createPranotaSchema();
+        $header = PranotaBpjsHeader::create(['nomor_pranota' => 'EXISTING', 'status' => 'draft',
+            'total_karyawan' => 1, 'grand_total' => 500, 'total_bpjs_ketenagakerjaan' => 500]);
+        $header->details()->create(['karyawan_id' => 1, 'tipe_karyawan' => \App\Models\Karyawan::class,
+            'jht_biaya' => 500, 'total' => 500]);
+        $payload = ['tanggal_pranota' => '2026-12-04', 'periode_bulan' => 12, 'periode_tahun' => 2026,
+            'snapshot_rumus_json' => '[]', 'details_json' => '[]'];
+        $controller = new PranotaBpjsController;
+        foreach (['store', 'update'] as $method) {
+            try {
+                $controller->$method(Request::create('/', 'POST', $payload), $method === 'update' ? $header : null);
+                $this->fail('An empty employee payload must be rejected.');
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                $this->assertArrayHasKey('details', $exception->errors());
+            }
+            $this->assertSame(1, PranotaBpjsHeader::count());
+            $this->assertSame(1, $header->details()->count());
+            $this->assertSame('500.00', $header->fresh()->grand_total);
+        }
+    }
+
     public function test_edit_keeps_nonzero_saved_amounts_when_master_employee_has_since_stopped(): void
     {
         $this->createPranotaSchema();

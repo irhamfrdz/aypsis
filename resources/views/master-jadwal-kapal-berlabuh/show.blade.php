@@ -116,6 +116,11 @@
                     </div>
 
                     <div class="sm:col-span-2 bg-gray-50 p-3 rounded-lg">
+                        <dt class="text-gray-500 font-medium">Posisi Kapal</dt>
+                        <dd class="text-gray-900 font-medium mt-0.5">{{ $jadwal->posisi ?: '-' }}</dd>
+                    </div>
+
+                    <div class="sm:col-span-2 bg-gray-50 p-3 rounded-lg">
                         <dt class="text-gray-500 font-medium">Keterangan / Catatan</dt>
                         <dd class="text-gray-900 font-normal mt-0.5 whitespace-pre-line">{{ $jadwal->keterangan ?? 'Tidak ada keterangan tambahan.' }}</dd>
                     </div>

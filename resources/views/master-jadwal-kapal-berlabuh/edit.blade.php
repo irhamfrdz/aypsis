@@ -175,6 +175,10 @@
             </div>
 
             <!-- Section 3: Keterangan -->
+            <div class="mb-5">
+                <label for="posisi" class="block text-xs font-semibold text-gray-700 mb-1">Posisi Kapal</label>
+                <input id="posisi" name="posisi" maxlength="255" value="{{ old('posisi', $jadwal->posisi) }}" class="w-full text-xs border border-gray-300 rounded-lg p-2.5" placeholder="Posisi kapal saat ini">
+            </div>
             <div class="mb-6">
                 <label for="keterangan" class="block text-xs font-semibold text-gray-700 mb-1">
                     Keterangan / Catatan Tambahan (Opsional)

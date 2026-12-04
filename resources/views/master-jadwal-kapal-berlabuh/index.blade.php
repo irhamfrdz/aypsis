@@ -21,6 +21,12 @@
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            @can('master-jadwal-kapal-berlabuh-create')
+            <a href="{{ route('master-jadwal-kapal-berlabuh.universal') }}"
+               class="inline-flex items-center px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-lg text-xs font-semibold shadow-sm">
+                <i class="fas fa-globe mr-2" aria-hidden="true"></i>Tampilan Universal
+            </a>
+            @endcan
             @can('master-jadwal-kapal-berlabuh-export')
                 <a href="{{ route('master-jadwal-kapal-berlabuh.export', request()->query()) }}"
                    class="inline-flex items-center px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-sm transition-all duration-200">
