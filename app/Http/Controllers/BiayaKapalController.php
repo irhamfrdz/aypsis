@@ -335,17 +335,21 @@ class BiayaKapalController extends Controller
                 ]);
             }
 
-            $kebersihanPricelists = PricelistPelindo::aktif()
-                ->whereRaw('LOWER(kegiatan) LIKE ?', ['%kebersihan%'])
-                ->where('lokasi', $pelindoLocations->first())
-                ->get(['tarif']);
-            if ($kebersihanPricelists->count() !== 1) {
-                throw ValidationException::withMessages([
-                    'pelindo_biaya_kebersihan' => 'Tarif Kebersihan aktif untuk lokasi ini harus tersedia tepat satu pada Pricelist Pelindo.',
-                ]);
+            $isRcOnlyInvoice = $forcePelindo && count($pelindoDetailsToSave) > 0
+                && collect($pelindoDetailsToSave)->every(fn ($detail) => $detail['jenis_tagihan'] === 'RC');
+            $kebersihanTarif = '0.00';
+            if (! $isRcOnlyInvoice) {
+                $kebersihanPricelists = PricelistPelindo::aktif()
+                    ->whereRaw('LOWER(kegiatan) LIKE ?', ['%kebersihan%'])
+                    ->where('lokasi', $pelindoLocations->first())
+                    ->get(['tarif']);
+                if ($kebersihanPricelists->count() !== 1) {
+                    throw ValidationException::withMessages([
+                        'pelindo_biaya_kebersihan' => 'Tarif Kebersihan aktif untuk lokasi ini harus tersedia tepat satu pada Pricelist Pelindo.',
+                    ]);
+                }
+                $kebersihanTarif = $kebersihanPricelists->first()->tarif;
             }
-
-            $kebersihanTarif = $kebersihanPricelists->first()->tarif;
             $palkaJumlah = (int) ($request->input('pelindo_jumlah_palka') ?? 0);
             $palkaTarifCents = 0;
             $palkaBiayaCents = 0;

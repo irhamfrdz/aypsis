@@ -515,7 +515,13 @@
         const kebersihanHint = document.getElementById('pelindo_kebersihan_hint');
         const locations = [...new Set([...pelindoSectionsContainer.querySelectorAll('.pelindo-lokasi-select')]
             .map(input => input.value).filter(Boolean))];
-        const matchingPricelists = locations.length === 1
+        const sections = [...pelindoSectionsContainer.querySelectorAll('.pelindo-section')];
+        const isRcOnlyInvoice = @json(isset($invoicePelindoRcUrl)) && sections.length > 0
+            && sections.every(section => [...section.querySelectorAll('.pelindo-rc-select')].some(select => select.value)
+                && section.querySelector('.pelindo-penumpukan-enabled').value !== '1')
+            && ![...pelindoSectionsContainer.querySelectorAll('.pelindo-jenis-tagihan-select')].some(select => select.value)
+            && !rows.some(row => row.querySelector('.pelindo-barang-select').value || row.querySelector('.pelindo-jumlah-input').value);
+        const matchingPricelists = !isRcOnlyInvoice && locations.length === 1
             ? pelindoKebersihanOptions.filter(item => item.lokasi === locations[0])
             : [];
         const kebersihanCents = matchingPricelists.length === 1
@@ -543,10 +549,10 @@
                         ? 'Terdapat lebih dari satu tarif Palka aktif untuk lokasi ini.'
                         : `Tarif Rp ${palkaTarif.toLocaleString('id-ID', { maximumFractionDigits: 2 })} × ${palkaJumlah} palka.`;
         const adminCents = (Number(adminInput.value.replace(/\./g, '')) || 0) * 100;
-        kebersihanInput.value = matchingPricelists.length === 1
+        kebersihanInput.value = isRcOnlyInvoice ? '0' : matchingPricelists.length === 1
             ? (kebersihanCents / 100).toLocaleString('id-ID', { maximumFractionDigits: 2 })
             : '';
-        kebersihanHint.textContent = locations.length > 1
+        kebersihanHint.textContent = isRcOnlyInvoice ? 'Invoice RC saja tidak dikenakan biaya Kebersihan.' : locations.length > 1
             ? 'Pilih satu lokasi yang sama untuk semua jenis tagihan.'
             : locations.length === 0
                 ? 'Pilih lokasi tagihan untuk melihat tarif Kebersihan.'

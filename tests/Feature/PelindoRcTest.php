@@ -209,7 +209,6 @@ class PelindoRcTest extends TestCase
 
     public function test_controller_accepts_rc_without_an_ordinary_bill(): void
     {
-        DB::table('pricelist_pelindos')->insert(['kegiatan' => 'Kebersihan', 'lokasi' => 'Jakarta', 'tarif' => 525, 'status' => 'aktif']);
         $sections = [[
             'kapal' => 'KM ALKEN PESONA', 'voyage' => 'AS21JB26', 'rc' => ['AYPU1234567'],
             'tagihans' => [['jenis_tagihan' => null, 'lokasi' => 'Jakarta', 'barangs' => [['barang' => null, 'jumlah' => null]]]],
@@ -221,6 +220,18 @@ class PelindoRcTest extends TestCase
         $this->assertCount(1, $details);
         $this->assertSame('RC', $details[0]['jenis_tagihan']);
         $this->assertGreaterThan(0, (float) $calculated['nominal']);
+        $this->assertSame('0.00', $calculated['pelindo_biaya_kebersihan']);
+        $this->assertSame('17650.00', $calculated['nominal']);
+
+        // Duplicate cleaning tariffs must not block or add fees to an RC-only invoice.
+        foreach ([525, 1000] as $tarif) {
+            DB::table('pricelist_pelindos')->insert(['kegiatan' => 'Kebersihan', 'lokasi' => 'Jakarta', 'tarif' => $tarif, 'status' => 'aktif']);
+            [$withTariff] = app(\App\Http\Controllers\BiayaKapalController::class)->preparePelindoSections(
+                $request, ['jenis_biaya' => 'pelindo', 'pelindo_sections' => $sections], true
+            );
+            $this->assertSame('0.00', $withTariff['pelindo_biaya_kebersihan']);
+            $this->assertSame($calculated['nominal'], $withTariff['nominal']);
+        }
 
         // A partially filled ordinary bill must still be completed, even with RC.
         $sections[0]['tagihans'][0]['jenis_tagihan'] = 'Dermaga';
