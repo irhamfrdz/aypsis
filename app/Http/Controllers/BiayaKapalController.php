@@ -155,7 +155,22 @@ class BiayaKapalController extends Controller
 
         $pelindoDetailsToSave = [];
         if ($isTagihanPelindo) {
-            $request->validate([
+            $rcOnlyRows = [];
+            foreach ($validated['pelindo_sections'] ?? [] as $sectionIndex => $section) {
+                if (empty($section['rc'])) {
+                    continue;
+                }
+                foreach ($section['tagihans'] ?? [] as $tagihanIndex => $tagihan) {
+                    // The form keeps an empty ordinary bill to carry the RC location.
+                    $hasBarangInput = collect($tagihan['barangs'] ?? [])->contains(
+                        fn ($barang) => filled($barang['barang'] ?? null) || filled($barang['jumlah'] ?? null)
+                    );
+                    if (blank($tagihan['jenis_tagihan'] ?? null) && ! $hasBarangInput) {
+                        $rcOnlyRows["$sectionIndex.$tagihanIndex"] = true;
+                    }
+                }
+            }
+            $rules = [
                 'pelindo_sections' => 'required|array|min:1',
                 'pelindo_sections.*.kapal' => 'required|string|max:255',
                 'pelindo_sections.*.voyage' => 'required|string|max:255',
@@ -172,7 +187,18 @@ class BiayaKapalController extends Controller
                 'pelindo_sections.*.tagihans.*.barangs.*.barang' => 'required|integer',
                 'pelindo_sections.*.tagihans.*.barangs.*.jumlah' => 'required|numeric|min:0.001|max:4294967295|decimal:0,3',
                 'pelindo_jumlah_palka' => 'nullable|integer|min:0|max:4294967295',
-            ]);
+            ];
+            foreach ($rcOnlyRows as $row => $unused) {
+                [$sectionIndex, $tagihanIndex] = explode('.', $row);
+                $prefix = "pelindo_sections.$sectionIndex.tagihans.$tagihanIndex";
+                $rules["$prefix.jenis_tagihan"] = 'nullable|string|max:255';
+                $rules["$prefix.barangs"] = 'nullable|array';
+                foreach ($validated['pelindo_sections'][$sectionIndex]['tagihans'][$tagihanIndex]['barangs'] ?? [] as $barangIndex => $barang) {
+                    $rules["$prefix.barangs.$barangIndex.barang"] = 'nullable|integer';
+                    $rules["$prefix.barangs.$barangIndex.jumlah"] = 'nullable|numeric';
+                }
+            }
+            $request->validate($rules);
 
             $pelindoKapalVoyages = [];
             $selectedPelindoPairs = [];
@@ -197,6 +223,9 @@ class BiayaKapalController extends Controller
 
                 $selectedJenisTagihan = [];
                 foreach ($section['tagihans'] as $tagihanIndex => $tagihan) {
+                    if (isset($rcOnlyRows["$index.$tagihanIndex"])) {
+                        continue;
+                    }
                     if (in_array(strtolower(trim($tagihan['jenis_tagihan'])), ['masa 1', 'masa 1b', 'masa 2', 'penumpukan', 'rc'], true)) {
                         throw ValidationException::withMessages([
                             "pelindo_sections.$index.tagihans.$tagihanIndex.jenis_tagihan" => 'Gunakan tombol Tagihan Penumpukan atau Tagihan RC untuk menghitung biaya per kontainer.',

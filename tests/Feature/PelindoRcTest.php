@@ -192,6 +192,34 @@ class PelindoRcTest extends TestCase
         app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567']);
     }
 
+    public function test_controller_accepts_rc_without_an_ordinary_bill(): void
+    {
+        DB::table('pricelist_pelindos')->insert(['kegiatan' => 'Kebersihan', 'lokasi' => 'Jakarta', 'tarif' => 525, 'status' => 'aktif']);
+        $sections = [[
+            'kapal' => 'KM ALKEN PESONA', 'voyage' => 'AS21JB26', 'rc' => ['AYPU1234567'],
+            'tagihans' => [['jenis_tagihan' => null, 'lokasi' => 'Jakarta', 'barangs' => [['barang' => null, 'jumlah' => null]]]],
+        ]];
+        $request = Request::create('/', 'POST', ['pelindo_sections' => $sections]);
+        [$calculated, $details] = app(\App\Http\Controllers\BiayaKapalController::class)->preparePelindoSections(
+            $request, ['jenis_biaya' => 'pelindo', 'pelindo_sections' => $sections], true
+        );
+        $this->assertCount(1, $details);
+        $this->assertSame('RC', $details[0]['jenis_tagihan']);
+        $this->assertGreaterThan(0, (float) $calculated['nominal']);
+
+        // A partially filled ordinary bill must still be completed, even with RC.
+        $sections[0]['tagihans'][0]['jenis_tagihan'] = 'Dermaga';
+        $request->merge(['pelindo_sections' => $sections]);
+        try {
+            app(\App\Http\Controllers\BiayaKapalController::class)->preparePelindoSections(
+                $request, ['jenis_biaya' => 'pelindo', 'pelindo_sections' => $sections], true
+            );
+            $this->fail('An incomplete ordinary bill must fail validation.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('pelindo_sections.0.tagihans.0.barangs.0.barang', $e->errors());
+        }
+    }
+
     public function test_controller_recalculates_rc_and_persists_container_and_price_snapshots(): void
     {
         Schema::create('klasifikasi_biayas', function (Blueprint $table) {
