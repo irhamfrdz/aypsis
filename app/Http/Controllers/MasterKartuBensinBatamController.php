@@ -186,7 +186,7 @@ class MasterKartuBensinBatamController extends Controller
     public function history($id)
     {
         $card = MasterKartuBensinBatam::findOrFail($id);
-        $histories = $card->histories()->with('createdBy')->latest()->paginate(25);
+        $histories = $card->histories()->with('createdBy')->orderByDesc('tanggal')->orderByDesc('id')->paginate(25);
 
         app(\App\Services\KartuBensinBatamHistoryService::class)
             ->attachLegacyTransactions($card, $histories->getCollection());
@@ -285,28 +285,8 @@ class MasterKartuBensinBatamController extends Controller
                 ]);
             }
 
-            $delta = (int) round((float) $log->nominal * 100) * ($log->tipe === 'bertambah' ? -1 : 1);
-            $newSaldo = (int) round((float) $card->saldo * 100) + $delta;
-            if ($newSaldo < 0) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
-                    'history' => 'Riwayat ini tidak dapat dihapus karena saldo kartu akan menjadi negatif.',
-                ]);
-            }
-
-            $following = $card->histories()->where('id', '>', $log->id)->orderBy('id')->lockForUpdate()->get();
-            foreach ($following as $entry) {
-                $saldoSebelum = (int) round((float) $entry->saldo_sebelum * 100) + $delta;
-                $saldoSesudah = (int) round((float) $entry->saldo_sesudah * 100) + $delta;
-                if ($saldoSebelum < 0 || $saldoSesudah < 0) {
-                    throw \Illuminate\Validation\ValidationException::withMessages([
-                        'history' => 'Riwayat ini tidak dapat dihapus karena saldo transaksi berikutnya akan menjadi negatif.',
-                    ]);
-                }
-                $entry->update(['saldo_sebelum' => $saldoSebelum / 100, 'saldo_sesudah' => $saldoSesudah / 100]);
-            }
-
-            $log->delete();
-            $card->update(['saldo' => $newSaldo / 100, 'updated_by' => auth()->id()]);
+            app(\App\Services\KartuBensinBatamHistoryService::class)
+                ->cancelTransactions($card, [$log->id]);
         });
 
         return redirect()->route('master-kartu-bensin-batam.history', $id)

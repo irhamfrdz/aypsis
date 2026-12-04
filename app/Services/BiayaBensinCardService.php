@@ -81,38 +81,7 @@ class BiayaBensinCardService
             ]);
         }
 
-        $firstId = min($relatedIds);
-        $relevant = $histories->filter(fn ($history) => $history->id >= $firstId)->values();
-        $last = $histories->last();
-        if (abs((float) $last->saldo_sesudah - (float) $card->saldo) >= 0.01) {
-            throw new RuntimeException("Saldo kartu {$cardNumber} tidak cocok dengan riwayat terakhir.");
-        }
-
-        $balance = (float) $relevant->first()->saldo_sebelum;
-        $previousOriginalBalance = $balance;
-        foreach ($relevant as $history) {
-            if (abs((float) $history->saldo_sebelum - $previousOriginalBalance) >= 0.01) {
-                throw new RuntimeException("Urutan saldo kartu {$cardNumber} tidak konsisten.");
-            }
-            $signedAmount = match ($history->tipe) {
-                'bertambah' => (float) $history->nominal,
-                'berkurang' => -(float) $history->nominal,
-                default => throw new RuntimeException("Tipe riwayat kartu {$cardNumber} tidak dikenal."),
-            };
-            if (abs((float) $history->saldo_sesudah - ((float) $history->saldo_sebelum + $signedAmount)) >= 0.01) {
-                throw new RuntimeException("Nominal riwayat kartu {$cardNumber} tidak cocok dengan saldonya.");
-            }
-            $previousOriginalBalance = (float) $history->saldo_sesudah;
-
-            if (in_array($history->id, $relatedIds, true)) {
-                $history->delete();
-                continue;
-            }
-            $nextBalance = round($balance + $signedAmount, 2);
-            $history->updateQuietly(['saldo_sebelum' => $balance, 'saldo_sesudah' => $nextBalance]);
-            $balance = $nextBalance;
-        }
-        $card->update(['saldo' => $balance]);
+        app(KartuBensinBatamHistoryService::class)->cancelTransactions($card, $relatedIds);
     }
 
     private function relatedHistoryIds(BiayaBensin $item, \Illuminate\Support\Collection $histories, string $cardNumber): array
