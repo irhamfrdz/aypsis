@@ -20,7 +20,9 @@
         html.master-tarif-embedded,
         html.master-tarif-embedded body { height: auto; overflow: auto; }
         html.master-tarif-embedded body { display: block; }
-        html.master-tarif-embedded body > header,
+        html.master-tarif-embedded #app-shell { position: static; display: block; overflow: visible; }
+        html.master-tarif-embedded #app-main { display: block; overflow: visible; }
+        html.master-tarif-embedded #app-shell > header,
         html.master-tarif-embedded #sidebar,
         html.master-tarif-embedded #sidebar-overlay { display: none; }
         html.master-tarif-embedded #page-content { margin: 0; overflow: visible; }
@@ -36,6 +38,18 @@
         body {
             font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
         }
+
+        /* Keep browser focus scrolling inside the app's own scroll areas. */
+        #app-shell {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-width: 0;
+            min-height: 0;
+        }
+        #app-main { flex: 1 1 0%; min-width: 0; min-height: 0; }
 
         /* Utility to ensure menu labels stay on a single line */
         .menu-text {
@@ -214,7 +228,7 @@
         #sidebar .sidebar-search-highlight { padding: 0; animation: none; }
         .sidebar-search-area { padding: 16px; border-bottom: 1px solid #e2e8f0; }
         .sidebar-brand { padding: 20px 16px 16px; }
-        #page-content { min-width: 0; }
+        #page-content { position: relative; min-width: 0; min-height: 0; overscroll-behavior: contain; }
 
         @media (min-width: 1024px) {
             #sidebar { top: 0; position: relative; flex-shrink: 0; height: 100%; }
@@ -236,6 +250,7 @@
         $isSupirRoute = Request::routeIs('supir.*');
         $showSidebar = ($hasKaryawan || $isAdmin || $user) && !$isSupirRoute && !isset($hideSidebar);
     @endphp
+    <div id="app-shell">
     <!-- Header -->
     <header class="bg-white shadow-sm border-b border-gray-200 flex-shrink-0">
         <div class="px-6 py-4 flex justify-between items-center">
@@ -298,7 +313,7 @@
     </header>
 
     <!-- Main Container -->
-    <div class="flex flex-1 overflow-hidden">
+    <div id="app-main" class="flex flex-1 overflow-hidden">
     @if($showSidebar)
     <!-- Mobile Sidebar Overlay -->
     <div id="sidebar-overlay" class="fixed inset-0 bg-black bg-opacity-50 z-40 hidden lg:hidden transition-opacity duration-300"></div>
@@ -2132,6 +2147,8 @@
     </div>
 
     {{-- jQuery CDN - Required for many scripts --}}
+    </div><!-- #app-main -->
+    </div><!-- #app-shell -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js" integrity="sha256-/xUj+3OJU5yExlq6GSYGSHk7tPXikynS7ogEvDej/m4=" crossorigin="anonymous"></script>
 
     {{-- Select2 CSS & JS for searchable dropdowns --}}
