@@ -160,6 +160,11 @@ class SuratJalanBongkaranBatam extends Model
         return $this->hasOne(TagihanLoloBatamItem::class, 'surat_jalan_bongkaran_id');
     }
 
+    public function operatorLoloKaryawan()
+    {
+        return $this->belongsTo(Karyawan::class, 'operator_lolo_karyawan_id');
+    }
+
     // Accessors & Mutators
     public function getFormattedTanggalSuratJalanAttribute()
     {

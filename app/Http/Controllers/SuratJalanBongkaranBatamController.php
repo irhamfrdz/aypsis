@@ -224,7 +224,7 @@ class SuratJalanBongkaranBatamController extends Controller
 
         if ($mode === 'surat_jalan') {
             // Show Surat Jalan Bongkaran data
-            $query = SuratJalanBongkaranBatam::query()->with('tagihanLoloItem')
+            $query = SuratJalanBongkaranBatam::query()->with(['tagihanLoloItem', 'operatorLoloKaryawan'])
                 ->where('surat_jalan_bongkaran_batams.lokasi', 'batam');
 
             // Filter by selected kapal and voyage if provided
@@ -293,7 +293,7 @@ class SuratJalanBongkaranBatamController extends Controller
             // Join with terms table to fetch human friendly term name
             $query->leftJoin('terms as t', 'manifests.term', '=', 't.kode')
                 ->select('manifests.*', 't.nama_status as term_nama')
-                ->with('suratJalanBongkaranBatam');
+                ->with('suratJalanBongkaranBatam.operatorLoloKaryawan');
 
             // Filter by selected kapal and voyage if provided
             if ($selectedKapal) {
