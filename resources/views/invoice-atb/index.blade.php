@@ -37,7 +37,7 @@
             <thead class="bg-gray-50 text-left text-gray-700">
                 <tr>
                     <th class="px-4 py-3">@can('invoice-atb-update')<input type="checkbox" id="select-all-invoices" aria-label="Pilih semua invoice yang tersedia">@endcan</th>
-                    <th class="px-4 py-3">Nomor Invoice</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Penerima</th>
+                    <th class="px-4 py-3">Nomor Invoice</th><th class="px-4 py-3">Jenis Biaya</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Penerima</th>
                     <th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                 </tr>
             </thead>
@@ -53,14 +53,17 @@
                         </td>
                         <td class="px-4 py-3 font-medium">
                             {{ $invoice->nomor_invoice }}
-                            @if($invoice->jenis_biaya)
-                                <span class="mt-1 block text-xs font-normal text-pink-700">{{ \App\Models\InvoiceAtb::JENIS_BIAYA[$invoice->jenis_biaya] ?? $invoice->jenis_biaya }}</span>
-                            @endif
                         </td>
+                        <td class="px-4 py-3">{{ \App\Models\InvoiceAtb::JENIS_BIAYA[$invoice->jenis_biaya] ?? ($invoice->jenis_biaya ?: '-') }}</td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->tanggal_transaksi?->format('d/m/Y') }}</td>
                         <td class="px-4 py-3">{{ $invoice->penerima ?: '-' }}</td>
                         <td class="px-4 py-3 text-right whitespace-nowrap">Rp {{ number_format((float) $invoice->total, 2, ',', '.') }}</td>
-                        <td class="px-4 py-3">{{ ucfirst($invoice->status) }}@if($invoice->pranotaAtb)<span class="mt-1 block text-xs text-pink-700">{{ $invoice->pranotaAtb->nomor_pranota }}</span>@endif</td>
+                        <td class="px-4 py-3">
+                            {{ $invoice->pranota_atb_id ? 'Sudah Masuk Pranota' : 'Belum Masuk Pranota' }}
+                            @if($invoice->pranotaAtb)
+                                <span class="mt-1 block text-xs text-pink-700">{{ $invoice->pranotaAtb->nomor_pranota }}</span>
+                            @endif
+                        </td>
                         <td class="px-4 py-3 whitespace-nowrap">
                             <a href="{{ route('invoice-atb.print', $invoice) }}" target="_blank" class="mr-2 text-pink-700 hover:underline">Cetak</a>
                             @can('invoice-atb-update')
@@ -79,7 +82,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="7" class="px-4 py-8 text-center text-gray-500">Belum ada Invoice ATB.</td></tr>
+                    <tr><td colspan="8" class="px-4 py-8 text-center text-gray-500">Belum ada Invoice ATB.</td></tr>
                 @endforelse
             </tbody>
         </table>
