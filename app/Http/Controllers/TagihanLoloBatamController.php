@@ -46,6 +46,13 @@ class TagihanLoloBatamController extends Controller
 
     public function index(Request $request)
     {
+        if (! $request->filled('start_date') && ! $request->filled('end_date')) {
+            return view('tagihan-lolo-batam.select-date');
+        }
+        $request->validate([
+            'start_date' => 'required|date_format:Y-m-d',
+            'end_date' => 'required|date_format:Y-m-d|after_or_equal:start_date',
+        ]);
         $activeTab = $request->get('tab', 'kontainer');
         $search = $request->get('search');
         $statusPembayaran = $request->get('status_pembayaran');

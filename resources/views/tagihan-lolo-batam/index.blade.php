@@ -12,6 +12,7 @@
             <p class="text-gray-500 text-sm mt-1">Kelola dan pantau seluruh kontainer berstatus LOLO serta penerbitan faktur tagihan di Batam.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('tagihan-lolo-batam.index') }}" class="inline-flex items-center rounded-lg border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Ganti Periode</a>
             @if(Route::has('pranota-lolo-batam.index'))
             <a href="{{ route('pranota-lolo-batam.index') }}" class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all duration-150">
                 <i class="fas fa-file-invoice mr-2"></i>
@@ -141,7 +142,12 @@
 
                 <div>
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Dari Tanggal</label>
-                    <input type="date" name="start_date" value="{{ $startDate ?? '' }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    <input type="date" name="start_date" required value="{{ $startDate ?? '' }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Sampai Tanggal</label>
+                    <input type="date" name="end_date" required value="{{ $endDate ?? '' }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
                 </div>
 
                 <div class="flex items-end gap-2">

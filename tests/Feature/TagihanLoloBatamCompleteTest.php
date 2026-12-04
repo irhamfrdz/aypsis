@@ -233,8 +233,8 @@ class TagihanLoloBatamCompleteTest extends TestCase
             });
         }
         $operatorId = DB::table('karyawans')->insertGetId(['nama_lengkap' => 'Operator Uji', 'pekerjaan' => 'OPERATOR FORKLIFT']);
-        $bongkaran = SuratJalanBongkaranBatam::create(['nomor_surat_jalan' => 'SJB-OP', 'menggunakan_lolo' => true]);
-        $langsir = LangsirBatam::create(['no_transaksi' => 'LNG-OP', 'menggunakan_lolo' => true]);
+        $bongkaran = SuratJalanBongkaranBatam::create(['nomor_surat_jalan' => 'SJB-OP', 'menggunakan_lolo' => true, 'tanggal_surat_jalan' => '2026-10-01']);
+        $langsir = LangsirBatam::create(['no_transaksi' => 'LNG-OP', 'menggunakan_lolo' => true, 'tanggal' => '2026-10-01']);
         foreach (['bongkaran' => $bongkaran, 'langsir' => $langsir] as $source => $model) {
             $url = route('tagihan-lolo-batam.operator.update', ['sumber' => $source, 'id' => $model->id]);
             $this->patchJson($url, ['tipe' => 'AYP', 'karyawan_id' => $operatorId])->assertOk();
@@ -242,7 +242,7 @@ class TagihanLoloBatamCompleteTest extends TestCase
             $this->assertSame('AYP', $model->tipe_operator_lolo);
             $this->assertSame('Operator Uji', $model->operatorLoloKaryawan->nama_lengkap);
             $data = app(\App\Http\Controllers\TagihanLoloBatamController::class)
-                ->index(\Illuminate\Http\Request::create('/', 'GET', ['sumber' => $source]))->getData();
+                ->index(\Illuminate\Http\Request::create('/', 'GET', ['sumber' => $source, 'start_date' => '2026-10-01', 'end_date' => '2026-10-31']))->getData();
             $row = $data['pendingContainers']->getCollection()->first();
             $this->assertEquals($operatorId, $row->operator_karyawan_id);
             $this->assertSame('AYP', $row->tipe_operator);
@@ -252,7 +252,7 @@ class TagihanLoloBatamCompleteTest extends TestCase
             $this->assertSame('Vendor Uji', $model->fresh()->operator_lolo_vendor);
             $this->assertNull($model->fresh()->operatorLoloKaryawan);
             $data = app(\App\Http\Controllers\TagihanLoloBatamController::class)
-                ->index(\Illuminate\Http\Request::create('/', 'GET', ['sumber' => $source]))->getData();
+                ->index(\Illuminate\Http\Request::create('/', 'GET', ['sumber' => $source, 'start_date' => '2026-10-01', 'end_date' => '2026-10-31']))->getData();
             $this->assertSame('Vendor Uji', $data['pendingContainers']->getCollection()->first()->operator);
             $this->patchJson($url, ['tipe' => 'AYP', 'karyawan_id' => 99999])->assertUnprocessable();
             $this->assertSame('Vendor Uji', $model->fresh()->operator_lolo_vendor);
@@ -264,6 +264,25 @@ class TagihanLoloBatamCompleteTest extends TestCase
             'tipe' => 'VENDOR', 'vendor_nama' => 'Tidak boleh berubah',
         ])->assertUnprocessable();
         $this->assertSame('Vendor Uji', $bongkaran->fresh()->operator_lolo_vendor);
+    }
+
+    public function test_index_starts_with_date_selection_and_validates_the_range(): void
+    {
+        $this->get(route('tagihan-lolo-batam.index'))->assertOk()
+            ->assertViewIs('tagihan-lolo-batam.select-date')->assertSee('Pilih Periode Tanggal');
+        $this->getJson(route('tagihan-lolo-batam.index', ['start_date' => '2026-10-01']))
+            ->assertUnprocessable()->assertJsonValidationErrors('end_date');
+        $this->getJson(route('tagihan-lolo-batam.index', ['start_date' => '2026-10-31', 'end_date' => '2026-10-01']))
+            ->assertUnprocessable()->assertJsonValidationErrors('end_date');
+        foreach (['2026-09-30', '2026-10-01', '2026-10-31', '2026-11-01'] as $date) {
+            SuratJalanBongkaranBatam::create([
+                'nomor_surat_jalan' => 'SJ-'.$date, 'tanggal_surat_jalan' => $date, 'menggunakan_lolo' => true,
+            ]);
+        }
+        $response = $this->get(route('tagihan-lolo-batam.index', ['start_date' => '2026-10-01', 'end_date' => '2026-10-31']));
+        $response->assertOk()->assertViewIs('tagihan-lolo-batam.index');
+        $rows = $response->viewData('pendingContainers')->getCollection();
+        $this->assertEqualsCanonicalizing(['SJ-2026-10-01', 'SJ-2026-10-31'], $rows->pluck('nomor_surat_jalan')->all());
     }
 
     public function test_master_pricelist_lolo_batam_crud()
@@ -501,7 +520,7 @@ class TagihanLoloBatamCompleteTest extends TestCase
         ]);
 
         // 4. Access Tagihan LOLO Batam index on kontainer tab
-        $response = $this->get(route('tagihan-lolo-batam.index', ['tab' => 'kontainer']));
+        $response = $this->get(route('tagihan-lolo-batam.index', ['tab' => 'kontainer', 'start_date' => '2026-10-01', 'end_date' => '2026-10-31']));
         $response->assertStatus(200);
         $response->assertSee('SJB-BATAM-999');
         $response->assertSee('AYPU8889991');
