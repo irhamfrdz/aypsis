@@ -4,6 +4,7 @@
         <button type="button" id="trucking-add" disabled class="rounded border border-pink-600 px-3 py-2 text-sm text-pink-700 disabled:opacity-50">Tambah Rincian</button>
     </div>
     <p class="mt-2 text-xs text-gray-500">Ketik nomor BL atau kontainer pada pencarian dropdown, lalu isi tanggal kirim dan harga per pengiriman.</p>
+    <p class="mt-1 text-xs text-gray-500">Saat disimpan, kontainer dicatat masuk ke Depo Tanjung Pinang sesuai tanggal kirim. Rincian BL tanpa kontainer tidak membuat history kontainer.</p>
     <p id="trucking-status" class="my-3 text-sm text-gray-500" aria-live="polite">Pilih kapal dan voyage terlebih dahulu.</p>
     <button type="button" id="trucking-retry" hidden class="mb-3 text-sm text-pink-700 underline">Coba muat kembali</button>
     <div id="trucking-items" class="space-y-3"></div>

@@ -70,6 +70,10 @@ class InvoiceAtbController extends Controller
             ]);
             $invoice->items()->createMany($items);
 
+            if ($invoice->jenis_biaya === 'trucking') {
+                app(\App\Services\InvoiceAtbTruckingMovementService::class)->sync($invoice);
+            }
+
             return $invoice;
         });
 
@@ -101,12 +105,16 @@ class InvoiceAtbController extends Controller
             if ($invoice->pranota_atb_id) {
                 throw ValidationException::withMessages(['invoice' => 'Invoice sudah masuk pranota dan tidak dapat diubah atau dihapus.']);
             }
+            $wasTrucking = $invoice->jenis_biaya === 'trucking';
             $invoice->update([
                 ...$data,
                 'total' => array_sum(array_column($items, 'subtotal')),
             ]);
             $invoice->items()->delete();
             $invoice->items()->createMany($items);
+            if ($wasTrucking || $invoice->jenis_biaya === 'trucking') {
+                app(\App\Services\InvoiceAtbTruckingMovementService::class)->sync($invoice);
+            }
         });
 
         return redirect()->route('invoice-atb.index')->with('success', 'Invoice ATB berhasil diperbarui.');
@@ -118,6 +126,9 @@ class InvoiceAtbController extends Controller
             $invoice = InvoiceAtb::whereKey($invoiceAtb->id)->lockForUpdate()->firstOrFail();
             if ($invoice->pranota_atb_id) {
                 throw ValidationException::withMessages(['invoice' => 'Invoice sudah masuk pranota dan tidak dapat diubah atau dihapus.']);
+            }
+            if ($invoice->jenis_biaya === 'trucking') {
+                app(\App\Services\InvoiceAtbTruckingMovementService::class)->remove($invoice);
             }
             $invoice->delete();
         });

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\InvoiceAtbController;
 use App\Models\InvoiceAtb;
+use App\Models\HistoryKontainer;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +54,32 @@ class InvoiceAtbTruckingTest extends TestCase
             $table->timestamps();
         });
         (require database_path('migrations/2026_12_04_120000_add_trucking_fields_to_invoice_atb_items.php'))->up();
+        Schema::create('gudangs', function (Blueprint $table) {
+            $table->id(); $table->string('nama_gudang'); $table->string('status');
+        });
+        foreach (['kontainers', 'stock_kontainers'] as $name) {
+            Schema::create($name, function (Blueprint $table) {
+                $table->id(); $table->string('nomor_seri_gabungan'); $table->unsignedBigInteger('gudangs_id')->nullable(); $table->timestamps();
+            });
+        }
+        Schema::create('history_kontainers', function (Blueprint $table) {
+            $table->id(); $table->string('nomor_kontainer'); $table->string('tipe_kontainer');
+            $table->string('jenis_kegiatan'); $table->date('tanggal_kegiatan');
+            $table->unsignedBigInteger('asal_gudang_id')->nullable(); $table->unsignedBigInteger('gudang_id')->nullable();
+            $table->text('keterangan')->nullable(); $table->unsignedBigInteger('created_by')->nullable(); $table->timestamps();
+        });
+        (require database_path('migrations/2026_12_04_130000_link_container_history_to_invoice_atbs.php'))->up();
+        DB::table('gudangs')->insert([
+            ['id' => 23, 'nama_gudang' => 'Gudang Pelabuhan Pinang', 'status' => 'aktif'],
+            ['id' => 42, 'nama_gudang' => 'Depo Tanjung PInang', 'status' => 'aktif'],
+        ]);
+        foreach (['kontainers', 'stock_kontainers'] as $name) {
+            DB::table($name)->insert(['nomor_seri_gabungan' => 'AYPU1234567', 'gudangs_id' => 23]);
+        }
+        HistoryKontainer::create([
+            'nomor_kontainer' => 'AYPU1234567', 'tipe_kontainer' => 'kontainer', 'jenis_kegiatan' => 'Masuk',
+            'tanggal_kegiatan' => '2026-12-01', 'gudang_id' => 23,
+        ]);
         DB::table('manifests')->insert([
             ['id' => 1, 'nama_kapal' => 'KM. UJI', 'no_voyage' => ' v1 ', 'nomor_bl' => 'BL-001', 'nomor_kontainer' => 'AYPU1234567'],
             ['id' => 2, 'nama_kapal' => 'KM UJI', 'no_voyage' => 'V1', 'nomor_bl' => 'BL-CARGO', 'nomor_kontainer' => null],
@@ -95,6 +122,13 @@ class InvoiceAtbTruckingTest extends TestCase
         $this->assertSame('AYPU1234567', $invoice->items[0]->nomor_kontainer);
         $this->assertSame('1.00', $invoice->items[0]->jumlah);
         $this->assertSame('2026-12-03', $invoice->items[0]->tanggal_kirim->format('Y-m-d'));
+        $movement = HistoryKontainer::where('invoice_atb_id', $invoice->id)->sole();
+        $this->assertSame('2026-12-03', $movement->tanggal_kegiatan->format('Y-m-d'));
+        $this->assertEquals(23, $movement->asal_gudang_id);
+        $this->assertEquals(42, $movement->gudang_id);
+        $this->assertStringContainsString($invoice->nomor_invoice, $movement->keterangan);
+        $this->assertEquals(42, DB::table('kontainers')->value('gudangs_id'));
+        $this->assertEquals(42, DB::table('stock_kontainers')->value('gudangs_id'));
         DB::table('manifests')->where('id', 1)->update(['nomor_bl' => 'BL-CHANGED']);
         $html = $controller->print($invoice)->render();
         $this->assertStringContainsString('BL-001', $html);
@@ -110,6 +144,62 @@ class InvoiceAtbTruckingTest extends TestCase
         $this->assertSame('300000.00', $invoice->total);
         $this->assertSame('2026-12-05', $invoice->items[0]->tanggal_kirim->format('Y-m-d'));
         $this->assertSame('BL-CARGO', $invoice->items[0]->nomor_bl);
+        $this->assertSame(0, HistoryKontainer::where('invoice_atb_id', $invoice->id)->count());
+        $this->assertEquals(23, DB::table('kontainers')->value('gudangs_id'));
+        $this->assertEquals(23, DB::table('stock_kontainers')->value('gudangs_id'));
+    }
+
+    public function test_repeated_details_and_edits_do_not_duplicate_history_and_deletion_restores_location(): void
+    {
+        $controller = app(InvoiceAtbController::class);
+        $payload = $this->payload();
+        $payload['items'] = [$payload['items'][0], $payload['items'][0]];
+        $controller->store(Request::create('/', 'POST', $payload));
+        $invoice = InvoiceAtb::sole();
+        $movement = HistoryKontainer::where('invoice_atb_id', $invoice->id)->sole();
+        $payload['items'][0]['harga_satuan'] = 100;
+        $controller->update(Request::create('/', 'PUT', $payload), $invoice);
+        $this->assertSame($movement->id, HistoryKontainer::where('invoice_atb_id', $invoice->id)->sole()->id);
+        $payload['items'][0]['tanggal_kirim'] = '2026-12-05';
+        $payload['items'] = [$payload['items'][0]];
+        $controller->update(Request::create('/', 'PUT', $payload), $invoice);
+        $this->assertSame('2026-12-05', HistoryKontainer::where('invoice_atb_id', $invoice->id)->sole()->tanggal_kegiatan->format('Y-m-d'));
+        $controller->destroy($invoice);
+        $this->assertSame(1, HistoryKontainer::count());
+        $this->assertEquals(23, DB::table('kontainers')->value('gudangs_id'));
+        $this->assertEquals(23, DB::table('stock_kontainers')->value('gudangs_id'));
+    }
+
+    public function test_backdated_delivery_does_not_override_a_more_recent_movement(): void
+    {
+        HistoryKontainer::create([
+            'nomor_kontainer' => 'AYPU1234567', 'tipe_kontainer' => 'kontainer', 'jenis_kegiatan' => 'Masuk',
+            'tanggal_kegiatan' => '2026-12-10', 'gudang_id' => 23,
+        ]);
+        app(InvoiceAtbController::class)->store(Request::create('/', 'POST', $this->payload()));
+        $this->assertEquals(42, HistoryKontainer::whereNotNull('invoice_atb_id')->sole()->gudang_id);
+        $this->assertEquals(23, DB::table('kontainers')->value('gudangs_id'));
+        $this->assertEquals(23, DB::table('stock_kontainers')->value('gudangs_id'));
+    }
+
+    public function test_missing_depot_rolls_back_the_invoice_and_cargo_only_needs_no_container_movement(): void
+    {
+        DB::table('gudangs')->where('id', 42)->update(['status' => 'nonaktif']);
+        try {
+            app(InvoiceAtbController::class)->store(Request::create('/', 'POST', $this->payload()));
+            $this->fail('An unavailable destination must roll back the invoice.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('items', $e->errors());
+        }
+        $this->assertSame(0, InvoiceAtb::count());
+        $this->assertSame(0, DB::table('invoice_atb_items')->count());
+        $this->assertSame(1, HistoryKontainer::count());
+        $this->assertEquals(23, DB::table('kontainers')->value('gudangs_id'));
+        $payload = $this->payload();
+        $payload['items'] = [$payload['items'][1]];
+        app(InvoiceAtbController::class)->store(Request::create('/', 'POST', $payload));
+        $this->assertSame(1, InvoiceAtb::count());
+        $this->assertSame(1, HistoryKontainer::count());
     }
 
     public function test_invalid_manifest_dates_and_prices_cannot_be_saved(): void

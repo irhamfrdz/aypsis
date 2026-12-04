@@ -9,6 +9,7 @@ class HistoryKontainer extends Model
     use \Illuminate\Database\Eloquent\Factories\HasFactory;
 
     protected $fillable = [
+        'invoice_atb_id',
         'nomor_kontainer',
         'tipe_kontainer',
         'jenis_kegiatan',
