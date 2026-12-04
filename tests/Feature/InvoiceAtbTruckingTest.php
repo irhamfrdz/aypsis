@@ -54,6 +54,7 @@ class InvoiceAtbTruckingTest extends TestCase
             $table->timestamps();
         });
         (require database_path('migrations/2026_12_04_120000_add_trucking_fields_to_invoice_atb_items.php'))->up();
+        (require database_path('migrations/2026_12_04_140000_add_keterangan_to_invoice_atb_items.php'))->up();
         Schema::create('gudangs', function (Blueprint $table) {
             $table->id(); $table->string('nama_gudang'); $table->string('status');
         });
@@ -98,6 +99,36 @@ class InvoiceAtbTruckingTest extends TestCase
                 ['manifest_id' => 2, 'tanggal_kirim' => '2026-12-04', 'harga_satuan' => '200000.50'],
             ],
         ];
+    }
+
+    public function test_forklift_saves_ship_manifest_description_and_cost_and_can_be_edited_and_printed(): void
+    {
+        $controller = app(InvoiceAtbController::class);
+        $this->assertNotEmpty($controller->create(Request::create('/', 'GET', ['jenis_biaya' => 'forklift']))->getData()['buruhVoyages']);
+        $payload = [
+            'jenis_biaya' => 'forklift', 'nama_kapal' => 'KM UJI', 'no_voyage' => 'V1', 'tanggal_transaksi' => '2026-12-04',
+            'items' => [['manifest_id' => 1, 'keterangan' => 'Bongkar barang forklift', 'harga_satuan' => 150000, 'jumlah' => 99]],
+        ];
+        $controller->store(Request::create('/', 'POST', $payload));
+        $invoice = InvoiceAtb::with('items')->sole();
+        $this->assertSame('KM UJI', $invoice->nama_kapal);
+        $this->assertSame('V1', $invoice->no_voyage);
+        $this->assertSame('150000.00', $invoice->total);
+        $this->assertSame('BL-001', $invoice->items[0]->nomor_bl);
+        $this->assertSame('AYPU1234567', $invoice->items[0]->nomor_kontainer);
+        $this->assertSame('Bongkar barang forklift', $invoice->items[0]->keterangan);
+        $this->assertSame('1.00', $invoice->items[0]->jumlah);
+        $this->assertSame(0, HistoryKontainer::where('invoice_atb_id', $invoice->id)->count());
+        $this->assertStringContainsString('Bongkar barang forklift', $controller->print($invoice)->render());
+        $payload['items'] = [['manifest_id' => 2, 'keterangan' => 'Pindah barang', 'harga_satuan' => 200000]];
+        $controller->update(Request::create('/', 'PUT', $payload), $invoice);
+        $invoice->refresh()->load('items');
+        $this->assertSame('BL-CARGO', $invoice->items[0]->nomor_bl);
+        $this->assertSame('Pindah barang', $invoice->items[0]->keterangan);
+        $this->assertSame('200000.00', $invoice->total);
+        $payload['items'][0]['manifest_id'] = 3;
+        $this->expectException(ValidationException::class);
+        $controller->update(Request::create('/', 'PUT', $payload), $invoice);
     }
 
     public function test_tally_saves_ship_voyage_bl_and_container_with_quantity_and_unit_price(): void

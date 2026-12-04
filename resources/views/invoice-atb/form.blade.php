@@ -57,7 +57,7 @@
         </div>
         <p class="mt-3 text-xs text-gray-500">Invoice diproses ke pranota terlebih dahulu sebelum pembayaran.</p>
 
-        @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally']))
+        @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift']))
             @include('invoice-atb._buruh-voyage')
         @endif
         @if($isPelindo)
@@ -69,6 +69,8 @@
             @include('invoice-atb._trucking-items')
         @elseif($invoice->jenis_biaya === 'tally')
             @include('invoice-atb._tally-items')
+        @elseif($invoice->jenis_biaya === 'forklift')
+            @include('invoice-atb._forklift-items')
         @elseif($invoice->jenis_biaya === 'service_forklift')
             @include('invoice-atb._repair-items')
         @elseif($invoice->jenis_biaya === 'gaji_karyawan')
@@ -102,7 +104,7 @@
     </form>
 </div>
 
-@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'gaji_karyawan', 'service_forklift']))
+@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift', 'gaji_karyawan', 'service_forklift']))
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const items = document.getElementById('items');

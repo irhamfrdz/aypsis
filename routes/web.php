@@ -6824,6 +6824,10 @@ Route::prefix('invoice-atb')->name('invoice-atb.')->middleware('auth')->group(fu
         abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
         return app(\App\Http\Controllers\InvoiceAtbController::class)->buruhContainers($request);
     })->name('buruh-kontainer');
+    Route::get('/forklift-manifest', function (\Illuminate\Http\Request $request) {
+        abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
+        return app(\App\Http\Controllers\InvoiceAtbController::class)->truckingManifests($request);
+    })->name('forklift-manifest');
     Route::get('/tally-manifest', function (\Illuminate\Http\Request $request) {
         abort_unless(\Illuminate\Support\Facades\Gate::any(['invoice-atb-create', 'invoice-atb-update']), 403);
         return app(\App\Http\Controllers\InvoiceAtbController::class)->truckingManifests($request);
