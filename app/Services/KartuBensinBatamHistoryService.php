@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\BiayaBensin;
 use App\Models\MasterKartuBensinBatam;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class KartuBensinBatamHistoryService
@@ -41,22 +40,10 @@ class KartuBensinBatamHistoryService
                 continue;
             }
             $next = $balance + $signed($history);
-            if ($balance < 0 || $next < 0) {
-                $shortfall = number_format(abs(min($balance, $next)) / 100, 2, ',', '.');
-                throw ValidationException::withMessages([
-                    'history' => 'Transaksi belum dihapus. Setelah dihitung ulang berdasarkan tanggal, saldo pada '
-                        .$history->tanggal->format('d/m/Y').' kekurangan Rp '.$shortfall
-                        .'. Koreksi transaksi atau saldo awal yang terkait terlebih dahulu.',
-                ]);
-            }
             $plan[] = [$history, $balance, $next];
             $balance = $next;
         }
-        if ($balance < 0) {
-            throw ValidationException::withMessages(['history' => 'Transaksi tidak dapat dibatalkan karena saldo awal kartu negatif. Koreksi saldo awal terlebih dahulu.']);
-        }
-
-        // Validate the complete timeline before deleting or changing any record.
+        // Cancellation preserves the actual balance, including any resulting deficit.
         $histories->whereIn('id', $historyIds)->each(fn ($history) => $history->delete());
         foreach ($plan as [$history, $before, $after]) {
             $history->updateQuietly(['saldo_sebelum' => $before / 100, 'saldo_sesudah' => $after / 100]);

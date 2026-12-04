@@ -210,39 +210,37 @@ class BiayaBensinCardAdjustmentTest extends TestCase
         $this->assertSame('50000.00', $usage->fresh()->saldo_sesudah);
     }
 
-    public function test_topup_deletion_is_rejected_if_any_intermediate_balance_would_be_negative(): void
+    public function test_topup_deletion_allows_negative_intermediate_balances(): void
     {
         $card = $this->card('CORRECTION', 150000);
         $topup = $this->history($card, null, 'bertambah', 100000, 0, 100000);
         $usage = $this->history($card, 'BBS-000999', 'berkurang', 50000, 100000, 50000);
         $later = $this->history($card, null, 'bertambah', 100000, 50000, 150000);
-        try {
-            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $topup->id);
-            $this->fail('No negative historical balance may be saved.');
-        } catch (ValidationException $e) {
-            $this->assertStringContainsString('50.000,00', $e->errors()['history'][0]);
-        }
-        $this->assertSame(3, $card->histories()->count());
-        $this->assertSame('150000.00', $card->fresh()->saldo);
-        $this->assertSame('100000.00', $usage->fresh()->saldo_sebelum);
-        $this->assertSame('50000.00', $later->fresh()->saldo_sebelum);
+        MasterKartuBensinBatam::withoutEvents(fn () =>
+            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $topup->id)
+        );
+        $this->assertDatabaseMissing('master_kartu_bensin_batam_histories', ['id' => $topup->id]);
+        $this->assertSame(2, $card->histories()->count());
+        $this->assertSame('50000.00', $card->fresh()->saldo);
+        $this->assertSame('0.00', $usage->fresh()->saldo_sebelum);
+        $this->assertSame('-50000.00', $usage->fresh()->saldo_sesudah);
+        $this->assertSame('-50000.00', $later->fresh()->saldo_sebelum);
+        $this->assertSame('50000.00', $later->fresh()->saldo_sesudah);
     }
 
-    public function test_topup_deletion_still_rejects_a_negative_current_balance_without_changing_history(): void
+    public function test_topup_deletion_allows_a_negative_current_balance(): void
     {
         $card = $this->card('INSUFFICIENT', 40000);
         $topup = $this->history($card, null, 'bertambah', 100000, 0, 100000);
         $usage = $this->history($card, 'BBS-000999', 'berkurang', 60000, 100000, 40000);
-        try {
-            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $topup->id);
-            $this->fail('Deleting a topup must not make the current card balance negative.');
-        } catch (ValidationException $e) {
-            $this->assertArrayHasKey('history', $e->errors());
-        }
-        $this->assertSame(2, $card->histories()->count());
-        $this->assertSame('40000.00', $card->fresh()->saldo);
-        $this->assertSame('100000.00', $usage->fresh()->saldo_sebelum);
-        $this->assertSame('40000.00', $usage->fresh()->saldo_sesudah);
+        MasterKartuBensinBatam::withoutEvents(fn () =>
+            (new MasterKartuBensinBatamController)->destroyHistory($card->id, $topup->id)
+        );
+        $this->assertDatabaseMissing('master_kartu_bensin_batam_histories', ['id' => $topup->id]);
+        $this->assertSame(1, $card->histories()->count());
+        $this->assertSame('-60000.00', $card->fresh()->saldo);
+        $this->assertSame('0.00', $usage->fresh()->saldo_sebelum);
+        $this->assertSame('-60000.00', $usage->fresh()->saldo_sesudah);
     }
 
     public function test_legacy_fuel_usage_without_a_number_remains_protected(): void
