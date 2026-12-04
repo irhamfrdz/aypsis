@@ -180,6 +180,9 @@ class BiayaKapalController extends Controller
                 'pelindo_sections.*.rc_kegiatan' => 'nullable|array',
                 'pelindo_sections.*.rc_kegiatan.*' => 'array',
                 'pelindo_sections.*.rc_kegiatan.*.*' => 'required|integer',
+                'pelindo_sections.*.rc_hari' => 'nullable|array',
+                'pelindo_sections.*.rc_hari.*' => 'array',
+                'pelindo_sections.*.rc_hari.*.*' => 'required|integer|min:1|max:4294967295',
                 'pelindo_sections.*.tagihans' => 'required|array|min:1',
                 'pelindo_sections.*.tagihans.*.jenis_tagihan' => 'required|string|max:255',
                 'pelindo_sections.*.tagihans.*.lokasi' => 'required|string|max:255',
@@ -308,7 +311,7 @@ class BiayaKapalController extends Controller
                         throw ValidationException::withMessages(["pelindo_sections.$index.rc" => 'Pilih satu lokasi RC: Jakarta atau Tanjung Pinang.']);
                     }
                     try {
-                        $rc = app(\App\Services\PelindoRcService::class)->quote($section['kapal'], $section['voyage'], $section['rc'], $rcLocations->first(), $section['rc_kegiatan'] ?? []);
+                        $rc = app(\App\Services\PelindoRcService::class)->quote($section['kapal'], $section['voyage'], $section['rc'], $rcLocations->first(), $section['rc_kegiatan'] ?? [], $section['rc_hari'] ?? []);
                     } catch (ValidationException $e) {
                         throw ValidationException::withMessages(["pelindo_sections.$index.rc" => $e->validator->errors()->first()]);
                     }
@@ -1226,6 +1229,9 @@ class BiayaKapalController extends Controller
             'pelindo_sections.*.rc_kegiatan' => 'nullable|array',
             'pelindo_sections.*.rc_kegiatan.*' => 'array',
             'pelindo_sections.*.rc_kegiatan.*.*' => 'required|integer',
+            'pelindo_sections.*.rc_hari' => 'nullable|array',
+            'pelindo_sections.*.rc_hari.*' => 'array',
+            'pelindo_sections.*.rc_hari.*.*' => 'required|integer|min:1|max:4294967295',
             'pelindo_sections.*.tagihans' => 'nullable|array',
             'pelindo_sections.*.tagihans.*.jenis_tagihan' => 'nullable|string|max:255',
             'pelindo_sections.*.tagihans.*.lokasi' => 'nullable|string|max:255',
@@ -4370,6 +4376,7 @@ class BiayaKapalController extends Controller
                 $number = $detail->rc['nomor_kontainer'];
                 $pelindoSections[$sectionKey]['rc'][$number] = $number;
                 $pelindoSections[$sectionKey]['rc_kegiatan'][$number][] = $detail->rc['pricelist_id'];
+                $pelindoSections[$sectionKey]['rc_hari'][$number][$detail->rc['pricelist_id']] = $detail->rc['hari'] ?? $detail->jumlah ?? 1;
                 continue;
             }
             $pelindoSections[$sectionKey]['tagihans'][$tagihanKey]['jenis_tagihan'] = $detail->jenis_tagihan;
@@ -4978,6 +4985,9 @@ class BiayaKapalController extends Controller
             'pelindo_sections.*.rc_kegiatan' => 'nullable|array',
             'pelindo_sections.*.rc_kegiatan.*' => 'array',
             'pelindo_sections.*.rc_kegiatan.*.*' => 'required|integer',
+            'pelindo_sections.*.rc_hari' => 'nullable|array',
+            'pelindo_sections.*.rc_hari.*' => 'array',
+            'pelindo_sections.*.rc_hari.*.*' => 'required|integer|min:1|max:4294967295',
             'pelindo_sections.*.tagihans' => 'nullable|array',
             'pelindo_sections.*.tagihans.*.jenis_tagihan' => 'nullable|string|max:255',
             'pelindo_sections.*.tagihans.*.lokasi' => 'nullable|string|max:255',

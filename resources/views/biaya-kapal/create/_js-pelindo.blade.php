@@ -72,6 +72,22 @@
                                 const td = document.createElement('td'); td.className = 'p-2'; td.textContent = value; tr.append(td);
                             });
                             tr.lastElementChild.classList.add('pelindo-rc-activity-total');
+                            if (String(price.kegiatan).trim().toLowerCase() === 'masa 2') {
+                                const dayCell = tr.children[4];
+                                dayCell.replaceChildren();
+                                const days = document.createElement('input');
+                                days.type = 'number';
+                                days.min = '1';
+                                days.max = '4294967295';
+                                days.step = '1';
+                                days.required = true;
+                                days.className = 'pelindo-rc-days w-20 rounded border px-2 py-1';
+                                days.name = `pelindo_sections[${section.dataset.sectionIndex}][rc_hari][${select.value}][${price.id}]`;
+                                days.value = activityData.days[select.value]?.[price.id] ?? 1;
+                                days.setAttribute('aria-label', `Jumlah hari masa 2 ${price.status_kontainer}`);
+                                days.addEventListener('input', () => updatePelindoRc(section));
+                                dayCell.append(days, document.createTextNode(' hari'));
+                            }
                             const actionCell = document.createElement('td');
                             actionCell.className = 'p-2 whitespace-nowrap';
                             const toggle = document.createElement('button');
@@ -90,6 +106,14 @@
                 }
                 detail.querySelectorAll('input[type="checkbox"]').forEach(check => {
                     const activityRow = check.closest('tr');
+                    const days = activityRow.querySelector('.pelindo-rc-days');
+                    const quantity = days ? Number(days.value) : 1;
+                    if (days) {
+                        days.disabled = !check.checked;
+                        activityData.days[select.value] ??= {};
+                        activityData.days[select.value][check.value] = days.value;
+                    }
+                    check.dataset.totalCents = String(Number(check.dataset.cents) * quantity);
                     const toggle = activityRow.querySelector('.pelindo-rc-toggle-activity');
                     activityRow.classList.toggle('bg-gray-100', !check.checked);
                     activityRow.classList.toggle('text-gray-400', !check.checked);
@@ -99,10 +123,10 @@
                     toggle.classList.toggle('text-blue-600', !check.checked);
                     toggle.setAttribute('aria-label', `${toggle.textContent}: ${activityRow.children[1].textContent} ${activityRow.children[2].textContent}`);
                     activityRow.querySelector('.pelindo-rc-activity-total').textContent = check.checked
-                        ? (Number(check.dataset.cents) / 100).toLocaleString('id-ID') : '0 (Tidak ditagih)';
+                        ? (Number(check.dataset.totalCents) / 100).toLocaleString('id-ID') : '0 (Tidak ditagih)';
                 });
                 const checks = [...detail.querySelectorAll('input:checked')];
-                cents = checks.reduce((sum, check) => sum + Number(check.dataset.cents), 0);
+                cents = checks.reduce((sum, check) => sum + Number(check.dataset.totalCents), 0);
                 if (available && !duplicate) select.setCustomValidity(checks.length ? '' : 'Pilih minimal satu kegiatan RC untuk kontainer ini.');
                 if (select.value) activityData.previous[select.value] = checks.map(check => check.value);
             }
@@ -203,11 +227,11 @@
             const data = await response.json();
             if (!section.isConnected || panel.dataset.requestId !== requestId) return;
             pelindoRcOptions.set(section, data.containers || []);
-            pelindoRcActivities.set(section, { enabled: data.activity_mode, prices: data.activities || [], previous: JSON.parse(panel.dataset.oldActivities || '{}') });
+            pelindoRcActivities.set(section, { enabled: data.activity_mode, prices: data.activities || [], previous: JSON.parse(panel.dataset.oldActivities || '{}'), days: JSON.parse(panel.dataset.oldDays || '{}') });
             const available = (data.containers || []).some(container => !container.error);
             guard.setCustomValidity(available ? '' : 'Tidak ada kontainer dengan tarif RC yang tersedia. Hapus Tagihan RC untuk melanjutkan.');
             addButton.disabled = !available;
-            status.textContent = data.activity_mode ? 'Pilih kontainer RC dan centang kegiatan yang ditagih. Tarif mengikuti pricelist aktif sesuai ukuran, mencakup empty dan full; Box dan Itm masing-masing 1.' : available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
+            status.textContent = data.activity_mode ? 'Pilih kegiatan yang ditagih. Isi jumlah hari masa 2 pada kolom Itm; total masa 2 = jumlah hari × tarif.' : available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
             (previous.length ? previous : ['']).forEach(value => addPelindoRcRow(section, value));
         } catch (error) {
             if (panel.dataset.requestId === requestId) {

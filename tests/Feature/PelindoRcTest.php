@@ -85,6 +85,21 @@ class PelindoRcTest extends TestCase
         $stuffingQuote = $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [$ids[0], $ids[6]]]);
         $this->assertSame(73129000, $stuffingQuote['total_cents']);
         $this->assertSame('Stuffing Mekanik', $stuffingQuote['lines'][1]['rc']['sumber_tarif']);
+        $daysQuote = $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang',
+            ['AYPU9876543' => [$ids[3], $ids[4]]], ['AYPU9876543' => [$ids[4] => 3]]);
+        $this->assertSame(10500000, $daysQuote['total_cents']);
+        $this->assertSame(3, $daysQuote['lines'][1]['jumlah']);
+        $this->assertSame(3, $daysQuote['lines'][1]['rc']['hari']);
+        $this->assertSame('90000.00', $daysQuote['lines'][1]['biaya']);
+        foreach ([0, -1, 1.5, 'abc'] as $invalidDays) {
+            try {
+                $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang',
+                    ['AYPU9876543' => [$ids[4]]], ['AYPU9876543' => [$ids[4] => $invalidDays]]);
+                $this->fail('Invalid masa 2 days must be rejected.');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey('rc', $e->errors());
+            }
+        }
         $this->expectException(ValidationException::class);
         $service->quote('KM ALKEN PESONA', 'AS21JP26', ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [1]]);
     }

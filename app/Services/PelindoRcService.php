@@ -80,7 +80,7 @@ class PelindoRcService
         return array_values($containers);
     }
 
-    public function quote(string $kapal, string $voyage, array $selected, string $lokasi = 'Jakarta', array $activities = []): array
+    public function quote(string $kapal, string $voyage, array $selected, string $lokasi = 'Jakarta', array $activities = [], array $days = []): array
     {
         if (count($selected) !== count(array_unique($selected))) {
             throw ValidationException::withMessages(['rc' => 'Kontainer RC tidak boleh dipilih lebih dari sekali dalam satu kapal/voyage.']);
@@ -106,7 +106,15 @@ class PelindoRcService
                         || ! in_array(strtolower(trim((string) $price['status_kontainer'])), ['full', 'empty'], true)) {
                         throw ValidationException::withMessages(['rc' => 'Kegiatan RC harus sesuai pricelist aktif, ukuran, dan status kontainer.']);
                     }
-                    $cents = (int) round((float) $price['tarif'] * 100);
+                    $quantity = 1;
+                    if (strtolower(trim($price['kegiatan'])) === 'masa 2') {
+                        $quantity = $days[$number][$id] ?? 1;
+                        if (filter_var($quantity, FILTER_VALIDATE_INT) === false || $quantity < 1 || $quantity > 4294967295) {
+                            throw ValidationException::withMessages(['rc' => 'Jumlah hari masa 2 harus berupa bilangan bulat minimal 1.']);
+                        }
+                        $quantity = (int) $quantity;
+                    }
+                    $cents = (int) round((float) $price['tarif'] * 100) * $quantity;
                     if ($cents < 0 || $cents > 999999999999900 - $totalCents) {
                         throw ValidationException::withMessages(['rc' => 'Total biaya RC melebihi batas nominal.']);
                     }
@@ -114,8 +122,8 @@ class PelindoRcService
                     $lines[] = [
                         'nama_kapal' => $kapal, 'no_voyage' => $voyage, 'jenis_tagihan' => 'RC', 'lokasi' => $lokasi,
                         'status_kontainer' => $price['status_kontainer'], 'ukuran' => $container['size'],
-                        'jumlah' => 1, 'biaya' => $price['tarif'],
-                        'rc' => ['nomor_kontainer' => $number, 'pricelist_id' => $price['id'], 'sumber_tarif' => $price['kegiatan']],
+                        'jumlah' => $quantity, 'biaya' => number_format($cents / 100, 2, '.', ''),
+                        'rc' => ['nomor_kontainer' => $number, 'pricelist_id' => $price['id'], 'sumber_tarif' => $price['kegiatan'], 'hari' => $quantity, 'tarif' => $price['tarif']],
                     ];
                 }
                 continue;
