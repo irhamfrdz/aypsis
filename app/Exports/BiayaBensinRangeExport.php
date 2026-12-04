@@ -24,7 +24,7 @@ class BiayaBensinRangeExport implements FromQuery, WithHeadings, WithMapping, Sh
 
     public function headings(): array
     {
-        return ['Tanggal', 'Kendaraan / Alat Berat', 'No. Kartu', 'Supir', 'KM Awal', 'KM Akhir', 'Liter', 'Harga per Liter', 'Biaya', 'Status', 'Keterangan'];
+        return ['Nomor Transaksi', 'Tanggal', 'Kendaraan / Alat Berat', 'No. Kartu', 'Supir', 'KM Awal', 'KM Akhir', 'Liter', 'Harga per Liter', 'Biaya', 'Status', 'Keterangan'];
     }
 
     public function map($item): array
@@ -34,6 +34,7 @@ class BiayaBensinRangeExport implements FromQuery, WithHeadings, WithMapping, Sh
             : ($item->alatBerat->nama ?? '-');
 
         return [
+            $item->nomor_transaksi,
             $item->tanggal?->format('d/m/Y'),
             $kendaraan,
             $item->nomor_kartu ?: '-',

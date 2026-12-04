@@ -50,9 +50,11 @@ class BiayaBensinExportTest extends TestCase
         ]));
 
         $sheet = IOFactory::load($response->getFile()->getPathname())->getActiveSheet();
-        $this->assertSame('Tanggal', $sheet->getCell('A1')->getValue());
-        $this->assertSame('01/11/2026', $sheet->getCell('A2')->getValue());
-        $this->assertSame('2026-11-01', $sheet->getCell('C2')->getValue());
+        $this->assertSame('Nomor Transaksi', $sheet->getCell('A1')->getValue());
+        $this->assertSame('BBS-000002', $sheet->getCell('A2')->getValue());
+        $this->assertSame('Tanggal', $sheet->getCell('B1')->getValue());
+        $this->assertSame('01/11/2026', $sheet->getCell('B2')->getValue());
+        $this->assertSame('2026-11-01', $sheet->getCell('D2')->getValue());
         $this->assertSame(2, $sheet->getHighestRow());
     }
 }
