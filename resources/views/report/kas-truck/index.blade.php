@@ -1,21 +1,21 @@
 @extends('layouts.app')
 
-@section('title', 'Laporan Kas Truck')
-@section('page_title', 'Laporan Kas Truck')
+@section('title', 'Laporan '.$reportLabel)
+@section('page_title', 'Laporan '.$reportLabel)
 
 @section('content')
 <div class="container mx-auto px-4 py-4">
     <div class="max-w-7xl mx-auto bg-white rounded-lg shadow-sm border border-gray-200">
         <!-- Header with Back Button Option -->
         <div class="p-4 border-b border-gray-200">
-            <a href="{{ route('report.kas-truck.index') }}" class="inline-flex items-center text-sm font-medium text-indigo-600 hover:text-indigo-800 mb-2">
+            <a href="{{ route($routePrefix.'.index') }}" class="inline-flex items-center text-sm font-medium text-indigo-600 hover:text-indigo-800 mb-2">
                 <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
                 Kembali ke Pilih Periode
             </a>
         </div>
         <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 p-4 border-b border-gray-200">
             <div>
-                <h1 class="text-xl font-semibold text-gray-900">Laporan Kas Truck</h1>
+                <h1 class="text-xl font-semibold text-gray-900">Laporan {{ $reportLabel }}</h1>
                 <p class="text-xs text-gray-600 mt-1">Mutasi Transaksi Rekening: <span class="font-medium text-blue-700">{{ $accountName }}</span></p>
                 @if($akunCoa)
                 <button type="button" onclick="openTopupModal()" class="mt-3 inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 shadow-sm transition-colors duration-200">
@@ -25,7 +25,7 @@
                 @endif
             </div>
             <div class="flex gap-4 text-sm">
-                <a href="{{ route('report.kas-truck.export', request()->only(['start_date', 'end_date', 'search'])) }}" class="self-center whitespace-nowrap rounded-md bg-green-600 px-4 py-2 font-medium text-white hover:bg-green-700">
+                <a href="{{ route($routePrefix.'.export', request()->only(['start_date', 'end_date', 'search'])) }}" class="self-center whitespace-nowrap rounded-md bg-green-600 px-4 py-2 font-medium text-white hover:bg-green-700">
                     <i class="fas fa-file-excel mr-1"></i> Download Excel
                 </a>
                 <div class="text-center">
@@ -74,7 +74,7 @@
             @else
             <!-- Search and Filter -->
             <div class="mb-6 bg-gray-50 p-4 rounded-lg border border-gray-100">
-                <form method="GET" action="{{ route('report.kas-truck.view') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <form method="GET" action="{{ route($routePrefix.'.view') }}" class="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Pencarian</label>
                         <input type="text" name="search" value="{{ request('search') }}"
@@ -95,7 +95,7 @@
                         <button type="submit" class="px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
                             Cari
                         </button>
-                        <a href="{{ route('report.kas-truck.view', ['start_date' => request('start_date'), 'end_date' => request('end_date')]) }}" class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 text-sm">
+                        <a href="{{ route($routePrefix.'.view', ['start_date' => request('start_date'), 'end_date' => request('end_date')]) }}" class="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 text-sm">
                             Reset
                         </a>
                     </div>
@@ -217,7 +217,7 @@
                                 </td>
                                 @if(Auth::user()->isSuperAdmin())
                                 <td class="px-4 py-3 align-top text-sm text-center">
-                                    <form action="{{ route('report.kas-truck.swap', $trx->id) }}" method="POST" onsubmit="return confirm('Tukar posisi Pemasukan/Pengeluaran transaksi ini?')">
+                                    <form action="{{ route($routePrefix.'.swap', $trx->id) }}" method="POST" onsubmit="return confirm('Tukar posisi Pemasukan/Pengeluaran transaksi ini?')">
                                         @csrf
                                         <button type="submit" class="text-indigo-600 hover:text-indigo-900 p-1 rounded-full hover:bg-indigo-50 transition-colors duration-200" title="Tukar Pemasukan/Pengeluaran">
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -252,7 +252,7 @@
         <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
 
         <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
-            <form action="{{ route('report.kas-truck.topup') }}" method="POST">
+            <form action="{{ route($routePrefix.'.topup') }}" method="POST">
                 @csrf
                 <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
                     <div class="sm:flex sm:items-start">
@@ -261,10 +261,10 @@
                         </div>
                         <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
                             <h3 class="text-lg leading-6 font-medium text-gray-900" id="modal-title">
-                                Top Up Saldo Kas Truck
+                                Top Up Saldo {{ $reportLabel }}
                             </h3>
                             <div class="mt-2 text-sm text-gray-500 mb-4">
-                                Masukkan detail mutasi masuk (Pemasukan) untuk rekening Kas Trucking.
+                                Masukkan detail mutasi masuk (Pemasukan) untuk rekening {{ $accountName }}.
                             </div>
 
                             <div class="space-y-4">
@@ -310,7 +310,7 @@
         <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
 
         <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
-            <form action="{{ route('report.kas-truck.update-starting-balance') }}" method="POST">
+            <form action="{{ route($routePrefix.'.update-starting-balance') }}" method="POST">
                 @csrf
                 <input type="hidden" name="start_date" value="{{ request('start_date') }}">
                 <input type="hidden" name="end_date" value="{{ request('end_date') }}">

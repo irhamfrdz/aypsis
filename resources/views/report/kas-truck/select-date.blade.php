@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Laporan Kas Truck - Pilih Periode')
-@section('page_title', 'Laporan Kas Truck - Pilih Periode')
+@section('title', 'Laporan '.$reportLabel.' - Pilih Periode')
+@section('page_title', 'Laporan '.$reportLabel.' - Pilih Periode')
 
 @section('content')
 <div class="container mx-auto px-4 py-6">
@@ -11,8 +11,8 @@
             <div class="flex items-center">
                 <i class="fas fa-file-alt mr-3 text-indigo-600 text-2xl"></i>
                 <div>
-                    <h1 class="text-2xl font-bold text-gray-800">Laporan Kas Truck</h1>
-                    <p class="text-gray-600">Laporan mutasi kas truck berdasarkan periode tanggal</p>
+                    <h1 class="text-2xl font-bold text-gray-800">Laporan {{ $reportLabel }}</h1>
+                    <p class="text-gray-600">Laporan mutasi {{ $reportLabel }} berdasarkan periode tanggal</p>
                 </div>
             </div>
         </div>
@@ -39,10 +39,10 @@
             <div class="text-center mb-8">
                 <i class="fas fa-calendar-alt text-indigo-600 text-6xl mb-4"></i>
                 <h2 class="text-2xl font-bold text-gray-800 mb-2">Pilih Periode Tanggal</h2>
-                <p class="text-gray-600">Silakan pilih rentang tanggal untuk menampilkan laporan Kas Truck.</p>
+                <p class="text-gray-600">Silakan pilih rentang tanggal untuk menampilkan laporan {{ $reportLabel }}.</p>
             </div>
 
-            <form method="GET" action="{{ route('report.kas-truck.view') }}" class="space-y-6">
+            <form method="GET" action="{{ route($routePrefix.'.view') }}" class="space-y-6">
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {{-- Start Date --}}
                     <div>

@@ -13,7 +13,7 @@ class KasTruckExport implements FromArray, ShouldAutoSize
     public function array(): array
     {
         $rows = [
-            ['Laporan Kas Truck'],
+            ['Laporan '.($this->data['reportLabel'] ?? 'Kas Truck')],
             ['Rekening', $this->data['accountName']],
             ['Saldo Awal', (float) $this->data['saldoAwal']],
             ['Tanggal', 'No. Accurate', 'Keterangan', 'Akun', 'Pemasukan', 'Pengeluaran', 'Saldo'],

@@ -13,12 +13,41 @@ use Maatwebsite\Excel\Facades\Excel;
 
 class KasTruckController extends Controller
 {
+    protected string $accountName = 'Bank BCA Trucking  - 168 2889 955';
+    protected ?string $accountNumber = null;
+    protected string $reportLabel = 'Kas Truck';
+    protected string $routePrefix = 'report.kas-truck';
+
+    protected function reportOptions(): array
+    {
+        return ['reportLabel' => $this->reportLabel, 'routePrefix' => $this->routePrefix];
+    }
+
+    protected function account(): ?Coa
+    {
+        return $this->accountNumber !== null
+            ? Coa::where('nomor_akun', $this->accountNumber)->first()
+            : Coa::where('nama_akun', $this->accountName)->first();
+    }
+
+    protected function transactionQuery(int $accountId)
+    {
+        $query = CoaTransaction::where('coa_id', $accountId);
+        if ($this->accountNumber === null) {
+            $query->whereNotIn('nomor_referensi', function ($query) {
+                $query->select('nomor_pembayaran')->from('pembatalan_surat_jalans')
+                    ->where('metode_pembatalan', 'utang_karyawan')->whereNotNull('nomor_pembayaran');
+            });
+        }
+
+        return $query;
+    }
     /**
      * Display the index reporting view for Kas Truck.
      */
     public function index(Request $request)
     {
-        return view('report.kas-truck.select-date');
+        return view('report.kas-truck.select-date', $this->reportOptions());
     }
 
     public function export(Request $request)
@@ -30,7 +59,7 @@ class KasTruckController extends Controller
         ]);
 
         $data = $this->view($request)->getData();
-        $filename = 'laporan-kas-truck-'.($request->input('start_date') ?: 'semua').'-'.($request->input('end_date') ?: 'semua').'.xlsx';
+        $filename = 'laporan-'.str_replace(' ', '-', strtolower($this->reportLabel)).'-'.($request->input('start_date') ?: 'semua').'-'.($request->input('end_date') ?: 'semua').'.xlsx';
 
         return Excel::download(new KasTruckExport($data), $filename);
     }
@@ -38,10 +67,15 @@ class KasTruckController extends Controller
     public function view(Request $request)
     {
         // Name of the account we are tracking (includes double space from database)
-        $accountName = 'Bank BCA Trucking  - 168 2889 955';
+        $request->validate([
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
+            'search' => 'nullable|string|max:255',
+        ]);
+        $accountName = $this->accountName;
 
         // Find the coa account by its exact name
-        $akunCoa = Coa::where('nama_akun', $accountName)->first();
+        $akunCoa = $this->account();
 
         $transactions = collect([]);
         $saldoAwal = 0;
@@ -50,14 +84,7 @@ class KasTruckController extends Controller
         $totalKredit = 0;
 
         if ($akunCoa) {
-            $query = CoaTransaction::with(['coa'])
-                ->where('coa_id', $akunCoa->id)
-                ->whereNotIn('nomor_referensi', function ($query) {
-                    $query->select('nomor_pembayaran')
-                        ->from('pembatalan_surat_jalans')
-                        ->where('metode_pembatalan', 'utang_karyawan')
-                        ->whereNotNull('nomor_pembayaran');
-                });
+            $query = $this->transactionQuery($akunCoa->id)->with('coa');
 
             // Apply Date Filters
             $startDate = $request->input('start_date');
@@ -87,13 +114,7 @@ class KasTruckController extends Controller
             // Calculate initial balance (before start date) if start date is provided
             if ($startDate) {
                 $pastTransactions = $this->applyPalNetCashAmounts(
-                    CoaTransaction::where('coa_id', $akunCoa->id)
-                        ->whereNotIn('nomor_referensi', function ($query) {
-                            $query->select('nomor_pembayaran')
-                                ->from('pembatalan_surat_jalans')
-                                ->where('metode_pembatalan', 'utang_karyawan')
-                                ->whereNotNull('nomor_pembayaran');
-                        })
+                    $this->transactionQuery($akunCoa->id)
                         ->whereDate('tanggal_transaksi', '<', $startDate)
                         ->get(),
                     $akunCoa->id
@@ -129,6 +150,7 @@ class KasTruckController extends Controller
                 $tablesWithNomor = [
                     'pembayaran_aktivitas_lains',
                     'pembayaran_invoice_aktivitas_lain',
+                    'pembayaran_aktivitas_atbs',
                 ];
                 foreach ($tablesWithNomor as $tbl) {
                     try {
@@ -508,7 +530,7 @@ class KasTruckController extends Controller
             $saldoAkhir = $runningBalance;
         }
 
-        return view('report.kas-truck.index', compact(
+        return view('report.kas-truck.index', [...$this->reportOptions(), ...compact(
             'akunCoa',
             'accountName',
             'transactions',
@@ -516,7 +538,7 @@ class KasTruckController extends Controller
             'saldoAkhir',
             'totalDebit',
             'totalKredit'
-        ));
+        )]);
     }
 
     private function applyPalNetCashAmounts($transactions, int $bankAccountId)
@@ -557,8 +579,7 @@ class KasTruckController extends Controller
             'keterangan' => 'required|string',
         ]);
 
-        $accountName = 'Bank BCA Trucking  - 168 2889 955';
-        $akunCoa = Coa::where('nama_akun', $accountName)->first();
+        $akunCoa = $this->account();
 
         if (! $akunCoa) {
             return redirect()->back()->with('error', 'Gagal, Akun COA master tidak ditemukan di sistem.');
@@ -575,12 +596,14 @@ class KasTruckController extends Controller
             'created_by' => auth()->id() ?? 1,
         ]);
 
-        return redirect()->back()->with('success', 'Top-Up Saldo berhasil direkam ke riwayat Kas Trucking!');
+        return redirect()->back()->with('success', 'Top-Up Saldo berhasil direkam ke riwayat '.$this->reportLabel.'!');
     }
 
     public function swap($id)
     {
-        $trx = CoaTransaction::findOrFail($id);
+        $account = $this->account();
+        abort_unless($account, 404);
+        $trx = CoaTransaction::where('coa_id', $account->id)->findOrFail($id);
 
         // Swap values
         $tempDebit = $trx->debit;
@@ -606,8 +629,7 @@ class KasTruckController extends Controller
             'saldo_awal' => 'required|numeric',
         ]);
 
-        $accountName = 'Bank BCA Trucking  - 168 2889 955';
-        $akunCoa = Coa::where('nama_akun', $accountName)->first();
+        $akunCoa = $this->account();
 
         if (! $akunCoa) {
             return redirect()->back()->with('error', 'Gagal, Akun COA master tidak ditemukan di sistem.');
@@ -664,7 +686,7 @@ class KasTruckController extends Controller
             }
         }
 
-        return redirect()->route('report.kas-truck.view', [
+        return redirect()->route($this->routePrefix.'.view', [
             'start_date' => $request->input('start_date'),
             'end_date' => $request->input('end_date'),
             'search' => $request->input('search'),
