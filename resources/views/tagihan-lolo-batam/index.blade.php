@@ -207,6 +207,7 @@
                                                value="{{ $c->sumber }}_{{ $c->id }}" 
                                                data-sumber="{{ $c->sumber }}"
                                                data-id="{{ $c->id }}"
+                                               data-tanggal-lolo="{{ $c->tanggal?->format('Y-m-d') ?? '' }}"
                                                data-sj="{{ $c->nomor_surat_jalan ?: '-' }}"
                                                data-no-kontainer="{{ $c->no_kontainer ?: '-' }}"
                                                 data-size="{{ preg_replace('/[^0-9]/', '', (string)$c->size) ?: ($c->size ?: '20') }}"
@@ -615,7 +616,7 @@
         const jumlah = Math.max(1, parseInt(document.getElementById('modal_item_jumlah_' + idx).value, 10) || 1);
         const container = document.getElementById('modal_item_dates_' + idx);
         const existing = Array.from(container.querySelectorAll('input')).map(input => input.value);
-        container.innerHTML = Array.from({length: jumlah}, (_, i) => `<label class="block text-[11px] text-gray-600">LOLO ${i + 1}<input type="date" name="items[${idx}][tanggal_lolo_list][]" value="${existing[i] || ''}" required class="block w-36 px-2 py-1.5 text-xs rounded-lg border border-gray-300"></label>`).join('');
+        container.innerHTML = Array.from({length: jumlah}, (_, i) => `<label class="block text-[11px] text-gray-600">LOLO ${i + 1}<input type="date" name="items[${idx}][tanggal_lolo_list][]" value="${existing[i] ?? (existing[0] || container.dataset.defaultDate || '')}" required class="block w-36 px-2 py-1.5 text-xs rounded-lg border border-gray-300"></label>`).join('');
         recalculateModalItem();
     }
 
@@ -640,6 +641,7 @@
         selectedCheckboxes.forEach((cb, idx) => {
             const sumber = cb.getAttribute('data-sumber');
             const id = cb.getAttribute('data-id');
+            const tanggalLolo = cb.getAttribute('data-tanggal-lolo') || '';
             const sj = cb.getAttribute('data-sj');
             const noKontainer = cb.getAttribute('data-no-kontainer');
             const rawSize = cb.getAttribute('data-size') || '20';
@@ -711,7 +713,7 @@
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${sumber === 'bongkaran' ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'} mr-1.5 uppercase">${sumber}</span>
                         <span class="font-medium">${sj}</span>
                     </td>
-                    <td class="px-4 py-3"><div id="modal_item_dates_${idx}" class="space-y-1.5"><label class="block text-[11px] text-gray-600">LOLO 1<input type="date" name="items[${idx}][tanggal_lolo_list][]" required class="block w-36 px-2 py-1.5 text-xs rounded-lg border border-gray-300"></label></div></td>
+                    <td class="px-4 py-3"><div id="modal_item_dates_${idx}" data-default-date="${tanggalLolo}" class="space-y-1.5"><label class="block text-[11px] text-gray-600">LOLO 1<input type="date" name="items[${idx}][tanggal_lolo_list][]" value="${tanggalLolo}" required class="block w-36 px-2 py-1.5 text-xs rounded-lg border border-gray-300"></label></div></td>
                     <td class="px-4 py-3">
                         ${opDisplayText}
                     </td>
