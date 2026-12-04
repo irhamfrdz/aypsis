@@ -54,6 +54,39 @@ class PelindoRcTest extends TestCase
         ]);
     }
 
+    public function test_stripping_non_mekanik_is_available_and_billed_from_the_active_pinang_pricelist(): void
+    {
+        $priceId = DB::table('pricelist_pelindos')->insertGetId([
+            'kegiatan' => 'Stripping Non Mekanik', 'lokasi' => 'Tanjung Pinang',
+            'ukuran' => '20', 'status_kontainer' => 'full', 'tarif' => 669850, 'status' => 'aktif',
+        ]);
+        $service = app(PelindoRcService::class);
+        foreach (['AS21JP26', 'as22jp26'] as $voyage) {
+            $this->manifest('AYPU9876543', '20ft', 'BARANG', voyage: $voyage);
+            $this->assertContains($priceId, array_column($service->activities($voyage, 'Tanjung Pinang'), 'id'));
+            $quote = $service->quote('KM ALKEN PESONA', $voyage, ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [$priceId]]);
+            $this->assertSame(66985000, $quote['total_cents']);
+            $this->assertSame('Stripping Non Mekanik', $quote['lines'][0]['rc']['sumber_tarif']);
+        }
+        DB::table('pricelist_pelindos')->where('id', $priceId)->update(['status' => 'nonaktif']);
+        $this->assertNotContains($priceId, array_column($service->activities('AS21JP26', 'Tanjung Pinang'), 'id'));
+    }
+
+    public function test_stripping_non_mekanik_is_hidden_and_cannot_be_billed_for_pj(): void
+    {
+        $priceId = DB::table('pricelist_pelindos')->insertGetId([
+            'kegiatan' => 'Stripping Non Mekanik', 'lokasi' => 'Tanjung Pinang',
+            'ukuran' => '20', 'status_kontainer' => 'full', 'tarif' => 669850, 'status' => 'aktif',
+        ]);
+        $service = app(PelindoRcService::class);
+        foreach (['AS20PJ26', 'as21pj26', 'AS21JB26'] as $voyage) {
+            $this->assertNotContains($priceId, array_column($service->activities($voyage, 'Tanjung Pinang'), 'id'));
+        }
+        $this->manifest('AYPU9876543', '20ft', 'BARANG', voyage: 'AS20PJ26');
+        $this->expectException(ValidationException::class);
+        $service->quote('KM ALKEN PESONA', 'AS20PJ26', ['AYPU9876543'], 'Tanjung Pinang', ['AYPU9876543' => [$priceId]]);
+    }
+
     private function pinangPrices(): void
     {
         foreach ([['20', 'full', 10000], ['20', 'empty', 7500], ['40', 'full', 20000], ['40', 'empty', 15000]] as [$size, $status, $rate]) {
