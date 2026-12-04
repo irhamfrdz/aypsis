@@ -251,7 +251,7 @@ class InvoiceAtbController extends Controller
                 'nomor_kontainer' => $manifest->nomor_kontainer,
                 'tanggal_kirim' => $item['tanggal_kirim'],
                 'uraian' => Str::limit('BL: '.($manifest->nomor_bl ?: '-').' / Kontainer: '.($manifest->nomor_kontainer ?: '-'), 255, ''),
-                'jumlah' => 1, 'satuan' => 'Pengiriman', 'harga_satuan' => $item['harga_satuan'],
+                'jumlah' => 1, 'satuan' => 'Trip', 'harga_satuan' => $item['harga_satuan'],
             ];
         }
         $request->merge(['items' => $items]);

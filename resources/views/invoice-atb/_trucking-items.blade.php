@@ -3,7 +3,7 @@
         <h2 class="text-lg font-semibold">Rincian Biaya Trucking</h2>
         <button type="button" id="trucking-add" disabled class="rounded border border-pink-600 px-3 py-2 text-sm text-pink-700 disabled:opacity-50">Tambah Rincian</button>
     </div>
-    <p class="mt-2 text-xs text-gray-500">Ketik nomor BL atau kontainer pada pencarian dropdown, lalu isi tanggal kirim dan harga per pengiriman.</p>
+    <p class="mt-2 text-xs text-gray-500">Ketik nomor BL atau kontainer pada pencarian dropdown, lalu isi tanggal kirim dan harga per trip.</p>
     <p class="mt-1 text-xs text-gray-500">Saat disimpan, kontainer dicatat masuk ke Depo Tanjung Pinang sesuai tanggal kirim. Rincian BL tanpa kontainer tidak membuat history kontainer.</p>
     <p id="trucking-status" class="my-3 text-sm text-gray-500" aria-live="polite">Pilih kapal dan voyage terlebih dahulu.</p>
     <button type="button" id="trucking-retry" hidden class="mb-3 text-sm text-pink-700 underline">Coba muat kembali</button>
@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (rows.children.length >= 50) return;
         const row = document.createElement('div');
         row.className = 'grid gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 md:grid-cols-12';
-        row.innerHTML = `<label class="text-sm font-medium md:col-span-5">Nomor BL / Kontainer *<select required name="items[${index}][manifest_id]" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></select></label><label class="text-sm font-medium md:col-span-3">Tanggal Kirim *<input required type="date" name="items[${index}][tanggal_kirim]" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></label><label class="text-sm font-medium md:col-span-3">Harga Satuan (Rp) *<input required type="number" min="0" step="0.01" max="999999999999.99" name="items[${index}][harga_satuan]" class="trucking-price mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2" placeholder="0"></label><div class="flex items-end md:col-span-1"><button type="button" class="rounded px-2 py-2 text-sm text-red-700" aria-label="Hapus rincian trucking">Hapus</button></div>`;
+        row.innerHTML = `<label class="text-sm font-medium md:col-span-5">Nomor BL / Kontainer *<select required name="items[${index}][manifest_id]" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></select></label><label class="text-sm font-medium md:col-span-3">Tanggal Kirim *<input required type="date" name="items[${index}][tanggal_kirim]" class="mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2"></label><label class="text-sm font-medium md:col-span-3">Harga per Trip (Rp) *<input required type="number" min="0" step="0.01" max="999999999999.99" name="items[${index}][harga_satuan]" class="trucking-price mt-2 w-full rounded-lg border border-gray-300 bg-white px-3 py-2" placeholder="0"></label><div class="flex items-end md:col-span-1"><button type="button" class="rounded px-2 py-2 text-sm text-red-700" aria-label="Hapus rincian trucking">Hapus</button></div>`;
         const select = row.querySelector('select');
         select.add(new Option('Pilih nomor BL / kontainer', ''));
         options.forEach(item => select.add(new Option(`BL: ${item.nomor_bl || '-'} / Kontainer: ${item.nomor_kontainer || '-'}`, item.id)));
