@@ -21,7 +21,7 @@
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            @can('master-jadwal-kapal-berlabuh-create')
+            @can('master-jadwal-kapal-berlabuh-view')
             <a href="{{ route('master-jadwal-kapal-berlabuh.universal') }}"
                class="inline-flex items-center px-4 py-2 bg-sky-700 hover:bg-sky-800 text-white rounded-lg text-xs font-semibold shadow-sm">
                 <i class="fas fa-globe mr-2" aria-hidden="true"></i>Tampilan Universal
@@ -136,6 +136,7 @@
     <!-- Filter Bar -->
     <div class="bg-white rounded-xl border border-gray-200 p-4 mb-6 shadow-sm">
         <form method="GET" action="{{ route('master-jadwal-kapal-berlabuh.index') }}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+            <input type="hidden" name="tampilan" value="master">
             <!-- Search -->
             <div>
                 <label class="block text-xs font-semibold text-gray-600 mb-1">Pencarian</label>
@@ -186,7 +187,7 @@
                 <button type="submit" class="w-full py-2 px-3 bg-gray-800 hover:bg-gray-900 text-white rounded-lg text-xs font-semibold transition-all duration-200">
                     Filter
                 </button>
-                <a href="{{ route('master-jadwal-kapal-berlabuh.index') }}" class="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold transition-all duration-200 text-center">
+                <a href="{{ route('master-jadwal-kapal-berlabuh.index', ['tampilan' => 'master']) }}" class="py-2 px-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold transition-all duration-200 text-center">
                     Reset
                 </a>
             </div>

@@ -14,8 +14,8 @@ class MasterJadwalKapalBerlabuhController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('permission:master-jadwal-kapal-berlabuh-view', ['only' => ['index', 'show']]);
-        $this->middleware('permission:master-jadwal-kapal-berlabuh-create', ['only' => ['create', 'store', 'universal', 'storeUniversal']]);
+        $this->middleware('permission:master-jadwal-kapal-berlabuh-view', ['only' => ['index', 'show', 'universal']]);
+        $this->middleware('permission:master-jadwal-kapal-berlabuh-create', ['only' => ['create', 'store', 'storeUniversal']]);
         $this->middleware('permission:master-jadwal-kapal-berlabuh-update', ['only' => ['edit', 'update', 'updateUniversal']]);
         $this->middleware('permission:master-jadwal-kapal-berlabuh-delete', ['only' => ['destroy', 'destroyUniversal']]);
         $this->middleware('permission:master-jadwal-kapal-berlabuh-export', ['only' => ['export']]);
@@ -26,6 +26,10 @@ class MasterJadwalKapalBerlabuhController extends Controller
      */
     public function index(Request $request)
     {
+        if ($request->query('tampilan') !== 'master') {
+            return $this->universal();
+        }
+
         $query = MasterJadwalKapalBerlabuh::query()->with(['kapal', 'pelabuhanRelation']);
 
         // Search

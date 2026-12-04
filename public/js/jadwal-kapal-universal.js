@@ -12,8 +12,7 @@
         const text = String(value || '').trim();
         const match = text.toUpperCase().match(/^[A-Z]+(\d+)(PJ|JP|JB|BJ)\d{2,4}$/);
         if (!match) return text;
-        const route = { PJ: 'JP', BJ: 'JB' }[match[2]] || match[2];
-        return `${match[1]} ${route}`;
+        return `${match[1]} ${match[2]}`;
     }
     root.UniversalSchedule = { calculateEta, formatVoyage };
     root.initUniversalSchedule = function (doc, ships, previousRows = [], previousId = null) {
@@ -37,8 +36,10 @@
         const toggleEditor = open => {
             editor.hidden = !open;
             editor.disabled = !open;
-            add.disabled = open || submitting;
-            add.setAttribute('aria-expanded', String(open));
+            if (add) {
+                add.disabled = open || submitting;
+                add.setAttribute('aria-expanded', String(open));
+            }
         };
         const openEditor = (values = {}, recordId = null) => {
             get('universal-record-id').value = recordId || '';
@@ -67,12 +68,12 @@
             get('draft-voyage').value = formatVoyage(originalVoyage);
             get('draft-voyage-help').textContent = originalVoyage ? 'Diambil dari Manifest terakhir kapal ini.' : 'Belum ada voyage di Manifest. Nomor voyage dapat diisi manual.';
         });
-        add.addEventListener('click', () => {
+        add?.addEventListener('click', () => {
             openEditor();
             if (searchablePicker) searchablePicker.select2('open');
             else picker.focus();
         });
-        get('universal-cancel').addEventListener('click', () => { toggleEditor(false); add.focus(); });
+        get('universal-cancel').addEventListener('click', () => { toggleEditor(false); add?.focus(); });
         doc.querySelectorAll('[data-edit][data-schedule]').forEach(button => {
             button.addEventListener('click', () => {
                 if (submitting) return;
@@ -90,7 +91,7 @@
             submitting = true;
             confirm.disabled = true;
             get('universal-cancel').disabled = true;
-            add.disabled = true;
+            if (add) add.disabled = true;
             confirm.textContent = 'Menyimpan...';
         });
         const previous = Object.values(previousRows || {})[0];

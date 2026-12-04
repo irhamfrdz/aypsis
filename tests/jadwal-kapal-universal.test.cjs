@@ -26,7 +26,7 @@ test('Tambahkan submits one record immediately with canonical voyage and calcula
     nodes['universal-add-ships'].fire('click');
     nodes['universal-ships'].value = '1';
     nodes['universal-ships'].fire('change');
-    assert.equal(nodes['draft-voyage'].value, '22 JP');
+    assert.equal(nodes['draft-voyage'].value, '22 PJ');
     assert.equal(nodes['draft-days'].value, 3);
     nodes['draft-etd'].value = '2026-12-04';
     form.fire('submit');
@@ -44,7 +44,7 @@ test('Edit submits changes to the saved record and retains its original voyage',
     const { nodes, form, edit } = formFixture({ id: 42, master_kapal_id: 1, no_voyage: 'AS21PJ26',
         tanggal_etd: '2026-12-04', estimasi_hari: 3, posisi: 'BATAM' });
     edit.fire('click');
-    assert.equal(nodes['draft-voyage'].value, '21 JP');
+    assert.equal(nodes['draft-voyage'].value, '21 PJ');
     nodes['draft-days'].value = '5';
     form.fire('submit');
     assert.equal(form.action, '/universal/42');
@@ -53,10 +53,11 @@ test('Edit submits changes to the saved record and retains its original voyage',
     assert.equal(nodes['draft-eta'].value, '2026-12-09');
 });
 
-test('voyage display omits ship prefix and year and normalizes the route', () => {
-    assert.equal(UniversalSchedule.formatVoyage('AS22PJ26'), '22 JP');
+test('voyage display omits ship prefix and year and preserves the route', () => {
+    assert.equal(UniversalSchedule.formatVoyage('AS22PJ26'), '22 PJ');
     assert.equal(UniversalSchedule.formatVoyage('AS22JP26'), '22 JP');
-    assert.equal(UniversalSchedule.formatVoyage('AS09BJ26'), '09 JB');
+    assert.equal(UniversalSchedule.formatVoyage('AS09BJ26'), '09 BJ');
+    assert.equal(UniversalSchedule.formatVoyage('SR21BJ26'), '21 BJ');
     assert.equal(UniversalSchedule.formatVoyage('22 JP'), '22 JP');
     assert.equal(UniversalSchedule.formatVoyage('009/JKT'), '009/JKT');
     assert.equal(UniversalSchedule.formatVoyage(null), '');

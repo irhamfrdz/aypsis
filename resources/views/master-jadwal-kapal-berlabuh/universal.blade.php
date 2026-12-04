@@ -12,7 +12,7 @@
             <h1 class="mt-1 text-2xl font-bold text-gray-900">Jadwal Kapal Berlabuh</h1>
             <p class="mt-1 text-sm text-gray-500">Susun jadwal keberangkatan dan kedatangan kapal dalam satu ruang kerja.</p>
         </div>
-        <a href="{{ route('master-jadwal-kapal-berlabuh.index') }}" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50"><i class="fas fa-arrow-left mr-2" aria-hidden="true"></i>Kembali ke Master</a>
+        <a href="{{ route('master-jadwal-kapal-berlabuh.index', ['tampilan' => 'master']) }}" class="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50"><i class="fas fa-list mr-2" aria-hidden="true"></i>Tampilan Master</a>
     </div>
 
     @if(session('success'))
@@ -32,7 +32,9 @@
         <input type="hidden" id="universal-voyage-value" name="jadwals[0][no_voyage]">
         <div class="schedule-toolbar mb-5 flex flex-wrap items-center justify-between gap-3">
             <div><h2 class="schedule-toolbar-title">Penyusunan Jadwal</h2><p>Klik Tambah Kapal. Jadwal langsung tersimpan setelah Anda menekan Tambahkan.</p></div>
+            @can('master-jadwal-kapal-berlabuh-create')
             <button id="universal-add-ships" type="button" aria-expanded="false" aria-controls="universal-editor" class="rounded-lg bg-sky-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-sky-800"><i class="fas fa-plus mr-2" aria-hidden="true"></i>Tambah Kapal</button>
+            @endcan
         </div>
 
         <fieldset id="universal-editor" hidden disabled class="schedule-editor mb-5 rounded-xl border border-sky-200 bg-sky-50 p-5">

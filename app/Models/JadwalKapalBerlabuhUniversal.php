@@ -31,7 +31,7 @@ class JadwalKapalBerlabuhUniversal extends Model
     {
         $voyage = trim((string) $this->no_voyage);
         if (preg_match('/^[A-Z]+(\d+)(PJ|JP|JB|BJ)\d{2,4}$/', strtoupper($voyage), $matches)) {
-            return $matches[1].' '.(['PJ' => 'JP', 'BJ' => 'JB'][$matches[2]] ?? $matches[2]);
+            return $matches[1].' '.$matches[2];
         }
 
         return $voyage;
