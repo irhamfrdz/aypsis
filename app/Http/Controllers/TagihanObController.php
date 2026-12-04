@@ -526,6 +526,17 @@ class TagihanObController extends Controller
     /**
      * Remove the specified pranota ob antar gudang.
      */
+    public function updateTanggalPranotaAntarGudang(Request $request, $id)
+    {
+        \Illuminate\Support\Facades\Gate::authorize('pembayaran-pranota-ob-antar-gudang-edit');
+        $validated = $request->validate(['tanggal_pranota' => ['required', 'date_format:Y-m-d']]);
+        $pranota = \App\Models\PranotaObAntarGudang::findOrFail($id);
+        $pranota->update(['tanggal_pranota' => $validated['tanggal_pranota']]);
+
+        return redirect()->route('pranota-ob-antar-gudang.show', $pranota->id)
+            ->with('success', 'Tanggal pranota '.$pranota->nomor_pranota.' berhasil diperbarui.');
+    }
+
     public function destroyPranotaAntarGudang($id)
     {
         if (! Auth::user()->can('pranota-ob-antar-gudang-delete')) {

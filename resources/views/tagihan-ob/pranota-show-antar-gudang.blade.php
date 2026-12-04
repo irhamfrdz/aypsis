@@ -52,6 +52,9 @@
             @endif
 
             {{-- Info Cards Grid --}}
+            @if($errors->any())
+                <div class="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ $errors->first() }}</div>
+            @endif
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
                 {{-- Info Utama --}}
                 <div class="bg-gray-50 border border-gray-200 rounded-lg p-5">
@@ -59,7 +62,17 @@
                     <div class="space-y-2">
                         <div class="flex justify-between">
                             <span class="text-xs text-gray-500">Tanggal Pranota:</span>
-                            <span class="text-xs font-semibold text-gray-900">{{ \Carbon\Carbon::parse($pranota->tanggal_pranota)->format('d/m/Y') }}</span>
+                            @can('pembayaran-pranota-ob-antar-gudang-edit')
+                                <form method="POST" action="{{ route('pranota-ob-antar-gudang.update-tanggal', $pranota->id) }}" class="flex flex-wrap items-center justify-end gap-2">
+                                    @csrf
+                                    @method('PATCH')
+                                    <label for="tanggal-pranota" class="sr-only">Tanggal Pranota</label>
+                                    <input id="tanggal-pranota" type="date" name="tanggal_pranota" required value="{{ old('tanggal_pranota', $pranota->tanggal_pranota ? \Carbon\Carbon::parse($pranota->tanggal_pranota)->format('Y-m-d') : '') }}" class="h-9 rounded-md border border-gray-300 px-2 text-xs text-gray-900 focus:border-teal-500 focus:ring-teal-500">
+                                    <button type="submit" class="h-9 rounded-md bg-teal-600 px-3 text-xs font-semibold text-white hover:bg-teal-700">Simpan</button>
+                                </form>
+                            @else
+                                <span class="text-xs font-semibold text-gray-900">{{ \Carbon\Carbon::parse($pranota->tanggal_pranota)->format('d/m/Y') }}</span>
+                            @endcan
                         </div>
                         <div class="flex justify-between">
                             <span class="text-xs text-gray-500">Dibuat Pada:</span>

@@ -6490,6 +6490,10 @@ Route::middleware(['auth'])->group(function () {
         ->name('pranota-ob-antar-gudang.index')
         ->middleware('can:pranota-ob-antar-gudang-view');
 
+    Route::patch('pranota-ob-antar-gudang/{id}/tanggal', [\App\Http\Controllers\TagihanObController::class, 'updateTanggalPranotaAntarGudang'])
+        ->name('pranota-ob-antar-gudang.update-tanggal')
+        ->middleware('can:pembayaran-pranota-ob-antar-gudang-edit');
+
     Route::get('pranota-ob-antar-gudang/{id}', [\App\Http\Controllers\TagihanObController::class, 'showPranotaAntarGudang'])
         ->name('pranota-ob-antar-gudang.show')
         ->middleware('can:pranota-ob-antar-gudang-view');
