@@ -100,6 +100,51 @@ class InvoiceAtbTruckingTest extends TestCase
         ];
     }
 
+    public function test_tally_saves_ship_voyage_bl_and_container_with_quantity_and_unit_price(): void
+    {
+        $controller = app(InvoiceAtbController::class);
+        $view = $controller->create(Request::create('/', 'GET', ['jenis_biaya' => 'tally']));
+        $this->assertNotEmpty($view->getData()['buruhVoyages']);
+        $payload = [
+            'jenis_biaya' => 'tally', 'nama_kapal' => 'km uji', 'no_voyage' => 'v1', 'tanggal_transaksi' => '2026-12-04',
+            'items' => [
+                ['manifest_id' => 1, 'jumlah' => '2.50', 'satuan' => 'Ton', 'harga_satuan' => 100, 'nomor_bl' => 'PALSU'],
+                ['manifest_id' => 2, 'jumlah' => 3, 'satuan' => 'Dokumen', 'harga_satuan' => 200],
+            ],
+        ];
+        $controller->store(Request::create('/', 'POST', $payload));
+        $invoice = InvoiceAtb::with('items')->sole();
+        $this->assertSame('KM UJI', $invoice->nama_kapal);
+        $this->assertSame('V1', $invoice->no_voyage);
+        $this->assertSame('850.00', $invoice->total);
+        $this->assertSame('BL-001', $invoice->items[0]->nomor_bl);
+        $this->assertSame('AYPU1234567', $invoice->items[0]->nomor_kontainer);
+        $this->assertSame('2.50', $invoice->items[0]->jumlah);
+        $this->assertSame('Ton', $invoice->items[0]->satuan);
+        $this->assertNull($invoice->items[0]->tanggal_kirim);
+        $this->assertSame(0, HistoryKontainer::where('invoice_atb_id', $invoice->id)->count());
+        $html = $controller->print($invoice)->render();
+        foreach (['KM UJI', 'V1', 'BL-001', 'AYPU1234567', '850,00'] as $value) {
+            $this->assertStringContainsString($value, $html);
+        }
+        $payload['items'] = [['manifest_id' => 2, 'jumlah' => 2, 'satuan' => 'BL', 'harga_satuan' => 300]];
+        $controller->update(Request::create('/', 'PUT', $payload), $invoice);
+        $invoice->refresh()->load('items');
+        $this->assertCount(1, $invoice->items);
+        $this->assertSame('BL-CARGO', $invoice->items[0]->nomor_bl);
+        $this->assertSame('600.00', $invoice->total);
+    }
+
+    public function test_tally_rejects_bl_and_containers_from_other_voyages(): void
+    {
+        $payload = [
+            'jenis_biaya' => 'tally', 'nama_kapal' => 'KM UJI', 'no_voyage' => 'V1', 'tanggal_transaksi' => '2026-12-04',
+            'items' => [['manifest_id' => 3, 'jumlah' => 1, 'harga_satuan' => 100]],
+        ];
+        $this->expectException(ValidationException::class);
+        app(InvoiceAtbController::class)->store(Request::create('/', 'POST', $payload));
+    }
+
     public function test_ship_and_voyage_limit_available_bl_and_containers(): void
     {
         $controller = app(InvoiceAtbController::class);

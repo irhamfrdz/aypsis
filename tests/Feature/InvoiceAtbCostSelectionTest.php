@@ -153,7 +153,7 @@ class InvoiceAtbCostSelectionTest extends TestCase
     public function test_invoice_validates_without_accounts_and_ignores_submitted_account_fields(): void
     {
         $request = Request::create('/invoice-atb', 'POST', [
-            'jenis_biaya' => 'tally', 'tanggal_transaksi' => '2026-12-03',
+            'jenis_biaya' => 'komisi', 'tanggal_transaksi' => '2026-12-03',
             'status' => 'draft', 'penerima' => 'PT Penerima',
             'items' => [['uraian' => 'Buruh', 'jumlah' => 1, 'harga_satuan' => 10000]],
             'akun_kas_id' => 999, 'akun_lawan_id' => 998, 'arus_kas' => 'keluar',

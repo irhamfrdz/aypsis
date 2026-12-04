@@ -32,7 +32,7 @@
         </div>
         <div>
             <strong>Penerima:</strong> {{ $invoice->penerima ?: '-' }}<br>
-            @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking']))
+            @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally']))
                 <strong>Kapal:</strong> {{ $invoice->nama_kapal ?: '-' }}<br>
                 <strong>Voyage:</strong> {{ $invoice->no_voyage ?: '-' }}<br>
             @endif
@@ -40,7 +40,7 @@
         </div>
     </div>
     <table>
-        <thead><tr><th>No.</th><th>{{ $invoice->jenis_biaya === 'trucking' ? 'Nomor BL / Kontainer' : 'Uraian' }}</th>@if($invoice->jenis_biaya === 'trucking')<th>Tanggal Kirim</th>@endif<th class="right">Jumlah</th><th>Satuan</th><th class="right">{{ $invoice->jenis_biaya === 'trucking' ? 'Harga per Trip' : 'Harga Satuan' }}</th><th class="right">Subtotal</th></tr></thead>
+        <thead><tr><th>No.</th><th>{{ in_array($invoice->jenis_biaya, ['trucking', 'tally']) ? 'Nomor BL / Kontainer' : 'Uraian' }}</th>@if($invoice->jenis_biaya === 'trucking')<th>Tanggal Kirim</th>@endif<th class="right">Jumlah</th><th>Satuan</th><th class="right">{{ $invoice->jenis_biaya === 'trucking' ? 'Harga per Trip' : 'Harga Satuan' }}</th><th class="right">Subtotal</th></tr></thead>
         <tbody>
             @foreach($invoice->items as $item)
                 <tr>
