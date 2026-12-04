@@ -57,6 +57,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
             jQuery(select).select2({
                 width: '100%',
+                dropdownParent: jQuery(document.getElementById('page-content') || rows),
                 placeholder: 'Cari nomor BL / kontainer',
                 minimumResultsForSearch: 0,
                 language: { noResults: () => 'Nomor BL/kontainer tidak ditemukan.' },
@@ -65,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     const search = document.querySelector('.select2-container--open .select2-search__field');
                     if (search) {
                         search.placeholder = 'Ketik nomor BL atau kontainer...';
-                        search.focus();
+                        search.focus({preventScroll: true});
                     }
                 });
         }
