@@ -29,6 +29,12 @@
         </div>
 
         <div class="p-6">
+            @if(session('success'))
+                <div class="mb-5 rounded-md border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800" role="status">{{ session('success') }}</div>
+            @endif
+            @if($errors->any())
+                <div class="mb-5 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">{{ $errors->first() }}</div>
+            @endif
             {{-- Info Cards Grid --}}
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
                 {{-- Info Utama --}}
@@ -130,7 +136,7 @@
                         <tr>
                             <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">No</th>
                             <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">No. Pranota</th>
-                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Tanggal</th>
+                            <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Tanggal Pranota</th>
                             <th class="px-6 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Item</th>
                             <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Grand Total</th>
                         </tr>
@@ -155,12 +161,12 @@
                                                 type="date"
                                                 id="tanggal-pranota-{{ $item->id }}"
                                                 name="tanggal_pranota"
-                                                value="{{ \Carbon\Carbon::parse($item->tanggal_pranota)->format('Y-m-d') }}"
+                                                value="{{ $item->tanggal_pranota ? \Carbon\Carbon::parse($item->tanggal_pranota)->format('Y-m-d') : '' }}"
                                                 required
                                                 class="h-9 min-w-36 rounded-md border border-gray-300 px-2 text-xs text-gray-900 shadow-sm focus:border-teal-500 focus:ring-teal-500">
-                                            <button type="submit" title="Simpan tanggal pranota" class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-teal-600 text-white transition hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-1">
+                                            <button type="submit" title="Simpan tanggal pranota" class="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-md bg-teal-600 px-3 text-xs font-semibold text-white transition hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-1">
                                                 <i class="fas fa-save" aria-hidden="true"></i>
-                                                <span class="sr-only">Simpan tanggal</span>
+                                                <span>Simpan</span>
                                             </button>
                                         </form>
                                     @else
