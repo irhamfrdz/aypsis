@@ -251,7 +251,7 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
             'RP/HARI',
             'LEMBUR',
             "TOTAL\nLEMBUR",
-            "TOTAL\nUANG\nMAKAN &\nLEMBUR",
+            "TOTAL\nUANG\nMAKAN",
             "POT\nTERLAMBAT",
             "POT\nUTANG",
             "POT\nBPJS",
