@@ -92,6 +92,8 @@ class InvoiceAktivitasLainController extends Controller
         }
 
         $voyages = $allVoyages->sortBy('voyage')->values();
+        $pbmKapals = \App\Models\MasterKapal::pluck('nama_kapal')
+            ->merge($voyages->pluck('nama_kapal'))->filter()->unique()->sort()->values();
 
         // Get surat jalans for adjustment payments from surat_jalans table
         $suratJalansRegular = DB::table('surat_jalans')
@@ -175,7 +177,7 @@ class InvoiceAktivitasLainController extends Controller
 
         $banks = \App\Models\Bank::all();
 
-        return view('invoice-aktivitas-lain.create', compact('karyawans', 'mobils', 'voyages', 'suratJalans', 'bls', 'klasifikasiBiayas', 'pricelistBuruh', 'pricelistBiayaDokumen', 'penerimaList', 'akunCoas', 'latestLwbpValue', 'alatBerats', 'banks'));
+        return view('invoice-aktivitas-lain.create', compact('karyawans', 'mobils', 'voyages', 'suratJalans', 'bls', 'klasifikasiBiayas', 'pricelistBuruh', 'pricelistBiayaDokumen', 'penerimaList', 'akunCoas', 'latestLwbpValue', 'alatBerats', 'banks', 'pbmKapals'));
     }
 
     /**
@@ -412,7 +414,8 @@ class InvoiceAktivitasLainController extends Controller
             'biaya_admin' => 'nullable|numeric|min:0',
             'pbm_detail' => 'nullable|array',
             'pbm_detail.*.referensi' => 'nullable|string|max:255',
-            'pbm_detail.*.nomor_voyage' => 'nullable|string',
+            'pbm_detail.*.nama_kapal' => 'nullable|string|max:255',
+            'pbm_detail.*.nomor_voyage' => 'nullable|string|max:255',
             'pbm_detail.*.penerima' => 'nullable|string|max:255',
             'pbm_detail.*.nomor_bank' => 'nullable|string|max:255',
             'pbm_detail.*.nama_bank' => 'nullable|string|max:255',
@@ -454,6 +457,8 @@ class InvoiceAktivitasLainController extends Controller
         if (isset($validated['pbm_detail'])) {
             // Clean up numeric values - remove currency formatting
             foreach ($validated['pbm_detail'] as &$pbm) {
+                $pbm['nama_kapal'] = filled($pbm['nama_kapal'] ?? null) ? trim($pbm['nama_kapal']) : null;
+                $pbm['nomor_voyage'] = filled($pbm['nomor_voyage'] ?? null) ? trim($pbm['nomor_voyage']) : null;
                 if (isset($pbm['nominal_bayar'])) {
                     $pbm['nominal_bayar'] = str_replace(['.', ','], '', $pbm['nominal_bayar']);
                 }
@@ -759,6 +764,8 @@ class InvoiceAktivitasLainController extends Controller
         }
 
         $voyages = $allVoyages->sortBy('voyage')->values();
+        $pbmKapals = \App\Models\MasterKapal::pluck('nama_kapal')
+            ->merge($voyages->pluck('nama_kapal'))->filter()->unique()->sort()->values();
 
         // Get surat jalans for adjustment payments from surat_jalans table
         $suratJalansRegular = DB::table('surat_jalans')
@@ -842,7 +849,7 @@ class InvoiceAktivitasLainController extends Controller
 
         $banks = \App\Models\Bank::all();
 
-        return view('invoice-aktivitas-lain.edit', compact('invoice', 'karyawans', 'mobils', 'voyages', 'suratJalans', 'bls', 'klasifikasiBiayas', 'pricelistBuruh', 'pricelistBiayaDokumen', 'penerimaList', 'akunCoas', 'latestLwbpValue', 'alatBerats', 'banks'));
+        return view('invoice-aktivitas-lain.edit', compact('invoice', 'karyawans', 'mobils', 'voyages', 'suratJalans', 'bls', 'klasifikasiBiayas', 'pricelistBuruh', 'pricelistBiayaDokumen', 'penerimaList', 'akunCoas', 'latestLwbpValue', 'alatBerats', 'banks', 'pbmKapals'));
     }
 
     /**
@@ -1040,7 +1047,8 @@ class InvoiceAktivitasLainController extends Controller
             'biaya_admin' => 'nullable|numeric|min:0',
             'pbm_detail' => 'nullable|array',
             'pbm_detail.*.referensi' => 'nullable|string|max:255',
-            'pbm_detail.*.nomor_voyage' => 'nullable|string',
+            'pbm_detail.*.nama_kapal' => 'nullable|string|max:255',
+            'pbm_detail.*.nomor_voyage' => 'nullable|string|max:255',
             'pbm_detail.*.penerima' => 'nullable|string|max:255',
             'pbm_detail.*.nomor_bank' => 'nullable|string|max:255',
             'pbm_detail.*.nama_bank' => 'nullable|string|max:255',
@@ -1078,6 +1086,8 @@ class InvoiceAktivitasLainController extends Controller
         // Convert pbm_detail array to JSON for storage
         if (isset($validated['pbm_detail'])) {
             foreach ($validated['pbm_detail'] as &$pbm) {
+                $pbm['nama_kapal'] = filled($pbm['nama_kapal'] ?? null) ? trim($pbm['nama_kapal']) : null;
+                $pbm['nomor_voyage'] = filled($pbm['nomor_voyage'] ?? null) ? trim($pbm['nomor_voyage']) : null;
                 if (isset($pbm['nominal_bayar'])) {
                     $pbm['nominal_bayar'] = str_replace(['.', ','], '', $pbm['nominal_bayar']);
                 }
