@@ -88,6 +88,27 @@ class PerhitunganLemburMidnightTest extends TestCase
         ];
     }
 
+    public function test_exact_night_tariff_wins_over_extension_of_a_cheaper_daily_package(): void
+    {
+        DB::table('karyawans')->insert(['id' => 1, 'nik' => '0974', 'nama_lengkap' => 'STIEVEN OWEN PURBA', 'grup' => json_encode(['LEMBUR:GARASI'])]);
+        DB::table('master_uang_lemburs')->insert(['id' => 1, 'group' => 'LEMBUR', 'sub_group' => 'GARASI']);
+        DB::table('uang_lembur_rules')->insert([
+            ['uang_lembur_id' => 1, 'tipe_hari' => 'Hari Biasa', 'jam_mulai' => '18:00:00', 'jam_selesai' => '00:00:00', 'is_sampai_selesai' => false, 'satuan' => 'Hari', 'nominal' => 40000],
+            ['uang_lembur_id' => 1, 'tipe_hari' => 'Hari Biasa', 'jam_mulai' => '00:01:00', 'jam_selesai' => null, 'is_sampai_selesai' => true, 'satuan' => 'Hari', 'nominal' => 60000],
+        ]);
+        DB::table('absensis')->insert([
+            ['karyawan_id' => 1, 'nik' => '0974', 'tipe' => 'lembur masuk', 'waktu' => '2026-12-01 18:00:00'],
+            ['karyawan_id' => 1, 'nik' => '0974', 'tipe' => 'lembur pulang', 'waktu' => '2026-12-02 01:00:00'],
+        ]);
+        $view = app(PerhitunganLemburController::class)->index(Request::create('/', 'GET', ['start_date' => '2026-12-01', 'end_date' => '2026-12-01']));
+        $detail = collect($view->getData()['rekapData'])->first()['detail'][0];
+        $this->assertEquals(7, $detail['durasi_jam']);
+        $this->assertEquals(60000, $detail['nominal']);
+        $this->assertSame('Hari x 60.000', $detail['rule']);
+        $pranota = PerhitunganLemburController::calculateAttendanceForKaryawans([1], '2026-12-01', '2026-12-01')[1];
+        $this->assertEquals(60000, $pranota['nominal_lembur']);
+    }
+
     public function test_midnight_sessions_ignore_unpaired_checkout_and_pay_six_hours_per_day(): void
     {
         DB::table('karyawans')->insert(['id' => 1, 'nik' => '101', 'nama_lengkap' => 'CASMADI', 'grup' => json_encode(['LEMBUR:PELABUHAN 1'])]);

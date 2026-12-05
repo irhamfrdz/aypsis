@@ -262,54 +262,57 @@ class PerhitunganLemburController extends Controller
                     $nominalHariIni = 0;
                     $ruleApplied = null;
 
-                    foreach ($matchingUangLemburs as $ul) {
-                        $isPelabuhan1 = self::normalizeOvertimeSubgroup($ul->sub_group) === 'PELABUHAN 1';
+                    // Exact tariffs take priority over an extended daily package.
+                    foreach ([false, true] as $allowExtension) {
+                        foreach ($matchingUangLemburs as $ul) {
+                            $isPelabuhan1 = self::normalizeOvertimeSubgroup($ul->sub_group) === 'PELABUHAN 1';
 
-                        foreach ($ul->rules as $rule) {
-                            if ($rule->tipe_hari === $tipeHari) {
-                                $matchesTime = false;
+                            foreach ($ul->rules as $rule) {
+                                if ($rule->tipe_hari === $tipeHari) {
+                                    $matchesTime = false;
 
-                                if ($tipeHari === 'Hari Libur' && ! $isPelabuhan1) {
-                                    $matchesTime = self::matchesHolidayRule($rule, $lm, $lpEvaluation);
-                                } else {
-                                    if ($rule->jam_mulai) {
-                                        $ruleMulai = \Carbon\Carbon::parse($lm->format('Y-m-d').' '.$rule->jam_mulai);
-
-                                        // A session starting after midnight can still use last night's tariff.
-                                        if (self::usesPreviousNightRule($rule, $lm)) {
-                                            $ruleMulai->subDay();
-                                        } elseif ($ruleMulai->copy()->addHours(6) < $lm) {
-                                            $ruleMulai->addDay();
-                                        }
-
-                                        if ($rule->is_sampai_selesai) {
-                                            if ($lpEvaluation >= $ruleMulai) {
-                                                $matchesTime = true;
-                                            }
-                                        } elseif ($rule->jam_selesai) {
-                                            $ruleSelesai = \Carbon\Carbon::parse($ruleMulai->format('Y-m-d').' '.$rule->jam_selesai);
-                                            if ($ruleSelesai < $ruleMulai) {
-                                                $ruleSelesai->addDay();
-                                            }
-
-                                            if (($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai)
-                                                || self::matchesDailyOvernightExtension($rule, $lm, $lpEvaluation, $ruleMulai, $ruleSelesai)) {
-                                                $matchesTime = true;
-                                            }
-                                        }
+                                    if ($tipeHari === 'Hari Libur' && ! $isPelabuhan1) {
+                                        $matchesTime = self::matchesHolidayRule($rule, $lm, $lpEvaluation);
                                     } else {
-                                        $matchesTime = true;
-                                    }
-                                }
+                                        if ($rule->jam_mulai) {
+                                            $ruleMulai = \Carbon\Carbon::parse($lm->format('Y-m-d').' '.$rule->jam_mulai);
 
-                                if ($matchesTime) {
-                                    if (strtolower(trim($rule->satuan)) === 'jam' || strtolower(trim($rule->satuan)) === 'per jam') {
-                                        $nominalHariIni = $durasiJam * $rule->nominal;
-                                    } else {
-                                        $nominalHariIni = $rule->nominal;
+                                            // A session starting after midnight can still use last night's tariff.
+                                            if (self::usesPreviousNightRule($rule, $lm)) {
+                                                $ruleMulai->subDay();
+                                            } elseif ($ruleMulai->copy()->addHours(6) < $lm) {
+                                                $ruleMulai->addDay();
+                                            }
+
+                                            if ($rule->is_sampai_selesai) {
+                                                if ($lpEvaluation >= $ruleMulai) {
+                                                    $matchesTime = true;
+                                                }
+                                            } elseif ($rule->jam_selesai) {
+                                                $ruleSelesai = \Carbon\Carbon::parse($ruleMulai->format('Y-m-d').' '.$rule->jam_selesai);
+                                                if ($ruleSelesai < $ruleMulai) {
+                                                    $ruleSelesai->addDay();
+                                                }
+
+                                                if (($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai)
+                                                    || ($allowExtension && self::matchesDailyOvernightExtension($rule, $lm, $lpEvaluation, $ruleMulai, $ruleSelesai))) {
+                                                    $matchesTime = true;
+                                                }
+                                            }
+                                        } else {
+                                            $matchesTime = true;
+                                        }
                                     }
-                                    $ruleApplied = $rule;
-                                    break 2;
+
+                                    if ($matchesTime) {
+                                        if (strtolower(trim($rule->satuan)) === 'jam' || strtolower(trim($rule->satuan)) === 'per jam') {
+                                            $nominalHariIni = $durasiJam * $rule->nominal;
+                                        } else {
+                                            $nominalHariIni = $rule->nominal;
+                                        }
+                                        $ruleApplied = $rule;
+                                        break 3;
+                                    }
                                 }
                             }
                         }
@@ -659,52 +662,55 @@ class PerhitunganLemburController extends Controller
 
                 $nominalHariIni = 0;
 
-                foreach ($matchingUangLemburs as $ul) {
-                    $isPelabuhan1 = self::normalizeOvertimeSubgroup($ul->sub_group) === 'PELABUHAN 1';
+                // Exact tariffs take priority over an extended daily package.
+                foreach ([false, true] as $allowExtension) {
+                    foreach ($matchingUangLemburs as $ul) {
+                        $isPelabuhan1 = self::normalizeOvertimeSubgroup($ul->sub_group) === 'PELABUHAN 1';
 
-                    foreach ($ul->rules as $rule) {
-                        if ($rule->tipe_hari === $tipeHari) {
-                            $matchesTime = false;
+                        foreach ($ul->rules as $rule) {
+                            if ($rule->tipe_hari === $tipeHari) {
+                                $matchesTime = false;
 
-                            if ($tipeHari === 'Hari Libur' && ! $isPelabuhan1) {
-                                $matchesTime = self::matchesHolidayRule($rule, $lm, $lpEvaluation);
-                            } else {
-                                if ($rule->jam_mulai) {
-                                    $ruleMulai = \Carbon\Carbon::parse($lm->format('Y-m-d').' '.$rule->jam_mulai);
-
-                                    if (self::usesPreviousNightRule($rule, $lm)) {
-                                        $ruleMulai->subDay();
-                                    } elseif ($ruleMulai->copy()->addHours(6) < $lm) {
-                                        $ruleMulai->addDay();
-                                    }
-
-                                    if ($rule->is_sampai_selesai) {
-                                        if ($lpEvaluation >= $ruleMulai) {
-                                            $matchesTime = true;
-                                        }
-                                    } elseif ($rule->jam_selesai) {
-                                        $ruleSelesai = \Carbon\Carbon::parse($ruleMulai->format('Y-m-d').' '.$rule->jam_selesai);
-                                        if ($ruleSelesai < $ruleMulai) {
-                                            $ruleSelesai->addDay();
-                                        }
-
-                                        if (($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai)
-                                                || self::matchesDailyOvernightExtension($rule, $lm, $lpEvaluation, $ruleMulai, $ruleSelesai)) {
-                                            $matchesTime = true;
-                                        }
-                                    }
+                                if ($tipeHari === 'Hari Libur' && ! $isPelabuhan1) {
+                                    $matchesTime = self::matchesHolidayRule($rule, $lm, $lpEvaluation);
                                 } else {
-                                    $matchesTime = true;
-                                }
-                            }
+                                    if ($rule->jam_mulai) {
+                                        $ruleMulai = \Carbon\Carbon::parse($lm->format('Y-m-d').' '.$rule->jam_mulai);
 
-                            if ($matchesTime) {
-                                if (strtolower(trim($rule->satuan)) === 'jam' || strtolower(trim($rule->satuan)) === 'per jam') {
-                                    $nominalHariIni = $durasiJam * $rule->nominal;
-                                } else {
-                                    $nominalHariIni = $rule->nominal;
+                                        if (self::usesPreviousNightRule($rule, $lm)) {
+                                            $ruleMulai->subDay();
+                                        } elseif ($ruleMulai->copy()->addHours(6) < $lm) {
+                                            $ruleMulai->addDay();
+                                        }
+
+                                        if ($rule->is_sampai_selesai) {
+                                            if ($lpEvaluation >= $ruleMulai) {
+                                                $matchesTime = true;
+                                            }
+                                        } elseif ($rule->jam_selesai) {
+                                            $ruleSelesai = \Carbon\Carbon::parse($ruleMulai->format('Y-m-d').' '.$rule->jam_selesai);
+                                            if ($ruleSelesai < $ruleMulai) {
+                                                $ruleSelesai->addDay();
+                                            }
+
+                                            if (($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai)
+                                                    || ($allowExtension && self::matchesDailyOvernightExtension($rule, $lm, $lpEvaluation, $ruleMulai, $ruleSelesai))) {
+                                                $matchesTime = true;
+                                            }
+                                        }
+                                    } else {
+                                        $matchesTime = true;
+                                    }
                                 }
-                                break 2;
+
+                                if ($matchesTime) {
+                                    if (strtolower(trim($rule->satuan)) === 'jam' || strtolower(trim($rule->satuan)) === 'per jam') {
+                                        $nominalHariIni = $durasiJam * $rule->nominal;
+                                    } else {
+                                        $nominalHariIni = $rule->nominal;
+                                    }
+                                    break 3;
+                                }
                             }
                         }
                     }
