@@ -120,7 +120,7 @@
         .table th,
         .table td {
             border: 1px solid #333;
-            padding: 1px 4px;
+            padding: 4px 5px;
             text-align: left;
             vertical-align: middle;
         }
@@ -136,17 +136,26 @@
 
         .table td {
             font-size: {{ $currentPaper['tableFont'] }};
-            font-weight: bold;
+            font-weight: normal;
             word-wrap: break-word;
+            line-height: 1.35;
         }
 
-        .text-right {
+        .table td.text-right {
             text-align: right;
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
         }
 
-        .text-center {
+        .table td.text-center {
             text-align: center;
         }
+
+        .table thead { display: table-header-group; }
+        .table tr { break-inside: avoid; page-break-inside: avoid; }
+        .table .reference { overflow-wrap: anywhere; }
+        .table .ship-name { display: block; font-weight: bold; }
+        .table .voyage { display: block; margin-top: 2px; }
 
         .total-row td {
             background-color: #f0f0f0 !important;
@@ -288,13 +297,13 @@
             <table class="table" style="margin-top: 4px; margin-bottom: 0;">
                 <thead>
                     <tr>
-                        <th style="width: 5%;">No</th>
-                        <th style="width: 15%;">No. Referensi</th>
-                        <th style="width: 25%;">Kapal / Voyage</th>
-                        <th style="width: 15%;">Catatan</th>
-                        <th style="width: 15%;">Nominal Bayar</th>
-                        <th style="width: 10%;">Adm</th>
-                        <th style="width: 15%;">Total</th>
+                        <th style="width: 4%;">No</th>
+                        <th style="width: 16%;">No. Referensi</th>
+                        <th style="width: 22%;">Kapal / Voyage</th>
+                        <th style="width: 24%;">Catatan</th>
+                        <th style="width: 12%;">Nominal Bayar</th>
+                        <th style="width: 8%;">Adm</th>
+                        <th style="width: 14%;">Total</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -315,8 +324,15 @@
                         @endphp
                         <tr>
                             <td class="text-center">{{ $index + 1 }}</td>
-                            <td>{{ $pbm['referensi'] ?? '-' }}</td>
-                            <td>{{ !empty($pbm['nama_kapal']) ? $pbm['nama_kapal'] . ' - ' . (($pbm['nomor_voyage'] ?? '') ?: 'Tanpa voyage') : (($pbm['nomor_voyage'] ?? '') ?: '-') }}</td>
+                            <td class="reference">{{ $pbm['referensi'] ?? '-' }}</td>
+                            <td>
+                                @if(!empty($pbm['nama_kapal']))
+                                    <span class="ship-name">{{ $pbm['nama_kapal'] }}</span>
+                                    <span class="voyage">{{ ($pbm['nomor_voyage'] ?? '') ?: 'Tanpa voyage' }}</span>
+                                @else
+                                    {{ ($pbm['nomor_voyage'] ?? '') ?: '-' }}
+                                @endif
+                            </td>
                             <td>{{ $pbm['catatan'] ?? '-' }}</td>
                             <td class="text-right">{{ number_format($nominal, 0, ',', '.') }}</td>
                             <td class="text-right">{{ number_format($admin, 0, ',', '.') }}</td>
@@ -332,7 +348,7 @@
                         @endphp
                         <tr>
                             <td class="text-center">1</td>
-                            <td>{{ $invoice->referensi ?? '-' }}</td>
+                            <td class="reference">{{ $invoice->referensi ?? '-' }}</td>
                             <td>{{ $invoice->nomor_voyage ?: '-' }}</td>
                             <td>-</td>
                             <td class="text-right">{{ number_format($nominal, 0, ',', '.') }}</td>
