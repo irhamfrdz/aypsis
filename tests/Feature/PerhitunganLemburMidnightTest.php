@@ -88,6 +88,30 @@ class PerhitunganLemburMidnightTest extends TestCase
         ];
     }
 
+    public function test_daily_night_package_stays_fifty_thousand_when_checkout_extends_to_nine(): void
+    {
+        DB::table('karyawans')->insert(['id' => 1, 'nik' => '101', 'nama_lengkap' => 'PIRMAN ARIANSYAH', 'grup' => json_encode(['LEMBUR:PELABUHAN'])]);
+        DB::table('absensis')->insert([
+            ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur masuk', 'waktu' => '2026-11-28 17:00:00'],
+            ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur pulang', 'waktu' => '2026-11-29 09:00:00'],
+        ]);
+        DB::table('master_uang_lemburs')->insert(['id' => 1, 'group' => 'LEMBUR', 'sub_group' => 'PELABUHAN']);
+        DB::table('uang_lembur_rules')->insert([
+            'uang_lembur_id' => 1, 'tipe_hari' => 'Hari Biasa', 'jam_mulai' => '17:00:00',
+            'jam_selesai' => '08:00:00', 'satuan' => 'Hari', 'nominal' => 50000,
+        ]);
+
+        $view = app(PerhitunganLemburController::class)->index(Request::create('/', 'GET', ['start_date' => '2026-11-28', 'end_date' => '2026-11-28']));
+        $detail = collect($view->getData()['rekapData'])->first()['detail'][0];
+        $this->assertEquals(16, $detail['durasi_jam']);
+        $this->assertEquals(50000, $detail['nominal']);
+        $this->assertSame('Hari x 50.000', $detail['rule']);
+
+        $pranota = PerhitunganLemburController::calculateAttendanceForKaryawans([1], '2026-11-28', '2026-11-28')[1];
+        $this->assertEquals(16, $pranota['total_jam']);
+        $this->assertEquals(50000, $pranota['nominal_lembur']);
+    }
+
     public static function holidayCheckoutCases(): array
     {
         return [

@@ -289,7 +289,8 @@ class PerhitunganLemburController extends Controller
                                                 $ruleSelesai->addDay();
                                             }
 
-                                            if ($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai) {
+                                            if (($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai)
+                                                || self::matchesDailyOvernightExtension($rule, $lm, $lpEvaluation, $ruleMulai, $ruleSelesai)) {
                                                 $matchesTime = true;
                                             }
                                         }
@@ -709,7 +710,8 @@ class PerhitunganLemburController extends Controller
                                             $ruleSelesai->addDay();
                                         }
 
-                                        if ($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai) {
+                                        if (($lpEvaluation >= $ruleMulai && $lpEvaluation <= $ruleSelesai)
+                                                || self::matchesDailyOvernightExtension($rule, $lm, $lpEvaluation, $ruleMulai, $ruleSelesai)) {
                                             $matchesTime = true;
                                         }
                                     }
@@ -798,6 +800,16 @@ class PerhitunganLemburController extends Controller
         $cutoff = Carbon::parse($start->toDateString().' '.($rule->jam_selesai ?: '17:00:00'));
 
         return $end->lte($cutoff);
+    }
+
+    private static function matchesDailyOvernightExtension(UangLemburRule $rule, Carbon $start, Carbon $end, Carbon $ruleStart, Carbon $ruleEnd): bool
+    {
+        // A daily night package remains one package when the same session ends later.
+        return $rule->tipe_hari === 'Hari Biasa'
+            && in_array(strtolower(trim($rule->satuan)), ['hari', 'per hari'], true)
+            && $rule->jam_selesai < $rule->jam_mulai
+            && $start->betweenIncluded($ruleStart, $ruleEnd)
+            && $end->gt($ruleEnd);
     }
 
     private static function usesPreviousNightRule(UangLemburRule $rule, Carbon $start): bool
