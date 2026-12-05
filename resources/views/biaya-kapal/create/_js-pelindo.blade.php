@@ -231,7 +231,7 @@
             const available = (data.containers || []).some(container => !container.error);
             guard.setCustomValidity(available ? '' : 'Tidak ada kontainer dengan tarif RC yang tersedia. Hapus Tagihan RC untuk melanjutkan.');
             addButton.disabled = !available;
-            status.textContent = data.activity_mode ? 'Pilih kegiatan yang ditagih. Isi jumlah hari masa 2 pada kolom Itm; total masa 2 = jumlah hari × tarif.' : available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
+            status.textContent = data.activity_mode ? `Semua biaya RC ${locations[0]} sesuai ukuran kontainer ditampilkan dan dipilih otomatis. Keluarkan biaya yang tidak ditagih. Isi jumlah hari masa 2 pada kolom Itm; total masa 2 = jumlah hari x tarif.` : available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
             (previous.length ? previous : ['']).forEach(value => addPelindoRcRow(section, value));
         } catch (error) {
             if (panel.dataset.requestId === requestId) {

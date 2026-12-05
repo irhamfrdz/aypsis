@@ -54,6 +54,36 @@ class PelindoRcTest extends TestCase
         ]);
     }
 
+    public function test_jakarta_lists_all_active_container_activities_and_bills_selected_days(): void
+    {
+        $ids = [];
+        foreach ([['Lift On', 'full', 10000], ['Masa 2', 'empty', 2000], ['Stripping Non Mekanik', 'full', 3000]] as [$activity, $status, $rate]) {
+            $ids[] = DB::table('pricelist_pelindos')->insertGetId([
+                'kegiatan' => $activity, 'lokasi' => 'Jakarta', 'ukuran' => '20',
+                'status_kontainer' => $status, 'tarif' => $rate, 'status' => 'aktif',
+            ]);
+        }
+        $service = app(PelindoRcService::class);
+        foreach (['AS21JB26', 'AS20PJ26'] as $voyage) {
+            $this->assertTrue($service->usesActivities($voyage, 'Jakarta'));
+            $this->assertEmpty(array_diff($ids, array_column($service->activities($voyage, 'Jakarta'), 'id')));
+        }
+        $quote = $service->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567'], 'Jakarta',
+            ['AYPU1234567' => [$ids[0], $ids[1]]], ['AYPU1234567' => [$ids[1] => 3]]);
+        $this->assertSame(1600000, $quote['total_cents']);
+        $this->assertSame([1, 3], array_column($quote['lines'], 'jumlah'));
+        $this->assertSame(['Lift On', 'Masa 2'], array_column(array_column($quote['lines'], 'rc'), 'sumber_tarif'));
+
+        DB::table('pricelist_pelindos')->where('id', $ids[2])->update(['status' => 'nonaktif']);
+        $this->assertNotContains($ids[2], array_column($service->activities('AS21JB26', 'Jakarta'), 'id'));
+    }
+
+    public function test_jakarta_rejects_a_selected_container_without_activities(): void
+    {
+        $this->expectException(ValidationException::class);
+        app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567'], 'Jakarta');
+    }
+
     public function test_stripping_non_mekanik_is_available_and_billed_from_the_active_pinang_pricelist(): void
     {
         $priceId = DB::table('pricelist_pelindos')->insertGetId([
@@ -146,7 +176,7 @@ class PelindoRcTest extends TestCase
         ]);
         $service = app(PelindoRcService::class);
         $this->assertTrue($service->usesActivities('AS20PJ26', 'Tanjung Pinang'));
-        $this->assertFalse($service->usesActivities('AS20PJ26', 'Jakarta'));
+        $this->assertTrue($service->usesActivities('AS20PJ26', 'Jakarta'));
         $this->assertSame('Stuffing Mekanik', $service->activities('AS20PJ26', 'Tanjung Pinang')[0]['kegiatan']);
         $quote = $service->quote('KM ALKEN PESONA', 'AS20PJ26', ['AYPU0247706'], 'Tanjung Pinang', ['AYPU0247706' => [$id]]);
         $this->assertSame(10000000, $quote['total_cents']);
@@ -202,7 +232,7 @@ class PelindoRcTest extends TestCase
 
     public function test_charges_masa_1b_once_per_selected_container_only(): void
     {
-        $quote = app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567', 'AYPU3456789']);
+        $quote = app(PelindoRcService::class)->quote('KM ALKEN PESONA', 'AS21JB26', ['AYPU1234567', 'AYPU3456789'], 'Jakarta', ['AYPU1234567' => [1], 'AYPU3456789' => [3]]);
         $this->assertSame(2290000, $quote['total_cents']);
         $this->assertCount(2, $quote['lines']);
         $this->assertSame([1, 1], array_column($quote['lines'], 'jumlah'));
@@ -226,7 +256,7 @@ class PelindoRcTest extends TestCase
 
     public function test_missing_tariff_is_marked_unavailable_and_cannot_be_billed(): void
     {
-        DB::table('pricelist_pelindos')->where('ukuran', '20')->where('status_kontainer', 'full')->delete();
+        DB::table('pricelist_pelindos')->where('ukuran', '20')->delete();
         $service = app(PelindoRcService::class);
         $this->assertNotNull($service->containers('KM ALKEN PESONA', 'AS21JB26')[0]['error']);
         $this->expectException(ValidationException::class);
@@ -244,6 +274,7 @@ class PelindoRcTest extends TestCase
     {
         $sections = [[
             'kapal' => 'KM ALKEN PESONA', 'voyage' => 'AS21JB26', 'rc' => ['AYPU1234567'],
+            'rc_kegiatan' => ['AYPU1234567' => [1]],
             'tagihans' => [['jenis_tagihan' => null, 'lokasi' => 'Jakarta', 'barangs' => [['barang' => null, 'jumlah' => null]]]],
         ]];
         $request = Request::create('/', 'POST', ['pelindo_sections' => $sections]);
@@ -309,6 +340,7 @@ class PelindoRcTest extends TestCase
         DB::table('pricelist_pelindos')->insert(['kegiatan' => 'Kebersihan', 'lokasi' => 'Jakarta', 'tarif' => 525, 'status' => 'aktif']);
         $sections = [[
             'kapal' => 'KM ALKEN PESONA', 'voyage' => 'AS21JB26', 'rc' => ['AYPU1234567', 'AYPU3456789'],
+            'rc_kegiatan' => ['AYPU1234567' => [1], 'AYPU3456789' => [3]],
             'tagihans' => [['jenis_tagihan' => 'Dermaga', 'lokasi' => 'Jakarta', 'barangs' => [['barang' => $dermaga, 'jumlah' => 1]]]],
         ]];
         $request = Request::create('/', 'POST', ['pelindo_sections' => $sections, 'nominal' => 1, 'rc_total' => 1]);
@@ -356,6 +388,7 @@ class PelindoRcTest extends TestCase
         DB::table('pricelist_pelindos')->insert(['kegiatan' => 'Kebersihan', 'lokasi' => 'Tanjung Pinang', 'tarif' => 525, 'status' => 'aktif']);
         $sections = [[
             'kapal' => 'KM ALKEN PESONA', 'voyage' => 'AS21JB26', 'rc' => ['AYPU1234567', 'AYPU3456789'],
+            'rc_kegiatan' => ['AYPU1234567' => [1], 'AYPU3456789' => [3]],
             'tagihans' => [['jenis_tagihan' => 'Dermaga', 'lokasi' => 'Tanjung Pinang', 'barangs' => [['barang' => $dermaga, 'jumlah' => 1]]]],
         ]];
         $request = Request::create('/', 'POST', ['pelindo_sections' => $sections, 'nominal' => 1, 'rc_total' => 1]);

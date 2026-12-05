@@ -12,8 +12,8 @@ class PelindoRcService
     {
         $voyage = strtoupper($voyage);
 
-        return $lokasi === 'Tanjung Pinang'
-            && (str_contains($voyage, 'JP') || str_contains($voyage, 'PJ'));
+        return $lokasi === 'Jakarta' || ($lokasi === 'Tanjung Pinang'
+            && (str_contains($voyage, 'JP') || str_contains($voyage, 'PJ')));
     }
 
     public function activities(string $voyage, string $lokasi): array
@@ -23,12 +23,12 @@ class PelindoRcService
         }
 
         return PricelistPelindo::aktif()->where('lokasi', $lokasi)->orderBy('id')->get()
-            ->filter(fn ($price) => in_array(strtolower(trim($price->kegiatan)), [
-                'lolo', 'lift off', 'lift on', 'lolo depo', 'masa 1', 'masa 2', 'pas pelabuhan', 'haulage', 'stuffing mekanik', 'stripping non mekanik',
+            ->filter(fn ($price) => ($lokasi === 'Jakarta' && in_array(strtolower(trim((string) $price->status_kontainer)), ['full', 'empty'], true)) || in_array(strtolower(trim($price->kegiatan)), [
+                'lolo', 'lift off', 'lift on', 'lolo depo', 'masa 1', 'masa 1a', 'masa 1b', 'masa 2', 'pas pelabuhan', 'haulage', 'stuffing mekanik', 'stripping non mekanik',
             ], true))
-            ->reject(fn ($price) => str_contains(strtoupper($voyage), 'PJ')
+            ->reject(fn ($price) => $lokasi === 'Tanjung Pinang' && str_contains(strtoupper($voyage), 'PJ')
                 && strtolower(trim($price->kegiatan)) === 'masa 2')
-            ->reject(fn ($price) => ! str_contains(strtoupper($voyage), 'JP')
+            ->reject(fn ($price) => $lokasi === 'Tanjung Pinang' && ! str_contains(strtoupper($voyage), 'JP')
                 && strtolower(trim($price->kegiatan)) === 'stripping non mekanik')
             ->values()->map(fn ($price) => [
                 'id' => $price->id, 'kegiatan' => $price->kegiatan, 'ukuran' => $price->ukuran,
@@ -49,6 +49,7 @@ class PelindoRcService
         $prices = PricelistPelindo::aktif()->where('lokasi', $lokasi)
             ->whereRaw('LOWER(TRIM(kegiatan)) = ?', [$tier])->get();
         $activityMode = $this->usesActivities($voyage, $lokasi);
+        $activityPrices = collect($this->activities($voyage, $lokasi));
         $containers = [];
         foreach ($manifests as $manifest) {
             if (strtolower(trim((string) $manifest->tipe_kontainer)) === 'cargo') {
@@ -58,6 +59,8 @@ class PelindoRcService
             $status = preg_match('/EMPTY|KOSONG/i', (string) $manifest->nama_barang) ? 'empty' : 'full';
             $matches = $prices->filter(fn ($price) => preg_replace('/\D/', '', (string) $price->ukuran) === $size
                 && strtolower($price->status_kontainer) === $status);
+            $hasActivities = $activityPrices->contains(fn ($price) => preg_replace('/\D/', '', (string) $price['ukuran']) === $size
+                && in_array(strtolower(trim((string) $price['status_kontainer'])), ['full', 'empty'], true));
             foreach (preg_split('/[,;\r\n]+/', (string) $manifest->nomor_kontainer) as $number) {
                 $number = strtoupper(trim($number));
                 if (! preg_match('/^[A-Z]{4}\d{7}$/', $number)) {
@@ -67,7 +70,9 @@ class PelindoRcService
                     'nomor_kontainer' => $number, 'size' => $size, 'status_kontainer' => $status,
                     'pricelist_id' => $matches->count() === 1 ? $matches->first()->id : null,
                     'tarif' => $matches->count() === 1 ? $matches->first()->tarif : null,
-                    'error' => $activityMode || $matches->count() === 1 ? null : "Tarif $tier $lokasi harus tersedia tepat satu sesuai ukuran dan status kontainer.",
+                    'error' => ($activityMode ? $hasActivities : $matches->count() === 1) ? null : ($activityMode
+                        ? 'Tidak ada tarif kegiatan RC aktif untuk ukuran kontainer ini.'
+                        : "Tarif $tier $lokasi harus tersedia tepat satu sesuai ukuran dan status kontainer."),
                 ];
                 if (isset($containers[$number]) && ($containers[$number]['size'] !== $size || $containers[$number]['status_kontainer'] !== $status)) {
                     $candidate['error'] = 'Ukuran/status kontainer berbeda antar baris manifest. Periksa data manifest.';
