@@ -10,6 +10,14 @@ const records = [
     { jenis: 'jamsostek', group_name: ' bpu alexindo pluit ', tipe: ' crew ' },
 ];
 
+test('saved insurance scope selects JKN, Jamsostek or mixed DPP columns', () => {
+    assert.deepEqual([...filters.insuranceTypes(['jkn', 'jkn'])], ['jkn']);
+    assert.deepEqual([...filters.insuranceTypes(['jamsostek'])], ['jamsostek']);
+    assert.deepEqual([...filters.insuranceTypes(['jkn', 'jamsostek'])], ['jkn', 'jamsostek']);
+    assert.deepEqual([...filters.insuranceTypes([''])], ['jkn', 'jamsostek']);
+    assert.deepEqual([...filters.insuranceTypes([])], ['jkn', 'jamsostek']);
+});
+
 test('filter options use unique nonempty values from master columns', () => {
     assert.deepEqual(filters.options(records, 'group_name'), ['BPU ALEXINDO PLUIT', 'JKN ALEXINDO', 'PPU']);
     assert.deepEqual(filters.options([...records, { tipe: null }], 'tipe'), ['CREW', 'KANTOR', 'NON KARY']);

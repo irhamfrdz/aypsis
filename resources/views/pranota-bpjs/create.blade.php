@@ -575,6 +575,12 @@ document.addEventListener('DOMContentLoaded', async function() {
      */
     function updateColumnVisibility(selectedGroup) {
         const categories = BpjsMasterFilters.categories(rumusBpjs, selectedGroup, filterCabangSelect?.value || 'all');
+        const rows = Array.from(container.querySelectorAll('tr.detail-row'));
+        const insuranceTypes = BpjsMasterFilters.insuranceTypes(rows.map(row => row.dataset.jenisPranota));
+        if (!insuranceTypes.has('jkn')) categories.delete('jkn');
+        if (!insuranceTypes.has('jamsostek')) {
+            ['ppu', 'bpu_crew', 'bpu_non_crew'].forEach(category => categories.delete(category));
+        }
         const showJkn = categories.has('jkn');
         const showPpu = categories.has('ppu');
         const showBpuCrew = categories.has('bpu_crew');
@@ -613,7 +619,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (thBpuCrew) thBpuCrew.classList.toggle('hidden', !showBpuCrew);
         if (thBpuNonCrew) thBpuNonCrew.classList.toggle('hidden', !showBpuNonCrew);
 
-        const infoColspan = 2 + (showTipeJam ? 1 : 0); // #, Nama, DPP BP Jamsostek
+        const infoColspan = 2 + (showJkn ? 1 : 0) + (showTipeJam ? 1 : 0); // #, Nama, visible DPP columns
 
         if (thInfo) thInfo.setAttribute('colspan', infoColspan);
         if (footerInfo) footerInfo.setAttribute('colspan', infoColspan);

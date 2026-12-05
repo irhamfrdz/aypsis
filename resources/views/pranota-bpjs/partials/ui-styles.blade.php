@@ -23,7 +23,6 @@
 .bpjs-form-workspace #tabel-detail #total-allowance-non_kary { display: none !important; }
 .bpjs-form-workspace #tabel-detail .col-info-group,
 .bpjs-form-workspace #tabel-detail .col-info-tipe-jkn,
-.bpjs-form-workspace #tabel-detail .col-info-dpp-jkn,
 .bpjs-form-workspace #tabel-detail .col-info-tipe-jam,
 .bpjs-form-workspace #tabel-detail .col-info-akun { display: none !important; }
 .bpjs-new-badge { display: inline-flex; align-items: center; flex-shrink: 0; margin-left: 5px; padding: 2px 6px; border: 1px solid #a7f3d0; border-radius: 4px; background: #ecfdf5; color: #047857; font-size: 9px; font-weight: 700; line-height: 1.4; letter-spacing: .04em; vertical-align: middle; }

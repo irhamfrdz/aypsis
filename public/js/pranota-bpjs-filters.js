@@ -15,6 +15,13 @@
 
     root.BpjsMasterFilters = {
         category,
+        insuranceTypes(types) {
+            // Unscoped legacy rows and empty forms can contain either insurance.
+            if (!types.length || types.some(type => !['jkn', 'jamsostek'].includes(type))) {
+                return new Set(['jkn', 'jamsostek']);
+            }
+            return new Set(types);
+        },
         options(records, column) {
             const values = new Map();
             records.forEach(record => {
