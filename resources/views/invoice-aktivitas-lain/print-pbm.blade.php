@@ -316,7 +316,7 @@
                         <tr>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $pbm['referensi'] ?? '-' }}</td>
-                            <td>{{ ($pbm['nama_kapal'] ?? '') ?: 'Kapal belum ditentukan' }} - {{ ($pbm['nomor_voyage'] ?? '') ?: 'Tanpa voyage' }}</td>
+                            <td>{{ !empty($pbm['nama_kapal']) ? $pbm['nama_kapal'] . ' - ' . (($pbm['nomor_voyage'] ?? '') ?: 'Tanpa voyage') : (($pbm['nomor_voyage'] ?? '') ?: '-') }}</td>
                             <td>{{ $pbm['catatan'] ?? '-' }}</td>
                             <td class="text-right">{{ number_format($nominal, 0, ',', '.') }}</td>
                             <td class="text-right">{{ number_format($admin, 0, ',', '.') }}</td>
@@ -333,7 +333,7 @@
                         <tr>
                             <td class="text-center">1</td>
                             <td>{{ $invoice->referensi ?? '-' }}</td>
-                            <td>Kapal belum ditentukan - {{ $invoice->nomor_voyage ?: 'Tanpa voyage' }}</td>
+                            <td>{{ $invoice->nomor_voyage ?: '-' }}</td>
                             <td>-</td>
                             <td class="text-right">{{ number_format($nominal, 0, ',', '.') }}</td>
                             <td class="text-right">{{ number_format($admin, 0, ',', '.') }}</td>
