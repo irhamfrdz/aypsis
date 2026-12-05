@@ -258,7 +258,13 @@
                     <td>No. Ref</td>
                     <td>: {{ $biayaKapal->nomor_referensi ?? $biayaKapal->nomor_invoice }}</td>
                     <td>No. Rekening</td>
-                    <td>: {{ ($biayaKapal->bank ? $biayaKapal->bank->name . ' - ' : '') . ($biayaKapal->nomor_rekening ?? '-') }}</td>
+                    <td>: {{ $biayaKapal->nomor_rekening ?? '-' }}</td>
+                </tr>
+                <tr>
+                    <td></td>
+                    <td></td>
+                    <td>Nama Bank</td>
+                    <td>: {{ $biayaKapal->bank->name ?? '-' }}</td>
                 </tr>
             </table>
         </div>

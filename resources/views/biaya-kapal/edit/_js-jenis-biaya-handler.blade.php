@@ -80,7 +80,7 @@
         if(nomorRekeningWrapper) nomorRekeningWrapper.classList.remove('hidden');
         if(bankIdWrapper) {
             bankIdWrapper.classList.add('hidden');
-            if(bankIdSelect) bankIdSelect.value = '';
+            if(bankIdSelect && !selectedText.toLowerCase().includes('ktkbm')) bankIdSelect.value = '';
         }
         if(nomorReferensiWrapper) nomorReferensiWrapper.classList.remove('hidden');
         if(meratusWrapper) meratusWrapper.classList.add('hidden');
@@ -521,6 +521,7 @@
         }
         // Show TKBM wrapper if "Biaya KTKBM" is selected
         else if (selectedText.toLowerCase().includes('ktkbm')) {
+            if(bankIdWrapper) bankIdWrapper.classList.remove('hidden');
             document.getElementById('tkbm_wrapper').classList.remove('hidden');
             initializeTkbmSections();
             
