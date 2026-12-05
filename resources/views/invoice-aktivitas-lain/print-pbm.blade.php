@@ -290,8 +290,7 @@
                     <tr>
                         <th style="width: 5%;">No</th>
                         <th style="width: 15%;">No. Referensi</th>
-                        <th style="width: 15%;">Nama Kapal</th>
-                        <th style="width: 10%;">Voyage</th>
+                        <th style="width: 25%;">Kapal / Voyage</th>
                         <th style="width: 15%;">Catatan</th>
                         <th style="width: 15%;">Nominal Bayar</th>
                         <th style="width: 10%;">Adm</th>
@@ -317,8 +316,7 @@
                         <tr>
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $pbm['referensi'] ?? '-' }}</td>
-                            <td>{{ ($pbm['nama_kapal'] ?? '') ?: '-' }}</td>
-                            <td>{{ ($pbm['nomor_voyage'] ?? '') ?: '-' }}</td>
+                            <td>{{ ($pbm['nama_kapal'] ?? '') ?: 'Kapal belum ditentukan' }} - {{ ($pbm['nomor_voyage'] ?? '') ?: 'Tanpa voyage' }}</td>
                             <td>{{ $pbm['catatan'] ?? '-' }}</td>
                             <td class="text-right">{{ number_format($nominal, 0, ',', '.') }}</td>
                             <td class="text-right">{{ number_format($admin, 0, ',', '.') }}</td>
@@ -335,8 +333,7 @@
                         <tr>
                             <td class="text-center">1</td>
                             <td>{{ $invoice->referensi ?? '-' }}</td>
-                            <td>-</td>
-                            <td>{{ $invoice->nomor_voyage ?: '-' }}</td>
+                            <td>Kapal belum ditentukan - {{ $invoice->nomor_voyage ?: 'Tanpa voyage' }}</td>
                             <td>-</td>
                             <td class="text-right">{{ number_format($nominal, 0, ',', '.') }}</td>
                             <td class="text-right">{{ number_format($admin, 0, ',', '.') }}</td>
@@ -345,28 +342,28 @@
                     @endforelse
                     
                     <tr>
-                        <td colspan="7" class="text-right">Total Sebelum Adjustment</td>
+                        <td colspan="6" class="text-right">Total Sebelum Adjustment</td>
                         <td class="text-right">Rp {{ number_format($grandTotalAll, 0, ',', '.') }}</td>
                     </tr>
                     @if($invoice->biaya_materai > 0)
                     <tr>
-                        <td colspan="7" class="text-right">Materai</td>
+                        <td colspan="6" class="text-right">Materai</td>
                         <td class="text-right">Rp {{ number_format($invoice->biaya_materai, 0, ',', '.') }}</td>
                     </tr>
                     @endif
                     <tr>
-                        <td colspan="7" class="text-right">Adjustment</td>
+                        <td colspan="6" class="text-right">Adjustment</td>
                         <td class="text-right">Rp {{ ($invoice->biaya_adjustment < 0 ? '-' : ($invoice->biaya_adjustment > 0 ? '+' : '')) . number_format(abs($invoice->biaya_adjustment), 0, ',', '.') }}</td>
                     </tr>
                     @if($invoice->pph > 0)
                     <tr>
-                        <td colspan="7" class="text-right">PPH</td>
+                        <td colspan="6" class="text-right">PPH</td>
                         <td class="text-right">Rp ({{ number_format($invoice->pph, 0, ',', '.') }})</td>
                     </tr>
                     @endif
 
                     <tr class="total-row">
-                        <td colspan="7" class="text-right"><strong>TOTAL SETELAH ADJUSTMENT (PEMBAYARAN)</strong></td>
+                        <td colspan="6" class="text-right"><strong>TOTAL SETELAH ADJUSTMENT (PEMBAYARAN)</strong></td>
                         <td class="text-right"><strong>Rp {{ number_format($invoice->grand_total ?? $invoice->total, 0, ',', '.') }}</strong></td>
                     </tr>
                 </tbody>

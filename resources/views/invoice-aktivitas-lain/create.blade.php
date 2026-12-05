@@ -440,8 +440,7 @@
                             <thead class="bg-gray-100">
                                 <tr>
                                     <th class="px-3 py-3 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">No. Invoice/Ref</th>
-                                    <th class="px-3 py-3 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">Nama Kapal</th>
-                                    <th class="px-3 py-3 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">No. Voyage (Opsional)</th>
+                                    <th class="px-3 py-3 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">Kapal / Voyage</th>
                                     <th class="px-3 py-3 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">Penerima</th>
                                     <th class="px-3 py-3 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">No. Bank</th>
                                     <th class="px-3 py-3 text-left text-[10px] font-bold text-gray-600 uppercase tracking-wider">Nama Bank</th>
@@ -457,7 +456,7 @@
                             </tbody>
                             <tfoot class="bg-gray-50 border-t border-gray-200">
                                 <tr>
-                                    <td colspan="8" class="px-3 py-3 text-right text-xs font-bold text-gray-700 uppercase italic">Adjustment:</td>
+                                    <td colspan="7" class="px-3 py-3 text-right text-xs font-bold text-gray-700 uppercase italic">Adjustment:</td>
                                     <td class="px-3 py-3 text-right">
                                         <div class="relative">
                                             <span class="absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-[10px]">Rp</span>
@@ -467,7 +466,7 @@
                                     <td></td>
                                 </tr>
                                 <tr>
-                                    <td colspan="8" class="px-3 py-3 text-right text-xs font-bold text-gray-700 uppercase italic">Grand Total PBM:</td>
+                                    <td colspan="7" class="px-3 py-3 text-right text-xs font-bold text-gray-700 uppercase italic">Grand Total PBM:</td>
                                     <td class="px-3 py-3 text-right text-sm font-black text-blue-700" id="grand_total_pbm_sum">Rp 0</td>
                                     <td></td>
                                 </tr>
@@ -3897,14 +3896,11 @@ console.log('Akun COAs data:', akunCoasData);
                         <input type="text" name="pbm_detail[${pbmRowIndex}][referensi]" value="${data.referensi || ''}" class="w-full border-gray-300 rounded-md text-xs shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="No. Ref...">
                     </td>
                     <td class="px-2 py-2">
-                        <select name="pbm_detail[${pbmRowIndex}][nama_kapal]" class="pbm-kapal-select w-full border-gray-300 rounded-md text-xs shadow-sm">
-                            <option value="">Pilih Kapal</option>
+                        <select class="pbm-kapal-voyage-select w-full border-gray-300 rounded-md text-xs shadow-sm">
+                            <option value="">Pilih Kapal / Voyage</option>
                         </select>
-                    </td>
-                    <td class="px-2 py-2">
-                        <select name="pbm_detail[${pbmRowIndex}][nomor_voyage]" class="pbm-voyage-select w-full border-gray-300 rounded-md text-xs shadow-sm focus:ring-blue-500 focus:border-blue-500">
-                            <option value="">Pilih kapal terlebih dahulu</option>
-                        </select>
+                        <input type="hidden" name="pbm_detail[${pbmRowIndex}][nama_kapal]" class="pbm-kapal-value">
+                        <input type="hidden" name="pbm_detail[${pbmRowIndex}][nomor_voyage]" class="pbm-voyage-value">
                     </td>
                     <td class="px-2 py-2">
                         <input type="text" name="pbm_detail[${pbmRowIndex}][penerima]" value="${initialPenerima}" class="w-full border-gray-300 rounded-md text-xs shadow-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Penerima...">
@@ -3955,30 +3951,33 @@ console.log('Akun COAs data:', akunCoasData);
                     });
                 });
 
-                const kapalEl = row.querySelector('.pbm-kapal-select');
-                const selectEl = row.querySelector('.pbm-voyage-select');
+                const selectEl = row.querySelector('.pbm-kapal-voyage-select');
+                const kapalInput = row.querySelector('.pbm-kapal-value');
+                const voyageInput = row.querySelector('.pbm-voyage-value');
                 const voyages = @json($voyages);
                 const kapals = @json($pbmKapals);
-                // Infer the ship for older invoices only when the voyage identifies one ship.
                 const matches = [...new Set(voyages.filter(v => v.voyage === data.nomor_voyage).map(v => v.nama_kapal).filter(Boolean))];
                 const initialKapal = data.nama_kapal || (matches.length === 1 ? matches[0] : '');
-                if (initialKapal && !kapals.includes(initialKapal)) kapals.push(initialKapal);
-                kapals.forEach(kapal => kapalEl.add(new Option(kapal, kapal)));
-                $(kapalEl).select2({ placeholder: 'Pilih Kapal', allowClear: true, width: '100%' });
-                $(selectEl).select2({ placeholder: 'Voyage (opsional)', allowClear: true, width: '100%' });
-                function updateVoyages(selectedVoyage = '') {
-                    const kapal = kapalEl.value;
-                    selectEl.replaceChildren(new Option('', ''));
-                    const options = [...new Set(voyages.filter(v => v.nama_kapal === kapal).map(v => v.voyage))];
-                    // Keep historical voyage values when opening an existing invoice.
-                    if (selectedVoyage && !options.includes(selectedVoyage)) options.push(selectedVoyage);
-                    options.forEach(voyage => selectEl.add(new Option(voyage, voyage)));
-                    selectEl.disabled = !kapal && !selectedVoyage;
-                    $(selectEl).val(selectedVoyage || '').trigger('change');
+                const initialVoyage = data.nomor_voyage || '';
+                const keys = new Set();
+                function addOption(kapal, voyage) {
+                    const key = JSON.stringify([kapal || '', voyage || '']);
+                    if (keys.has(key)) return;
+                    keys.add(key);
+                    selectEl.add(new Option(`${kapal || 'Kapal belum ditentukan'} - ${voyage || 'Tanpa voyage'}`, key));
                 }
-                $(kapalEl).on('change', () => updateVoyages());
-                $(kapalEl).val(initialKapal).trigger('change');
-                updateVoyages(data.nomor_voyage || '');
+                kapals.forEach(kapal => {
+                    addOption(kapal, '');
+                    voyages.filter(v => v.nama_kapal === kapal).forEach(v => addOption(kapal, v.voyage));
+                });
+                if (initialKapal || initialVoyage) addOption(initialKapal, initialVoyage);
+                $(selectEl).select2({ placeholder: 'Pilih Kapal / Voyage', allowClear: true, width: '100%' });
+                $(selectEl).on('change', function() {
+                    const [kapal, voyage] = this.value ? JSON.parse(this.value) : ['', ''];
+                    kapalInput.value = kapal;
+                    voyageInput.value = voyage;
+                });
+                $(selectEl).val(initialKapal || initialVoyage ? JSON.stringify([initialKapal, initialVoyage]) : '').trigger('change');
 
                 row.querySelector('.remove-pbm-row').addEventListener('click', () => {
                     row.remove();
