@@ -54,6 +54,7 @@ class OvertimeAttendanceService
         $lastStart = [];
         $lastEnd = [];
         $daily = [];
+        $sessions = [];
 
         // End events at the same timestamp cannot cancel one another's start.
         foreach ($events->groupBy('waktu') as $timestamp => $sameTimeEvents) {
@@ -88,11 +89,24 @@ class OvertimeAttendanceService
                     $date = $event->tanggal_kerja_manual ?? substr($hasMatchedStart ? $start : $event->waktu, 0, 10);
 
                     if ($date >= $firstDate && $date <= $lastDate) {
+                        $sessionStart = $hasMatchedStart ? $start : null;
+                        if ($event->tanggal_kerja_manual !== null
+                            && substr($sessionStart ?? '', 0, 10) !== $date) {
+                            $sessionStart = $daily[$employeeId][$date]->waktu_lembur_masuk ?? null;
+                        }
+                        if (($daily[$employeeId][$date]->waktu_lembur_masuk ?? null) !== null
+                            && $sessionStart !== null && $sessionStart < $event->waktu
+                            && Carbon::parse($sessionStart)->gte(Carbon::parse($event->waktu)->subDay())) {
+                            $sessions[$employeeId][$date][$sessionStart] ??= [
+                                'start' => $sessionStart, 'end' => $event->waktu,
+                            ];
+                        }
                         $daily[$employeeId][$date] ??= (object) [
                             'karyawan_id' => $employeeId,
                             'tanggal' => $date,
                             'waktu_lembur_masuk' => null,
                             'waktu_lembur_pulang' => null,
+                            'durasi_menit' => 0,
                         ];
                         if ($daily[$employeeId][$date]->waktu_lembur_pulang === null
                             || $event->waktu > $daily[$employeeId][$date]->waktu_lembur_pulang) {
@@ -128,6 +142,7 @@ class OvertimeAttendanceService
                             'tanggal' => $date,
                             'waktu_lembur_masuk' => null,
                             'waktu_lembur_pulang' => null,
+                            'durasi_menit' => 0,
                         ];
                         if ($daily[$employeeId][$date]->waktu_lembur_masuk === null
                             || $event->waktu < $daily[$employeeId][$date]->waktu_lembur_masuk) {
@@ -135,6 +150,18 @@ class OvertimeAttendanceService
                         }
                     }
                 }
+            }
+        }
+
+        foreach ($sessions as $employeeId => $dates) {
+            foreach ($dates as $date => $pairs) {
+                $day = $daily[$employeeId][$date];
+                $day->waktu_lembur_masuk = min(array_column($pairs, 'start'));
+                $day->waktu_lembur_pulang = max(array_column($pairs, 'end'));
+                $day->durasi_menit = array_sum(array_map(
+                    fn ($pair) => Carbon::parse($pair['start'])->diffInMinutes(Carbon::parse($pair['end'])),
+                    array_values($pairs)
+                ));
             }
         }
 

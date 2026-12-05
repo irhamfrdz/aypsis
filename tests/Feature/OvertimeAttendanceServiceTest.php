@@ -101,6 +101,26 @@ class OvertimeAttendanceServiceTest extends TestCase
         $this->assertSame('2026-10-20 06:30:00', $days['2026-10-20']->waktu_lembur_pulang);
     }
 
+    public function test_duration_sums_completed_sessions_without_counting_gaps_or_stale_starts(): void
+    {
+        $this->log(1, '101', 'lembur masuk', '2026-12-01 00:00:00');
+        $this->log(1, '101', 'lembur pulang', '2026-12-01 06:00:00');
+        $this->log(1, '101', 'lembur masuk', '2026-12-01 18:00:00');
+        $this->log(1, '101', 'lembur pulang', '2026-12-02 00:00:00');
+        $this->log(1, '101', 'lembur masuk', '2026-12-02 00:00:00');
+        $this->log(1, '101', 'lembur masuk', '2026-12-02 18:00:00');
+        $this->log(1, '101', 'lembur pulang', '2026-12-03 00:00:00');
+        $employee = new Karyawan(['nik' => '101']);
+        $employee->id = 1;
+        $days = app(OvertimeAttendanceService::class)->dailyForEmployees(
+            collect([$employee]), Carbon::parse('2026-12-01'), Carbon::parse('2026-12-02')
+        )->get(1)->keyBy('tanggal');
+
+        $this->assertEquals(720, $days['2026-12-01']->durasi_menit);
+        $this->assertEquals(360, $days['2026-12-02']->durasi_menit);
+        $this->assertSame('2026-12-02 18:00:00', $days['2026-12-02']->waktu_lembur_masuk);
+    }
+
     private function log(?int $employeeId, string $nik, string $type, string $time): void
     {
         DB::table('absensis')->insert([

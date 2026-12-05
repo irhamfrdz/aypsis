@@ -88,6 +88,36 @@ class PerhitunganLemburMidnightTest extends TestCase
         ];
     }
 
+    public function test_midnight_sessions_ignore_unpaired_checkout_and_pay_six_hours_per_day(): void
+    {
+        DB::table('karyawans')->insert(['id' => 1, 'nik' => '101', 'nama_lengkap' => 'CASMADI', 'grup' => json_encode(['LEMBUR:PELABUHAN 1'])]);
+        DB::table('master_uang_lemburs')->insert(['id' => 1, 'group' => 'LEMBUR', 'sub_group' => 'PELABUHAN 1']);
+        DB::table('uang_lembur_rules')->insert([
+            'uang_lembur_id' => 1, 'tipe_hari' => 'Hari Biasa', 'jam_mulai' => '18:00:00',
+            'jam_selesai' => '08:00:00', 'satuan' => 'Jam', 'nominal' => 5000,
+        ]);
+        foreach (['2026-12-01', '2026-12-02'] as $date) {
+            DB::table('absensis')->insert([
+                ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur masuk', 'waktu' => $date.' 00:00:00'],
+                ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur pulang', 'waktu' => $date.' 06:00:00'],
+                ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur pulang', 'waktu' => $date.' 23:59:00'],
+            ]);
+        }
+
+        $view = app(PerhitunganLemburController::class)->index(Request::create('/', 'GET', ['start_date' => '2026-12-01', 'end_date' => '2026-12-02']));
+        $details = collect($view->getData()['rekapData'])->first()['detail'];
+        $this->assertCount(2, $details);
+        foreach ($details as $detail) {
+            $this->assertEquals(6, $detail['durasi_jam']);
+            $this->assertEquals(30000, $detail['nominal']);
+            $this->assertSame('00:00:00', $detail['jam_masuk']);
+            $this->assertSame('06:00:00', $detail['jam_pulang']);
+        }
+        $pranota = PerhitunganLemburController::calculateAttendanceForKaryawans([1], '2026-12-01', '2026-12-02')[1];
+        $this->assertEquals(12, $pranota['total_jam']);
+        $this->assertEquals(60000, $pranota['nominal_lembur']);
+    }
+
     public function test_daily_night_package_stays_fifty_thousand_when_checkout_extends_to_nine(): void
     {
         DB::table('karyawans')->insert(['id' => 1, 'nik' => '101', 'nama_lengkap' => 'PIRMAN ARIANSYAH', 'grup' => json_encode(['LEMBUR:PELABUHAN'])]);
