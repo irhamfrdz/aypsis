@@ -84,7 +84,7 @@ class OvertimeAttendanceService
                     $start = $lastStart[$employeeId] ?? null;
                     $hasMatchedStart = $start !== null
                         && $start < $event->waktu
-                        && (! isset($lastEnd[$employeeId]) || $lastEnd[$employeeId] < $start)
+                        && (! isset($lastEnd[$employeeId]) || $lastEnd[$employeeId] <= $start)
                         && Carbon::parse($start)->gte(Carbon::parse($event->waktu)->subDay());
                     $date = $event->tanggal_kerja_manual ?? substr($hasMatchedStart ? $start : $event->waktu, 0, 10);
 

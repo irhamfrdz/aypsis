@@ -103,6 +103,11 @@ class PerhitunganLemburMidnightTest extends TestCase
                 ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur pulang', 'waktu' => $date.' 23:59:00'],
             ]);
         }
+        // The prior night ends exactly when the midnight session starts.
+        DB::table('absensis')->insert([
+            ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur masuk', 'waktu' => '2026-11-30 18:00:00'],
+            ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur pulang', 'waktu' => '2026-12-01 00:00:00'],
+        ]);
 
         $view = app(PerhitunganLemburController::class)->index(Request::create('/', 'GET', ['start_date' => '2026-12-01', 'end_date' => '2026-12-02']));
         $details = collect($view->getData()['rekapData'])->first()['detail'];

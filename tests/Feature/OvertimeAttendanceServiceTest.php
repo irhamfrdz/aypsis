@@ -77,9 +77,9 @@ class OvertimeAttendanceServiceTest extends TestCase
 
         $this->assertNull($daily->get(1)->first()->waktu_lembur_masuk);
         $this->assertSame('2026-10-17 01:00:00', $daily->get(1)->first()->waktu_lembur_pulang);
-        $this->assertSame('2026-10-17 23:00:00', $daily->get(1)[1]->waktu_lembur_pulang);
-        $this->assertNull($daily->get(1)[2]->waktu_lembur_masuk);
-        $this->assertSame('2026-10-18 01:00:00', $daily->get(1)[2]->waktu_lembur_pulang);
+        $this->assertCount(2, $daily->get(1));
+        $this->assertSame('2026-10-18 01:00:00', $daily->get(1)[1]->waktu_lembur_pulang);
+        $this->assertEquals(120, $daily->get(1)[1]->durasi_menit);
     }
 
     public function test_manual_end_does_not_move_to_or_close_the_overlapping_midnight_session(): void
