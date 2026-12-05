@@ -180,7 +180,7 @@ class AttendancePicApprovalTest extends TestCase
         $this->getJson('/master/api/admin/pending-attendance')->assertJsonCount(1)->assertJsonPath('0.id', 3);
     }
 
-    public function test_hrd_can_see_all_permission_requests_while_processing_stays_with_pic(): void
+    public function test_hrd_can_process_all_permission_requests_with_pending_status_guard(): void
     {
         $this->createPermissionSchema();
         DB::table('karyawans')->where('id', 1)->update(['pekerjaan' => ' hrd ']);
@@ -189,7 +189,11 @@ class AttendancePicApprovalTest extends TestCase
         $response = $this->getJson('/master/api/admin/pending-permissions')->assertOk()->assertJsonCount(9);
         $this->assertContains('Pulang Cepat', array_column($response->json(), 'jenis_izin'));
         $this->assertSame([3, 4, 5], array_values(array_unique(array_column($response->json(), 'karyawan_id'))));
-        $this->postJson('/master/api/admin/permissions/reject', ['permission_id' => 4, 'tabel_sumber' => 'permohonan_izins'])->assertForbidden();
+        $this->postJson('/master/api/admin/permissions/reject', ['permission_id' => 4, 'tabel_sumber' => 'permohonan_izins'])->assertOk();
+        $this->assertSame('REJECTED', DB::table('permohonan_izins')->where('id', 4)->value('status'));
+        $this->postJson('/master/api/admin/permissions/approve', ['permission_id' => 5, 'tabel_sumber' => 'cutis'])->assertOk();
+        $this->postJson('/master/api/admin/permissions/approve', ['permission_id' => 5, 'tabel_sumber' => 'cutis'])->assertConflict();
+        $this->postJson('/master/api/admin/permissions/reject', ['permission_id' => 5, 'tabel_sumber' => 'persetujuan_absensi_lupas'])->assertOk();
         $record = \App\Services\AttendanceApprovalAccess::authorizePermission(auth()->user(), 'permohonan_izins', 4, false);
         $this->assertEquals(4, $record->id);
         foreach (\App\Services\AttendanceApprovalAccess::PERMISSION_TABLES as $name) {

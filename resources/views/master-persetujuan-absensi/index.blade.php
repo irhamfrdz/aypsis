@@ -537,13 +537,14 @@
             const response = await fetch(`${API_BASE_URL}/master/api/attendance/approve`, {
                 method: 'POST',
                 headers: {
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 },
                 body: formData
             });
             const resData = await response.json();
             
-            if (!response.ok) throw new Error(resData.error || 'Gagal menyetujui.');
+            if (!response.ok) throw new Error(resData.error || resData.message || 'Gagal menyetujui.');
 
             showToast('✅', 'Absensi berhasil disetujui.', 'emerald');
             removeCardFromUI(`card-${id}`);
@@ -566,13 +567,14 @@
             const response = await fetch(`${API_BASE_URL}/master/api/attendance/reject`, {
                 method: 'POST',
                 headers: {
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 },
                 body: formData
             });
             const resData = await response.json();
             
-            if (!response.ok) throw new Error(resData.error || 'Gagal menolak.');
+            if (!response.ok) throw new Error(resData.error || resData.message || 'Gagal menolak.');
 
             showToast('✖', 'Absensi berhasil ditolak.', 'rose');
             removeCardFromUI(`card-${id}`);
@@ -595,13 +597,14 @@
             const response = await fetch(`${API_BASE_URL}/master/api/admin/permissions/approve`, {
                 method: 'POST',
                 headers: {
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 },
                 body: formData
             });
             const resData = await response.json();
             
-            if (!response.ok) throw new Error(resData.error || 'Gagal menyetujui.');
+            if (!response.ok) throw new Error(resData.error || resData.message || 'Gagal menyetujui.');
 
             showToast('✅', 'Permohonan izin berhasil disetujui.', 'emerald');
             removeCardFromUI(`card-${tabel_sumber}-${id}`);
@@ -625,13 +628,14 @@
             const response = await fetch(`${API_BASE_URL}/master/api/admin/permissions/reject`, {
                 method: 'POST',
                 headers: {
+                    'Accept': 'application/json',
                     'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
                 },
                 body: formData
             });
             const resData = await response.json();
             
-            if (!response.ok) throw new Error(resData.error || 'Gagal menolak.');
+            if (!response.ok) throw new Error(resData.error || resData.message || 'Gagal menolak.');
 
             showToast('✖', 'Permohonan izin ditolak.', 'rose');
             removeCardFromUI(`card-${tabel_sumber}-${id}`);
