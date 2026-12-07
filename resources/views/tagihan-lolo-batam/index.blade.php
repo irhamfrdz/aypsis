@@ -169,7 +169,7 @@
                     <span class="w-8 h-8 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0" id="selectedCountBadge">0</span>
                     <div>
                         <p class="text-sm font-bold text-indigo-900"><span id="selectedCountText">0</span> Kontainer LOLO dipilih</p>
-                        <p class="text-xs text-indigo-700">Buat satu pranota tagihan LOLO gabungan dari kontainer yang dipilih.</p>
+                        <p class="text-xs text-indigo-700">Pilihan mencakup semua halaman sesuai filter aktif. Buat satu pranota dari kontainer yang dipilih.</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -189,7 +189,7 @@
                         <thead class="bg-gray-50/75">
                             <tr>
                                 <th class="px-4 py-3.5 text-center w-10">
-                                    <input type="checkbox" id="selectAllContainers" onchange="toggleSelectAllContainers(this)" class="rounded text-indigo-600 focus:ring-indigo-500">
+                                    <input type="checkbox" id="selectAllContainers" aria-label="Pilih semua kontainer sesuai filter di semua halaman" onchange="toggleSelectAllContainers(this)" class="rounded text-indigo-600 focus:ring-indigo-500">
                                 </th>
                                 <th class="px-4 py-3.5 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">No. Surat Jalan / Transaksi</th>
                                 <th class="px-4 py-3.5 text-left text-xs font-bold text-gray-600 uppercase tracking-wider">Tanggal</th>
@@ -489,6 +489,33 @@
 
 @push('scripts')
 <script>
+    const filteredContainers = {{ \Illuminate\Support\Js::from($selectableContainers) }};
+    const containersByKey = new Map(filteredContainers.map(item => [`${item.sumber}_${item.id}`, item]));
+    const selectionFilters = new URLSearchParams(window.location.search);
+    ['kontainer_page', 'faktur_page'].forEach(key => selectionFilters.delete(key));
+    selectionFilters.sort();
+    const selectionStorageKey = 'lolo-batam-selection';
+    const selectionScope = selectionFilters.toString();
+    let selectedContainerKeys = new Set();
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(selectionStorageKey) || 'null');
+        if (saved?.scope === selectionScope && Array.isArray(saved.keys)) {
+            selectedContainerKeys = new Set(saved.keys.filter(key => containersByKey.has(key)));
+        }
+    } catch (_) { /* Selection still works when browser storage is unavailable. */ }
+
+    function persistContainerSelection() {
+        try {
+            sessionStorage.setItem(selectionStorageKey, JSON.stringify({scope: selectionScope, keys: [...selectedContainerKeys]}));
+        } catch (_) {}
+    }
+
+    function syncContainerCheckboxes() {
+        document.querySelectorAll('.container-checkbox').forEach(cb => {
+            cb.checked = selectedContainerKeys.has(cb.value);
+        });
+    }
+
     function toggleRowOperator(sumber, id, tipe) {
         const aypBox = document.getElementById(`row_operator_ayp_${sumber}_${id}`);
         const vendorBox = document.getElementById(`row_operator_vendor_${sumber}_${id}`);
@@ -528,6 +555,12 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(Object.values(data.errors || {}).flat()[0] || data.message || 'Gagal menyimpan operator.');
+            const item = containersByKey.get(`${sumber}_${id}`);
+            if (item) {
+                item.tipe_operator = tipe;
+                item.operator_karyawan_id = tipe === 'AYP' ? karyawanId : null;
+                item.operator = tipe === 'AYP' ? row.querySelector('select').selectedOptions[0].text : vendorName;
+            }
             status.textContent = 'Operator tersimpan.';
             status.className = 'operator-save-status text-xs text-green-600';
         } catch (error) {
@@ -540,14 +573,24 @@
     }
 
     function toggleSelectAllContainers(masterCheckbox) {
-        const checkboxes = document.querySelectorAll('.container-checkbox');
-        checkboxes.forEach(cb => cb.checked = masterCheckbox.checked);
+        selectedContainerKeys = new Set(masterCheckbox.checked ? containersByKey.keys() : []);
+        syncContainerCheckboxes();
         updateContainerSelection();
     }
 
     function updateContainerSelection() {
-        const selected = document.querySelectorAll('.container-checkbox:checked');
-        const count = selected.length;
+        document.querySelectorAll('.container-checkbox').forEach(cb => {
+            if (cb.checked) selectedContainerKeys.add(cb.value);
+            else selectedContainerKeys.delete(cb.value);
+        });
+        persistContainerSelection();
+        const count = selectedContainerKeys.size;
+        const master = document.getElementById('selectAllContainers');
+        if (master) {
+            master.checked = count > 0 && count === containersByKey.size;
+            master.indeterminate = count > 0 && count < containersByKey.size;
+            master.disabled = containersByKey.size === 0;
+        }
         const banner = document.getElementById('selectionBanner');
         const badge = document.getElementById('selectedCountBadge');
         const text = document.getElementById('selectedCountText');
@@ -564,6 +607,7 @@
     }
 
     function clearAllSelections() {
+        selectedContainerKeys.clear();
         const checkboxes = document.querySelectorAll('.container-checkbox');
         checkboxes.forEach(cb => cb.checked = false);
         const master = document.getElementById('selectAllContainers');
@@ -627,7 +671,19 @@
     }
 
     function openCreatePranotaModal() {
-        const selectedCheckboxes = document.querySelectorAll('.container-checkbox:checked');
+        const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[char]));
+        const selectedCheckboxes = [...selectedContainerKeys].map(key => {
+            const item = containersByKey.get(key);
+            const attributes = {
+                'data-sumber': item.sumber, 'data-id': item.id,
+                'data-tanggal-lolo': item.tanggal?.slice(0, 10) || '',
+                'data-sj': item.nomor_surat_jalan || '-', 'data-no-kontainer': item.no_kontainer || '-',
+                'data-size': item.size || '20', 'data-tipe': item.tipe_kontainer || 'FULL',
+                'data-kapal': item.kapal === '-' ? '' : item.kapal,
+                'data-voyage': item.voyage === '-' ? '' : item.voyage, 'data-tarif': item.total_tarif || 0,
+            };
+            return {item, getAttribute: name => escapeHtml(attributes[name])};
+        });
         if (selectedCheckboxes.length === 0) {
             alert('Silakan pilih minimal satu kontainer terlebih dahulu.');
             return;
@@ -663,7 +719,7 @@
 
             // Get row operator info
             const rowOpTipeRadio = document.querySelector(`input[name="operators[${sumber}][${id}][tipe]"]:checked`);
-            const opTipe = rowOpTipeRadio ? rowOpTipeRadio.value : 'AYP';
+            const opTipe = rowOpTipeRadio ? rowOpTipeRadio.value : (cb.item.tipe_operator || 'AYP');
             
             let opKaryawanId = '';
             let opKaryawanName = '';
@@ -676,9 +732,13 @@
                 const sel = document.querySelector(`select[name="operators[${sumber}][${id}][karyawan_id]"]`);
                 if (sel && sel.value) {
                     opKaryawanId = sel.value;
-                    opKaryawanName = sel.options[sel.selectedIndex].text;
+                    opKaryawanName = escapeHtml(sel.options[sel.selectedIndex].text);
                     itemOperatorName = opKaryawanName;
                     opDisplayText = `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200"><i class="fas fa-user-tie mr-1 text-blue-500"></i> ${opKaryawanName}</span>`;
+                } else if (cb.item.operator_karyawan_id) {
+                    opKaryawanId = cb.item.operator_karyawan_id;
+                    itemOperatorName = escapeHtml(cb.item.operator || 'Operator AYP');
+                    opDisplayText = `<span class="text-xs text-blue-700">${itemOperatorName}</span>`;
                 } else {
                     itemOperatorName = 'Operator AYP';
                     opDisplayText = `<span class="text-xs text-gray-500 font-medium">Operator AYP</span>`;
@@ -686,7 +746,7 @@
             } else {
                 hasVendor = true;
                 const inp = document.querySelector(`input[name="operators[${sumber}][${id}][vendor_nama]"]`);
-                opVendorName = inp ? inp.value.trim() : '';
+                opVendorName = inp ? escapeHtml(inp.value.trim()) : escapeHtml(cb.item.operator || '');
                 itemOperatorName = opVendorName || 'Vendor';
                 opDisplayText = `<span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200"><i class="fas fa-building mr-1 text-purple-500"></i> ${itemOperatorName}</span>`;
             }
@@ -773,6 +833,31 @@
     function closeCreatePranotaModal() {
         document.getElementById('createPranotaModal').classList.add('hidden');
         document.body.classList.remove('overflow-hidden');
+    }
+
+    function initializeContainerSelection() {
+        syncContainerCheckboxes();
+        if (document.getElementById('selectionBanner')) updateContainerSelection();
+        document.getElementById('modalPranotaForm')?.addEventListener('formdata', event => {
+            const items = [];
+            const itemKeys = [];
+            for (const [key, value] of event.formData.entries()) {
+                const match = key.match(/^items\[(\d+)\]\[([^\]]+)\](\[\])?$/);
+                if (!match) continue;
+                const [, index, field, array] = match;
+                items[index] ??= {};
+                if (array) (items[index][field] ??= []).push(value);
+                else items[index][field] = value;
+                itemKeys.push(key);
+            }
+            itemKeys.forEach(key => event.formData.delete(key));
+            event.formData.set('items_json', JSON.stringify(items));
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializeContainerSelection);
+    } else {
+        initializeContainerSelection();
     }
 </script>
 @endpush

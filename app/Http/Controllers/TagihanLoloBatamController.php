@@ -329,6 +329,15 @@ class TagihanLoloBatamController extends Controller
         $countBelumDitagihKontainer = $unbilledBongkaranCount + $unbilledLangsirCount;
         $countSudahDitagihKontainer = $totalKontainerLoloCount - $countBelumDitagihKontainer;
 
+        // Keep all eligible filtered rows available for selection across pages.
+        $selectableContainers = $containers->reject(fn ($item) => $item->is_billed)
+            ->map(function ($item) {
+                $selectable = clone $item;
+                $selectable->tanggal = $item->tanggal?->format('Y-m-d');
+
+                return $selectable;
+            })->values();
+
         // Paginate containers collection
         $perPage = 20;
         $currentPage = LengthAwarePaginator::resolveCurrentPage('kontainer_page');
@@ -369,6 +378,7 @@ class TagihanLoloBatamController extends Controller
         return view('tagihan-lolo-batam.index', compact(
             'activeTab',
             'pendingContainers',
+            'selectableContainers',
             'tagihans',
             'search',
             'statusPembayaran',
@@ -618,6 +628,11 @@ class TagihanLoloBatamController extends Controller
 
     public function store(Request $request)
     {
+        // A single JSON field avoids PHP max_input_vars truncation for bulk selections.
+        if ($request->has('items_json')) {
+            $request->validate(['items_json' => 'required|json']);
+            $request->merge(['items' => json_decode($request->input('items_json'), true)]);
+        }
         $validator = Validator::make($request->all(), [
             'nomor_tagihan' => 'required|string|unique:tagihan_lolo_batams,nomor_tagihan',
             'tanggal_tagihan' => 'required|date',

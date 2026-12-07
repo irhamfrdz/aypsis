@@ -285,6 +285,42 @@ class TagihanLoloBatamCompleteTest extends TestCase
         $this->assertEqualsCanonicalizing(['SJ-2026-10-01', 'SJ-2026-10-31'], $rows->pluck('nomor_surat_jalan')->all());
     }
 
+    public function test_bulk_selection_contains_all_filtered_pages_and_excludes_billed_rows(): void
+    {
+        $ids = [];
+        for ($i = 0; $i < 23; $i++) {
+            $ids[] = SuratJalanBongkaranBatam::create([
+                'nomor_surat_jalan' => 'BULK-'.$i,
+                'no_kontainer' => 'BULK-'.$i,
+                'tanggal_surat_jalan' => $i === 22 ? '2026-11-27' : ($i === 0 ? '2026-10-25' : '2026-11-26'),
+                'menggunakan_lolo' => true,
+            ])->id;
+        }
+        $pranota = TagihanLoloBatam::create([
+            'nomor_tagihan' => 'BULK-BILLED', 'tanggal_tagihan' => '2026-11-26',
+            'status_pembayaran' => 'Belum Lunas', 'total_tagihan' => 100,
+        ]);
+        TagihanLoloBatamItem::create([
+            'tagihan_lolo_batam_id' => $pranota->id,
+            'surat_jalan_bongkaran_id' => $ids[21], 'sumber_data' => 'bongkaran',
+            'nomor_kontainer' => 'BULK-21', 'tarif' => 100, 'jumlah' => 1, 'total' => 100,
+        ]);
+        foreach ([1, 2] as $page) {
+            $response = $this->get(route('tagihan-lolo-batam.index', [
+                'tab' => 'kontainer', 'start_date' => '2026-10-25', 'end_date' => '2026-11-26',
+                'kontainer_page' => $page,
+            ]));
+            $response->assertOk()->assertViewHas('selectableContainers', function ($rows) use ($ids) {
+                $this->assertCount(21, $rows);
+                $this->assertEqualsCanonicalizing(array_slice($ids, 0, 21), $rows->pluck('id')->all());
+                $this->assertContains('2026-10-25', $rows->pluck('tanggal')->all());
+                $this->assertContains('2026-11-26', $rows->pluck('tanggal')->all());
+
+                return true;
+            });
+        }
+    }
+
     public function test_master_pricelist_lolo_batam_crud()
     {
         // 1. Index
@@ -410,7 +446,11 @@ class TagihanLoloBatamCompleteTest extends TestCase
             ],
         ];
 
-        $storeResponse = $this->post(route('tagihan-lolo-batam.store'), $postData);
+        $bulkPostData = $postData;
+        $bulkPostData['items_json'] = json_encode($bulkPostData['items']);
+        unset($bulkPostData['items']);
+        $storeResponse = $this->post(route('tagihan-lolo-batam.store'), $bulkPostData);
+        $storeResponse->assertSessionHasNoErrors();
         $this->assertDatabaseHas('tagihan_lolo_batams', [
             'nomor_tagihan' => 'TLB-20261001-0001',
             'total_tagihan' => 800000,
