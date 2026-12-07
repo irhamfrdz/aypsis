@@ -2295,16 +2295,6 @@
                                 <td><input type="checkbox" name="permissions[audit-log][export]" value="1" class="permission-checkbox"></td>
                             </tr>
 
-                            <tr class="module-row" data-module="rekap-kendaraan">
-                                <td class="module-header"><span>Rekap Kendaraan (Aktiva)</span></td>
-                                <td><input type="checkbox" name="permissions[rekap-kendaraan][view]" value="1" class="permission-checkbox" @checked(old('permissions.rekap-kendaraan.view'))></td>
-                                <td class="empty-cell"></td>
-                                <td class="empty-cell"></td>
-                                <td class="empty-cell"></td>
-                                <td class="empty-cell"></td>
-                                <td class="empty-cell"></td>
-                                <td class="empty-cell"></td>
-                            </tr>
                         </tbody>
                     </table>
                 </div>

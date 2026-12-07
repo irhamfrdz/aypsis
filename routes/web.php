@@ -1239,12 +1239,6 @@ Route::middleware([
     */
 
     Route::view('rekap', 'rekap.index')->name('rekap.index');
-    Route::get('rekap-kendaraan', [\App\Http\Controllers\RekapKendaraanController::class, 'index'])
-        ->name('rekap-kendaraan.index')
-        ->middleware('can:rekap-kendaraan-view');
-    Route::get('rekap-kendaraan/{mobil}/bbm', [\App\Http\Controllers\RekapKendaraanController::class, 'bbm'])
-        ->name('rekap-kendaraan.bbm')
-        ->middleware('can:rekap-kendaraan-view');
 
     Route::prefix('master')->name('master.')->group(function () {
 

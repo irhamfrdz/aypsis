@@ -249,7 +249,49 @@ class MobilController extends Controller
             }
         }
 
-        return view('master-mobil.show', compact('mobil'));
+        request()->validate([
+            'tire_component' => 'nullable|in:ban_all,ban,ban_dalam,ban_perut,velg_all,ring_velg,velg_8,velg_10',
+            'tire_start_date' => 'nullable|date_format:Y-m-d',
+            'tire_end_date' => ['nullable', 'date_format:Y-m-d', ...(request()->filled('tire_start_date') ? ['after_or_equal:tire_start_date'] : [])],
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date' => ['nullable', 'date_format:Y-m-d', ...(request()->filled('start_date') ? ['after_or_equal:start_date'] : [])],
+        ]);
+        $bbmQuery = $mobil->biayaBensin();
+        if (request()->filled('start_date')) {
+            $bbmQuery->whereDate('tanggal', '>=', request('start_date'));
+        }
+        if (request()->filled('end_date')) {
+            $bbmQuery->whereDate('tanggal', '<=', request('end_date'));
+        }
+        $bbmSummary = (clone $bbmQuery)->selectRaw('COUNT(*) as total_transaksi, COALESCE(SUM(liter), 0) as total_liter, COALESCE(SUM(biaya), 0) as total_biaya')->first();
+        $bbmItems = $bbmQuery->with('supir')->orderByDesc('tanggal')->orderByDesc('id')
+            ->paginate(20, ['*'], 'bbm_page')->appends(array_merge(request()->only(['start_date', 'end_date']), ['tab' => 'bbm']));
+
+        $tireQuery = DB::table('pemakaian_ban')->where('mobil_id', $mobil->id)
+            ->whereNull('deleted_at')
+            ->whereIn('jenis_komponen', ['ban', 'ban_dalam', 'ban_perut', 'ring_velg', 'velg']);
+        $component = request('tire_component');
+        if ($component === 'ban_all') {
+            $tireQuery->whereIn('jenis_komponen', ['ban', 'ban_dalam', 'ban_perut']);
+        } elseif ($component === 'velg_all') {
+            $tireQuery->whereIn('jenis_komponen', ['ring_velg', 'velg']);
+        } elseif (in_array($component, ['velg_8', 'velg_10'], true)) {
+            $tireQuery->where('jenis_komponen', 'velg')->whereRaw('TRIM(ukuran) = ?', [$component === 'velg_8' ? '8' : '10']);
+        } elseif ($component) {
+            $tireQuery->where('jenis_komponen', $component);
+        }
+        if (request()->filled('tire_start_date')) {
+            $tireQuery->whereDate('tanggal_digunakan', '>=', request('tire_start_date'));
+        }
+        if (request()->filled('tire_end_date')) {
+            $tireQuery->whereDate('tanggal_digunakan', '<=', request('tire_end_date'));
+        }
+        $tireSummary = (clone $tireQuery)->selectRaw("COUNT(*) as total_transaksi, COALESCE(SUM(CASE WHEN jenis_komponen IN ('ban', 'ban_dalam', 'ban_perut') THEN qty ELSE 0 END), 0) as total_ban, COALESCE(SUM(CASE WHEN jenis_komponen IN ('ring_velg', 'velg') THEN qty ELSE 0 END), 0) as total_velg")->first();
+        $tireItems = $tireQuery->orderByDesc('tanggal_digunakan')->orderByDesc('id')
+            ->paginate(20, ['*'], 'tire_page')
+            ->appends(array_merge(request()->only(['tire_start_date', 'tire_end_date', 'tire_component']), ['tab' => 'ban']));
+
+        return view('master-mobil.show', compact('mobil', 'bbmSummary', 'bbmItems', 'tireSummary', 'tireItems'));
     }
 
     /**

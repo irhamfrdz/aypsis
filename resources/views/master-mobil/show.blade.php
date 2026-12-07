@@ -49,6 +49,12 @@
         </div>
     </div>
 
+    <div class="mobil-detail-tabs" role="tablist" aria-label="Detail kendaraan">
+        <button type="button" id="mobil-info-tab" role="tab" aria-controls="mobil-info-panel" aria-selected="{{ in_array(request('tab'), ['bbm', 'ban']) ? 'false' : 'true' }}" tabindex="{{ in_array(request('tab'), ['bbm', 'ban']) ? '-1' : '0' }}"><i class="fas fa-truck mr-2" aria-hidden="true"></i>Informasi Mobil</button>
+        <button type="button" id="mobil-bbm-tab" role="tab" aria-controls="mobil-bbm-panel" aria-selected="{{ request('tab') === 'bbm' ? 'true' : 'false' }}" tabindex="{{ request('tab') === 'bbm' ? '0' : '-1' }}"><i class="fas fa-gas-pump mr-2" aria-hidden="true"></i>BBM <span>{{ number_format($bbmSummary->total_transaksi, 0, ',', '.') }}</span></button>
+        <button type="button" id="mobil-tire-tab" role="tab" aria-controls="mobil-tire-panel" aria-selected="{{ request('tab') === 'ban' ? 'true' : 'false' }}" tabindex="{{ request('tab') === 'ban' ? '0' : '-1' }}"><i class="fas fa-circle mr-2" aria-hidden="true"></i>Ban &amp; Velg <span>{{ number_format($tireSummary->total_transaksi, 0, ',', '.') }}</span></button>
+    </div>
+    <section id="mobil-info-panel" role="tabpanel" aria-labelledby="mobil-info-tab" @if(in_array(request('tab'), ['bbm', 'ban'])) hidden @endif>
     <!-- Status Badge -->
     <div class="mb-4">
         @if($mobil->nomor_polisi && $mobil->no_kir)
@@ -487,9 +493,51 @@
             </div>
         </div>
     </div>
+    </section>
+    <section id="mobil-bbm-panel" role="tabpanel" aria-labelledby="mobil-bbm-tab" @if(request('tab') !== 'bbm') hidden @endif>
+        @include('master-mobil._bbm')
+    </section>
+    <section id="mobil-tire-panel" role="tabpanel" aria-labelledby="mobil-tire-tab" @if(request('tab') !== 'ban') hidden @endif>
+        @include('master-mobil._tires')
+    </section>
 </div>
 
 <!-- Include Audit Log Modal -->
 @include('components.audit-log-modal')
 
 @endsection
+
+@push('styles')
+<style>
+    .mobil-detail-tabs { display: flex; gap: 6px; border-bottom: 1px solid #e2e8f0; margin: 20px 0; overflow-x: auto; }
+    .mobil-detail-tabs button { padding: 13px 16px; border-bottom: 3px solid transparent; color: #64748b; font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .mobil-detail-tabs button[aria-selected="true"] { color: #2563eb; border-color: #2563eb; background: #eff6ff; }
+    .mobil-detail-tabs button:focus-visible { outline: 2px solid #2563eb; outline-offset: -3px; }
+    .mobil-detail-tabs span { margin-left: 6px; padding: 2px 7px; border-radius: 10px; background: #e2e8f0; font-size: 10px; }
+</style>
+@endpush
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const tabs = [...document.querySelectorAll('.mobil-detail-tabs [role="tab"]')];
+    function activate(tab) {
+        tabs.forEach(item => {
+            const selected = item === tab;
+            item.setAttribute('aria-selected', String(selected));
+            item.tabIndex = selected ? 0 : -1;
+            document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
+        });
+    }
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => activate(tab));
+        tab.addEventListener('keydown', event => {
+            if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+            activate(tabs[next]);
+            tabs[next].focus();
+        });
+    });
+});
+</script>
+@endpush
