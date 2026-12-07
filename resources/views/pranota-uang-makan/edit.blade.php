@@ -102,6 +102,21 @@
             </div>
         </div>
 
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
+            <p class="text-sm font-semibold text-slate-800 mb-3">Periode Absensi</p>
+            <p class="text-xs text-slate-500 mb-3">Pilih periode asli pranota sebelum menambah karyawan atau melakukan refresh absensi.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label for="attendance-start-date" class="block text-xs text-slate-600 mb-1">Tanggal Dari</label>
+                    <input type="date" id="attendance-start-date" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" aria-label="Tanggal awal absensi">
+                </div>
+                <div>
+                    <label for="attendance-end-date" class="block text-xs text-slate-600 mb-1">Tanggal Sampai</label>
+                    <input type="date" id="attendance-end-date" class="border border-slate-300 rounded-lg px-3 py-2 text-sm" aria-label="Tanggal akhir absensi">
+                </div>
+            </div>
+        </div>
+
         <!-- Details Card -->
         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden mb-6">
             <div class="px-6 py-4 border-b border-slate-200 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -464,6 +479,8 @@
      * REFRESH DATA ABSENSI DARI DATABASE ABSENSI TERKINI
      */
     async function refreshAbsensiData() {
+        const period = getAttendancePeriod();
+        if (!period) return;
         const btn = document.getElementById('btn-refresh-absensi');
         const icon = document.getElementById('refresh-icon');
         const text = document.getElementById('refresh-text');
@@ -504,6 +521,7 @@
                     'Accept': 'application/json'
                 },
                 body: JSON.stringify({
+                    ...period,
                     tanggal_pranota: tanggalPranota,
                     row_items: rowItems
                 })
@@ -661,7 +679,22 @@
         if (modal) modal.classList.add('hidden');
     }
 
-    function selectKaryawan(el) {
+    function getAttendancePeriod() {
+        const start = document.getElementById('attendance-start-date');
+        const end = document.getElementById('attendance-end-date');
+        if (!start.value || !end.value || end.value < start.value) {
+            alert('Pilih tanggal awal dan akhir sesuai periode asli pranota. Tanggal akhir harus sama atau setelah tanggal awal.');
+            start.focus();
+            return null;
+        }
+        return { start_date: start.value, end_date: end.value };
+    }
+
+    let addingKaryawan = false;
+    async function selectKaryawan(el) {
+        if (addingKaryawan) return;
+        const period = getAttendancePeriod();
+        if (!period) return;
         const key = el.dataset.key;
         const type = el.dataset.type;
         const id = el.dataset.id;
@@ -669,7 +702,31 @@
         const nik = el.dataset.nik;
         const label = el.dataset.label;
         const penempatan = el.dataset.penempatan;
-        const nominal = parseFloat(el.dataset.nominal) || 0;
+        let calculated;
+        addingKaryawan = true;
+        try {
+            const response = await fetch("{{ route('pranota-uang-makan.refresh-absensi', $pranota->id) }}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({ ...period, row_items: [{ key, kehadiran: '', nominal_awal: 0 }] })
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success || !result.data?.[key]) {
+                throw new Error(result.message || 'Gagal menghitung uang makan karyawan.');
+            }
+            calculated = result.data[key];
+        } catch (error) {
+            alert(error.message || 'Gagal menghitung uang makan karyawan. Silakan coba kembali.');
+            return;
+        } finally {
+            addingKaryawan = false;
+        }
+        if (Array.from(document.querySelectorAll('#details-body tr.item-row')).some(row => row.dataset.key === key)) return;
+        const nominal = Number(calculated.nominal_awal) || 0;
 
         // Create new table row
         const tbody = document.getElementById('details-body');
@@ -712,7 +769,7 @@
 
             <td class="px-4 py-3 text-center">
                 <input type="text" name="karyawans[${key}][kehadiran]" 
-                       value="" 
+                       value="${calculated.kehadiran}"
                        class="w-full text-center px-2 py-1 text-xs border border-slate-300 rounded-md focus:ring-1 focus:ring-blue-500 focus:border-blue-500" 
                        placeholder="Kehadiran">
             </td>
@@ -765,6 +822,9 @@
 
         recalculateTotals();
         closeAddKaryawanModal();
+        if (Number(calculated.nominal_per_hari) <= 0) {
+            alert('Kehadiran sudah dihitung, tetapi tarif uang makan karyawan belum tersedia. Isi tarif pada Data Uang Makan atau isi Nominal Awal secara manual.');
+        }
     }
 
     document.addEventListener('DOMContentLoaded', function() {

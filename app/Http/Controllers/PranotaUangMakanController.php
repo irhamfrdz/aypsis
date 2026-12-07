@@ -50,14 +50,14 @@ class PranotaUangMakanController extends Controller
                 return $k;
             });
 
-        $karyawanTidakTetap = KaryawanTidakTetap::orderBy('nama_lengkap')
+        $karyawanTidakTetap = KaryawanTidakTetap::with('uangMakanTerbaru')->orderBy('nama_lengkap')
             ->get(['id', 'nik', 'nama_lengkap', 'penempatan', 'cabang', 'pekerjaan'])
             ->map(function ($k) {
                 $k->unique_id = 'KaryawanTidakTetap_'.$k->id;
                 $k->tipe_karyawan = 'App\\Models\\KaryawanTidakTetap';
                 $k->tipe_label = 'Tidak Tetap';
                 $k->posisi = $k->pekerjaan ?? '-';
-                $k->nominal_uang_makan = 0;
+                $k->nominal_uang_makan = $k->uangMakanTerbaru?->nominal ?? 0;
 
                 return $k;
             });
@@ -72,6 +72,10 @@ class PranotaUangMakanController extends Controller
 
     public function refreshAbsensi(Request $request, $id)
     {
+        $request->validate([
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+        ]);
         $pranota = PranotaUangMakan::with(['details.karyawan'])->findOrFail($id);
 
         $tanggal = $request->tanggal_pranota ? Carbon::parse($request->tanggal_pranota) : ($pranota->tanggal_pranota ?? now());
