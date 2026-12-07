@@ -339,7 +339,7 @@
 
     function updatePelindoLokasi(tagihan) {
         const lokasiSelect = tagihan.querySelector('.pelindo-lokasi-select');
-        const previous = lokasiSelect.value || @json($pelindoDefaultLokasi ?? '');
+        const previous = lokasiSelect.value || @json($pelindoDefaultLokasi ?? 'Jakarta');
         lokasiSelect.replaceChildren(new Option('-- Pilih Lokasi --', ''));
         [...new Set(pelindoBarangOptions
             .map(option => option.lokasi)
