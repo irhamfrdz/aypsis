@@ -10,6 +10,7 @@ class MasterNamaBarangAmprahan extends Model
 
     protected $fillable = [
         'nama_barang',
+        'kategori',
         'status',
     ];
 }

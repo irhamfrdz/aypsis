@@ -41,6 +41,7 @@
                     </div>
 
                     <!-- Status -->
+                    @include('master-nama-barang-amprahan._kategori')
                     <div>
                         <label for="status" class="block text-sm font-medium text-gray-700 mb-1">
                             Status <span class="text-red-500">*</span>

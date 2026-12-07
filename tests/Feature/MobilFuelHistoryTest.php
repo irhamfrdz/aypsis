@@ -15,6 +15,37 @@ class MobilFuelHistoryTest extends TestCase
     {
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
+        Schema::create('master_nama_barang_amprahans', function (Blueprint $table) {
+            $table->id();
+            $table->string('kategori')->nullable();
+        });
+        DB::table('master_nama_barang_amprahans')->insert(['id' => 1, 'kategori' => 'ban-velg']);
+        Schema::create('stock_amprahans', function (Blueprint $table) {
+            $table->id();
+            $table->integer('master_nama_barang_amprahan_id')->nullable();
+            foreach (['nama_barang', 'type_barang', 'satuan', 'nomor_bukti'] as $field) $table->string($field)->nullable();
+            $table->decimal('harga_satuan', 15, 2)->nullable();
+        });
+        Schema::create('stock_amprahan_usages', function (Blueprint $table) {
+            $table->id();
+            foreach (['stock_amprahan_id', 'kendaraan_id', 'truck_id', 'buntut_id'] as $field) $table->integer($field)->nullable();
+            $table->date('tanggal_pengambilan');
+            $table->decimal('jumlah', 12, 2);
+            $table->string('keterangan')->nullable();
+            $table->softDeletes();
+        });
+        DB::table('stock_amprahans')->insert(['id' => 1, 'nama_barang' => 'Ban Windforce', 'harga_satuan' => 3000000, 'master_nama_barang_amprahan_id' => 1]);
+        DB::table('stock_amprahan_usages')->insert([
+            ['stock_amprahan_id' => 1, 'kendaraan_id' => 1, 'truck_id' => 1, 'jumlah' => 2, 'tanggal_pengambilan' => '2026-11-01'],
+            ['stock_amprahan_id' => 1, 'kendaraan_id' => 2, 'truck_id' => null, 'jumlah' => 1, 'tanggal_pengambilan' => '2026-11-01'],
+        ]);
+        foreach (['stock_bans', 'stock_velgs'] as $tableName) {
+            Schema::create($tableName, function (Blueprint $table) {
+                $table->id();
+                $table->decimal('harga_beli', 15, 2)->nullable();
+            });
+        }
+        DB::table('stock_bans')->insert(['id' => 1, 'harga_beli' => 250000]);
         (require database_path('migrations/2026_11_10_020000_create_pemakaian_ban_table.php'))->up();
         Schema::create('mobils', function (Blueprint $table) {
             $table->id();
@@ -42,12 +73,29 @@ class MobilFuelHistoryTest extends TestCase
         ]);
         $data = app(MobilController::class)->show(1)->getData();
         $this->assertEquals(2, $data['bbmSummary']->total_transaksi);
+        $this->assertEquals(1, $data['amprahanSummary']->total_transaksi);
+        $this->assertEquals(6000000, $data['amprahanSummary']->total_biaya);
+        $this->assertCount(1, $data['amprahanItems']);
+        $this->assertEquals(6000000, $data['amprahanGroups']['ban-velg']->total_biaya);
         $this->assertEquals(110, $data['bbmSummary']->total_liter);
         $this->assertEquals(1100000, $data['bbmSummary']->total_biaya);
         $this->assertEquals(2, $data['tireSummary']->total_transaksi);
         $this->assertEquals(2, $data['tireSummary']->total_ban);
         $this->assertEquals(3, $data['tireSummary']->total_velg);
         $this->assertCount(2, $data['tireItems']);
+        $this->assertEquals(250000, $data['tireItems']->firstWhere('jenis_komponen', 'ban')->harga_satuan);
+        $this->assertEquals(500000, $data['tireItems']->firstWhere('jenis_komponen', 'ban')->subtotal);
+        $html = view('master-mobil._tires', array_merge($data, ['errors' => new \Illuminate\Support\ViewErrorBag]))->render();
+        $this->assertStringContainsString('Rp 250.000', $html);
+        $this->assertStringContainsString('Rp 500.000', $html);
+        Schema::drop('stock_bans');
+        $withoutStock = app(MobilController::class)->show(1)->getData();
+        $this->assertCount(2, $withoutStock['tireItems']);
+        $this->assertNull($withoutStock['tireItems']->first()->harga_satuan);
+        Schema::create('stock_bans', function (Blueprint $table) {
+            $table->id();
+            $table->decimal('harga_beli', 15, 2)->nullable();
+        });
 
         $this->app->instance('request', Request::create('/', 'GET', ['start_date' => '2026-11-01', 'end_date' => '2026-11-01']));
         $data = app(MobilController::class)->show(1)->getData();
@@ -74,5 +122,16 @@ class MobilFuelHistoryTest extends TestCase
             $this->assertEquals($count, $filtered['tireSummary']->total_transaksi, $component);
             $this->assertSame($count, $filtered['tireItems']->total(), $component);
         }
+        DB::table('stock_amprahan_usages')->insert(['stock_amprahan_id' => null, 'kendaraan_id' => 1, 'jumlah' => 1, 'tanggal_pengambilan' => '2026-12-01']);
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'belum-dikelompokkan']));
+        $grouped = app(MobilController::class)->show(1)->getData();
+        $this->assertEquals(1, $grouped['amprahanSummary']->total_transaksi);
+        $this->assertEquals(6000000, $grouped['amprahanGroups']['ban-velg']->total_biaya);
+        $this->assertSame('belum-dikelompokkan', $grouped['amprahanItems']->first()->kategori);
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_start_date' => '2026-12-01']));
+        $dated = app(MobilController::class)->show(1)->getData();
+        $this->assertFalse($dated['amprahanGroups']->has('ban-velg'));
+        $this->assertEquals(1, $dated['amprahanSummary']->total_transaksi);
+        $this->assertStringContainsString('Kelompok Pemakaian', view('master-mobil._amprahan', array_merge($dated, ['errors' => new \Illuminate\Support\ViewErrorBag]))->render());
     }
 }

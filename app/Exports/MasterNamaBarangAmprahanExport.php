@@ -35,6 +35,7 @@ class MasterNamaBarangAmprahanExport implements FromCollection, ShouldAutoSize, 
                 $item->nama_barang,
                 $item->status === 'active' ? 'Aktif' : 'Tidak Aktif',
                 $item->created_at ? $item->created_at->format('d/m/Y H:i') : '-',
+                config('amprahan_categories')[$item->kategori]['label'] ?? 'Belum Dikelompokkan',
             ];
         });
     }
@@ -46,6 +47,7 @@ class MasterNamaBarangAmprahanExport implements FromCollection, ShouldAutoSize, 
             'Nama Barang',
             'Status',
             'Tanggal Dibuat',
+            'Kelompok Barang',
         ];
     }
 
@@ -54,7 +56,7 @@ class MasterNamaBarangAmprahanExport implements FromCollection, ShouldAutoSize, 
         return [
             AfterSheet::class => function (AfterSheet $event) {
                 // Style the header row
-                $event->sheet->getStyle('A1:D1')->applyFromArray([
+                $event->sheet->getStyle('A1:E1')->applyFromArray([
                     'font' => [
                         'bold' => true,
                         'color' => ['rgb' => 'FFFFFF'],
@@ -80,7 +82,7 @@ class MasterNamaBarangAmprahanExport implements FromCollection, ShouldAutoSize, 
                     ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
                 // Add border to all cells
-                $event->sheet->getStyle('A1:D'.($event->sheet->getHighestRow()))
+                $event->sheet->getStyle('A1:E'.($event->sheet->getHighestRow()))
                     ->applyFromArray([
                         'borders' => [
                             'allBorders' => [

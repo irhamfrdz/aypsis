@@ -41,7 +41,7 @@
         <div class="mobil-fuel-ledger-heading"><div><h4>Rincian Pergantian Ban &amp; Velg</h4><p>Diurutkan berdasarkan tanggal digunakan, terbaru lebih dahulu</p></div></div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-left text-sm">
-                <thead><tr>@foreach(['No.', 'Tanggal', 'No. Bukti', 'Komponen', 'Merek / Ukuran', 'No. Seri', 'Jumlah', 'Penerima', 'Keterangan'] as $label)<th scope="col" class="whitespace-nowrap">{{ $label }}</th>@endforeach</tr></thead>
+                <thead><tr>@foreach(['No.', 'Tanggal', 'No. Bukti', 'Komponen', 'Merek / Ukuran', 'No. Seri', 'Jumlah', 'Harga Satuan', 'Subtotal', 'Penerima', 'Keterangan'] as $label)<th scope="col" class="whitespace-nowrap {{ in_array($label, ['Harga Satuan', 'Subtotal']) ? 'text-right' : '' }}">{{ $label }}</th>@endforeach</tr></thead>
                 <tbody>
                     @forelse($tireItems as $item)
                         <tr class="border-t border-gray-100 hover:bg-gray-50">
@@ -52,15 +52,18 @@
                             <td>{{ $item->merk ?: '-' }} / {{ $item->ukuran ?: '-' }}</td>
                             <td>{{ $item->nomor_seri ?: '-' }}</td>
                             <td class="whitespace-nowrap font-semibold">{{ number_format($item->qty, 0, ',', '.') }} unit</td>
+                            <td class="whitespace-nowrap text-right">{{ $item->harga_satuan !== null ? 'Rp '.number_format($item->harga_satuan, 0, ',', '.') : '—' }}</td>
+                            <td class="whitespace-nowrap text-right font-semibold">{{ $item->subtotal !== null ? 'Rp '.number_format($item->subtotal, 0, ',', '.') : '—' }}</td>
                             <td>{{ $item->penerima_name ?: '-' }}</td>
                             <td style="min-width:160px;overflow-wrap:anywhere;">{{ $item->keterangan ?: '-' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="text-center text-gray-500">Tidak ada pergantian ban atau velg pada periode ini.</td></tr>
+                        <tr><td colspan="11" class="text-center text-gray-500">Tidak ada pergantian ban atau velg pada periode ini.</td></tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
     </div>
+    <p class="mt-3 text-xs text-gray-500">Harga satuan memakai harga beli pada data stok saat ini. Subtotal = jumlah × harga satuan. Harga yang belum tersedia ditampilkan “—”.</p>
     <div class="mt-4">{{ $tireItems->links() }}</div>
 </div>

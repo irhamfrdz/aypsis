@@ -64,10 +64,10 @@ class MasterNamaBarangAmprahanController extends Controller
      */
     public function downloadTemplate()
     {
-        $headers = ['nama_barang', 'status'];
+        $headers = ['nama_barang', 'status', 'kategori'];
         $data = [
-            ['Contoh Barang 1', 'active'],
-            ['Contoh Barang 2', 'inactive'],
+            ['Ban Dalam', 'active', 'ban-velg'],
+            ['Lampu Loading', 'active', 'kelistrikan'],
         ];
 
         $filename = 'template_import_barang_amprahan.xlsx';
@@ -106,6 +106,7 @@ class MasterNamaBarangAmprahanController extends Controller
     {
         $request->validate([
             'nama_barang' => 'required|string|max:255|unique:master_nama_barang_amprahans,nama_barang',
+            'kategori' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(config('amprahan_categories')))],
             'status' => 'required|in:active,inactive',
         ]);
 
@@ -134,6 +135,7 @@ class MasterNamaBarangAmprahanController extends Controller
 
         $request->validate([
             'nama_barang' => 'required|string|max:255|unique:master_nama_barang_amprahans,nama_barang,'.$id,
+            'kategori' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(config('amprahan_categories')))],
             'status' => 'required|in:active,inactive',
         ]);
 

@@ -250,6 +250,9 @@ class MobilController extends Controller
         }
 
         request()->validate([
+            'amprahan_category' => ['nullable', Rule::in(array_keys(config('amprahan_categories')))],
+            'amprahan_start_date' => 'nullable|date_format:Y-m-d',
+            'amprahan_end_date' => ['nullable', 'date_format:Y-m-d', ...(request()->filled('amprahan_start_date') ? ['after_or_equal:amprahan_start_date'] : [])],
             'tire_component' => 'nullable|in:ban_all,ban,ban_dalam,ban_perut,velg_all,ring_velg,velg_8,velg_10',
             'tire_start_date' => 'nullable|date_format:Y-m-d',
             'tire_end_date' => ['nullable', 'date_format:Y-m-d', ...(request()->filled('tire_start_date') ? ['after_or_equal:tire_start_date'] : [])],
@@ -291,7 +294,49 @@ class MobilController extends Controller
             ->paginate(20, ['*'], 'tire_page')
             ->appends(array_merge(request()->only(['tire_start_date', 'tire_end_date', 'tire_component']), ['tab' => 'ban']));
 
-        return view('master-mobil.show', compact('mobil', 'bbmSummary', 'bbmItems', 'tireSummary', 'tireItems'));
+        $stockPrices = [];
+        foreach ($tireItems->getCollection()->groupBy('stock_table') as $table => $usages) {
+            if (in_array($table, ['stock_bans', 'stock_ban_luar_batams', 'stock_ban_dalams', 'stock_ring_velgs', 'stock_velgs'], true)) {
+                if (! \Illuminate\Support\Facades\Schema::hasColumn($table, 'harga_beli')) {
+                    continue;
+                }
+                $stockPrices[$table] = DB::table($table)->whereIn('id', $usages->pluck('stock_id')->unique())->pluck('harga_beli', 'id');
+            }
+        }
+        foreach ($tireItems as $item) {
+            $item->harga_satuan = $stockPrices[$item->stock_table][$item->stock_id] ?? null;
+            $item->subtotal = $item->harga_satuan !== null ? (float) $item->harga_satuan * $item->qty : null;
+        }
+
+        $amprahanQuery = DB::table('stock_amprahan_usages as usage')
+            ->leftJoin('stock_amprahans as stock', 'stock.id', '=', 'usage.stock_amprahan_id')
+            ->leftJoin('master_nama_barang_amprahans as master', 'master.id', '=', 'stock.master_nama_barang_amprahan_id')
+            ->whereNull('usage.deleted_at')
+            ->where(function ($query) use ($mobil) {
+                $query->where('usage.kendaraan_id', $mobil->id)
+                    ->orWhere('usage.truck_id', $mobil->id)
+                    ->orWhere('usage.buntut_id', $mobil->id);
+            });
+        if (request()->filled('amprahan_start_date')) {
+            $amprahanQuery->whereDate('usage.tanggal_pengambilan', '>=', request('amprahan_start_date'));
+        }
+        if (request()->filled('amprahan_end_date')) {
+            $amprahanQuery->whereDate('usage.tanggal_pengambilan', '<=', request('amprahan_end_date'));
+        }
+        $categoryExpression = "COALESCE(NULLIF(master.kategori, ''), 'belum-dikelompokkan')";
+        $amprahanGroups = (clone $amprahanQuery)->selectRaw("{$categoryExpression} as kategori, COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya")
+            ->groupByRaw($categoryExpression)->get()->keyBy('kategori');
+        if (request()->filled('amprahan_category')) {
+            $amprahanQuery->whereRaw("{$categoryExpression} = ?", [request('amprahan_category')]);
+        }
+        $amprahanSummary = (clone $amprahanQuery)->selectRaw('COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya')->first();
+        $amprahanItems = $amprahanQuery->select('usage.*', 'stock.nama_barang', 'stock.type_barang', 'stock.satuan', 'stock.harga_satuan', 'stock.nomor_bukti')
+            ->selectRaw("{$categoryExpression} as kategori")
+            ->orderByDesc('usage.tanggal_pengambilan')->orderByDesc('usage.id')
+            ->paginate(20, ['*'], 'amprahan_page')
+            ->appends(array_merge(request()->only(['amprahan_start_date', 'amprahan_end_date', 'amprahan_category']), ['tab' => 'amprahan']));
+
+        return view('master-mobil.show', compact('mobil', 'bbmSummary', 'bbmItems', 'tireSummary', 'tireItems', 'amprahanSummary', 'amprahanItems', 'amprahanGroups'));
     }
 
     /**

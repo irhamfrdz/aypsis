@@ -50,11 +50,12 @@
     </div>
 
     <div class="mobil-detail-tabs" role="tablist" aria-label="Detail kendaraan">
-        <button type="button" id="mobil-info-tab" role="tab" aria-controls="mobil-info-panel" aria-selected="{{ in_array(request('tab'), ['bbm', 'ban']) ? 'false' : 'true' }}" tabindex="{{ in_array(request('tab'), ['bbm', 'ban']) ? '-1' : '0' }}"><i class="fas fa-truck mr-2" aria-hidden="true"></i>Informasi Mobil</button>
+        <button type="button" id="mobil-info-tab" role="tab" aria-controls="mobil-info-panel" aria-selected="{{ in_array(request('tab'), ['bbm', 'ban', 'amprahan']) ? 'false' : 'true' }}" tabindex="{{ in_array(request('tab'), ['bbm', 'ban', 'amprahan']) ? '-1' : '0' }}"><i class="fas fa-truck mr-2" aria-hidden="true"></i>Informasi Mobil</button>
         <button type="button" id="mobil-bbm-tab" role="tab" aria-controls="mobil-bbm-panel" aria-selected="{{ request('tab') === 'bbm' ? 'true' : 'false' }}" tabindex="{{ request('tab') === 'bbm' ? '0' : '-1' }}"><i class="fas fa-gas-pump mr-2" aria-hidden="true"></i>BBM <span>{{ number_format($bbmSummary->total_transaksi, 0, ',', '.') }}</span></button>
         <button type="button" id="mobil-tire-tab" role="tab" aria-controls="mobil-tire-panel" aria-selected="{{ request('tab') === 'ban' ? 'true' : 'false' }}" tabindex="{{ request('tab') === 'ban' ? '0' : '-1' }}"><i class="fas fa-circle mr-2" aria-hidden="true"></i>Ban &amp; Velg <span>{{ number_format($tireSummary->total_transaksi, 0, ',', '.') }}</span></button>
+        <button type="button" id="mobil-amprahan-tab" role="tab" aria-controls="mobil-amprahan-panel" aria-selected="{{ request('tab') === 'amprahan' ? 'true' : 'false' }}" tabindex="{{ request('tab') === 'amprahan' ? '0' : '-1' }}"><i class="fas fa-box mr-2" aria-hidden="true"></i>Amprahan <span>{{ number_format($amprahanSummary->total_transaksi, 0, ',', '.') }}</span></button>
     </div>
-    <section id="mobil-info-panel" role="tabpanel" aria-labelledby="mobil-info-tab" @if(in_array(request('tab'), ['bbm', 'ban'])) hidden @endif>
+    <section id="mobil-info-panel" role="tabpanel" aria-labelledby="mobil-info-tab" @if(in_array(request('tab'), ['bbm', 'ban', 'amprahan'])) hidden @endif>
     <!-- Status Badge -->
     <div class="mb-4">
         @if($mobil->nomor_polisi && $mobil->no_kir)
@@ -500,6 +501,9 @@
     <section id="mobil-tire-panel" role="tabpanel" aria-labelledby="mobil-tire-tab" @if(request('tab') !== 'ban') hidden @endif>
         @include('master-mobil._tires')
     </section>
+    <section id="mobil-amprahan-panel" role="tabpanel" aria-labelledby="mobil-amprahan-tab" @if(request('tab') !== 'amprahan') hidden @endif>
+        @include('master-mobil._amprahan')
+    </section>
 </div>
 
 <!-- Include Audit Log Modal -->
@@ -527,6 +531,11 @@ document.addEventListener('DOMContentLoaded', () => {
             item.tabIndex = selected ? 0 : -1;
             document.getElementById(item.getAttribute('aria-controls')).hidden = !selected;
         });
+        const url = new URL(window.location.href);
+        const selectedTab = { 'mobil-bbm-tab': 'bbm', 'mobil-tire-tab': 'ban', 'mobil-amprahan-tab': 'amprahan' }[tab.id];
+        if (selectedTab) url.searchParams.set('tab', selectedTab);
+        else url.searchParams.delete('tab');
+        window.history.replaceState(null, '', url);
     }
     tabs.forEach((tab, index) => {
         tab.addEventListener('click', () => activate(tab));

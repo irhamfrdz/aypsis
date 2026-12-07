@@ -120,7 +120,7 @@
                     <tbody class="bg-white divide-y divide-gray-200 text-sm">
                         @forelse ($barangAmprahans as $item)
                             <tr class="hover:bg-gray-50">
-                                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{{ $item->nama_barang }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap font-medium text-gray-900">{{ $item->nama_barang }}<p class="mt-1 text-xs font-normal text-gray-500">{{ config('amprahan_categories')[$item->kategori]['label'] ?? 'Belum Dikelompokkan' }}</p></td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="inline-flex px-2 py-0.5 text-xs font-semibold rounded-full {{ $item->status === 'active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800' }}">
                                         {{ $item->status === 'active' ? 'Aktif' : 'Tidak Aktif' }}
