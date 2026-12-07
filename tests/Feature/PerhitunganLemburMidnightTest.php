@@ -88,7 +88,16 @@ class PerhitunganLemburMidnightTest extends TestCase
         ];
     }
 
-    public function test_exact_night_tariff_wins_over_extension_of_a_cheaper_daily_package(): void
+    public static function garasiNightCases(): array
+    {
+        return [
+            'checkout at one' => ['01:00:00', 7],
+            'checkout at seven' => ['07:00:00', 13],
+        ];
+    }
+
+    #[DataProvider('garasiNightCases')]
+    public function test_exact_night_tariff_wins_over_extension_of_a_cheaper_daily_package(string $checkout, int $hours): void
     {
         DB::table('karyawans')->insert(['id' => 1, 'nik' => '0974', 'nama_lengkap' => 'STIEVEN OWEN PURBA', 'grup' => json_encode(['LEMBUR:GARASI'])]);
         DB::table('master_uang_lemburs')->insert(['id' => 1, 'group' => 'LEMBUR', 'sub_group' => 'GARASI']);
@@ -98,11 +107,11 @@ class PerhitunganLemburMidnightTest extends TestCase
         ]);
         DB::table('absensis')->insert([
             ['karyawan_id' => 1, 'nik' => '0974', 'tipe' => 'lembur masuk', 'waktu' => '2026-12-01 18:00:00'],
-            ['karyawan_id' => 1, 'nik' => '0974', 'tipe' => 'lembur pulang', 'waktu' => '2026-12-02 01:00:00'],
+            ['karyawan_id' => 1, 'nik' => '0974', 'tipe' => 'lembur pulang', 'waktu' => '2026-12-02 '.$checkout],
         ]);
         $view = app(PerhitunganLemburController::class)->index(Request::create('/', 'GET', ['start_date' => '2026-12-01', 'end_date' => '2026-12-01']));
         $detail = collect($view->getData()['rekapData'])->first()['detail'][0];
-        $this->assertEquals(7, $detail['durasi_jam']);
+        $this->assertEquals($hours, $detail['durasi_jam']);
         $this->assertEquals(60000, $detail['nominal']);
         $this->assertSame('Hari x 60.000', $detail['rule']);
         $pranota = PerhitunganLemburController::calculateAttendanceForKaryawans([1], '2026-12-01', '2026-12-01')[1];

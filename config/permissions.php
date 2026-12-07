@@ -22,6 +22,14 @@
 
 return [
     'modules' => [
+        'rekap-kendaraan' => [
+            'name' => 'Rekap Kendaraan',
+            'description' => 'Akses halaman Rekap Kendaraan',
+            'required' => true,
+            'sub_modules' => [
+                'rekap-kendaraan-view' => 'Lihat Rekap Kendaraan',
+            ],
+        ],
         'pembayaran-aktivitas-atb' => [
             'name' => 'Pembayaran Aktivitas ATB',
             'description' => 'Pembayaran langsung aktivitas ATB dan pencatatan jurnal kas bank',
@@ -460,6 +468,7 @@ return [
     ],
 
     'menu_permissions' => [
+        'rekap-kendaraan' => ['rekap-kendaraan-view'],
         'data-uang-makan' => ['data-uang-makan-view'],
         'data-cuti' => ['data-cuti-view'],
         // Dashboard - semua user bisa akses

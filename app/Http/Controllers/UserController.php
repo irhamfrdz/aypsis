@@ -1311,6 +1311,12 @@ class UserController extends Controller
                 continue;
             }
 
+            if ($permissionName === 'rekap-kendaraan-view') {
+                $matrixPermissions['rekap-kendaraan']['view'] = true;
+
+                continue;
+            }
+
             // Pattern 3: module-action (e.g., dashboard-view, master-karyawan-view)
             if (strpos($permissionName, '-') !== false) {
                 $parts = explode('-', $permissionName, 2);

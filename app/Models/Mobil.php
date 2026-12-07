@@ -87,6 +87,11 @@ class Mobil extends Model
         return $this->belongsTo(self::class, 'buntut_id');
     }
 
+    public function biayaBensin()
+    {
+        return $this->hasMany(BiayaBensin::class, 'mobil_id');
+    }
+
     public function tractorHeads()
     {
         return $this->hasMany(self::class, 'buntut_id')
