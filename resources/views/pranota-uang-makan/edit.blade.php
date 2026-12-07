@@ -134,6 +134,13 @@
                         <span id="refresh-text">Refresh Data Absensi</span>
                     </button>
 
+                    <a href="{{ route('pranota-uang-makan.edit', $pranota->id) }}"
+                       class="inline-flex items-center px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold rounded-lg shadow-xs transition-colors gap-1.5"
+                       title="Batalkan seluruh perubahan yang belum disimpan dan muat kembali data pranota terakhir yang tersimpan">
+                        <i class="fas fa-rotate-left text-xs"></i>
+                        <span>Reset Data</span>
+                    </a>
+
                     <!-- Add Employee Button -->
                     <button type="button" onclick="openAddKaryawanModal()" 
                             class="inline-flex items-center px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors gap-1.5">
