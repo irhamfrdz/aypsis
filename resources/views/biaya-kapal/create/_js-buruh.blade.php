@@ -1242,6 +1242,7 @@
 
         // Clear previous state
         kontainerContainer.innerHTML = '';
+        window.sectionContainers[sectionIndex] = [];
         kontainerLoading.classList.remove('hidden');
         kontainerEmpty.classList.add('hidden');
         if(btnTambahKontainer) {
@@ -1259,7 +1260,9 @@
         }
 
         const splitCargoByBl = !section.closest('#buruh_bongkar_sections_container');
-        fetch(`{{ url('biaya-kapal/get-manifest-containers-by-voyage') }}?voyage=${encodeURIComponent(voyageValue)}&split_cargo_by_bl=${splitCargoByBl ? '1' : '0'}`)
+        const excludeInvoicedBuruhBatam = currentLokasi === 'batam' && splitCargoByBl;
+        const kapal = section.querySelector('.kapal-select')?.value || '';
+        fetch(`{{ url('biaya-kapal/get-manifest-containers-by-voyage') }}?voyage=${encodeURIComponent(voyageValue)}&kapal=${encodeURIComponent(kapal)}&split_cargo_by_bl=${splitCargoByBl ? '1' : '0'}&exclude_invoiced_buruh_batam=${excludeInvoicedBuruhBatam ? '1' : '0'}`)
             .then(res => res.json())
             .then(data => {
                 kontainerLoading.classList.add('hidden');

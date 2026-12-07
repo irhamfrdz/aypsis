@@ -8052,6 +8052,41 @@ class BiayaKapalController extends Controller
                 ];
             })->values();
 
+            if ($request->boolean('exclude_invoiced_buruh_batam')) {
+                $usedManifestIds = [];
+                $usedContainerNumbers = [];
+                $details = \App\Models\BiayaKapalBuruhBatam::query()
+                    ->where('voyage', $voyage)
+                    ->whereHas('biayaKapal')
+                    ->get(['kontainer_ids']);
+
+                foreach ($details as $detail) {
+                    foreach ($detail->kontainer_ids ?? [] as $item) {
+                        if (! empty($item['bl_id'])) {
+                            $usedManifestIds[(string) $item['bl_id']] = true;
+                        }
+                        $number = strtoupper(trim($item['nomor_kontainer'] ?? ''));
+                        // CARGO represents separate BLs, not a shared physical container.
+                        if ($number !== '' && $number !== 'CARGO') {
+                            $usedContainerNumbers[$number] = true;
+                        }
+                    }
+                }
+
+                $containers = $containers->reject(function ($container) use ($usedManifestIds, $usedContainerNumbers) {
+                    if (isset($usedContainerNumbers[$container['nomor_kontainer']])) {
+                        return true;
+                    }
+                    foreach ($container['manifest_ids'] as $manifestId) {
+                        if (isset($usedManifestIds[(string) $manifestId])) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                })->values();
+            }
+
             return response()->json([
                 'success' => true,
                 'containers' => $containers,
