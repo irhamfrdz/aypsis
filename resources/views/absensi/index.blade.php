@@ -239,6 +239,9 @@
                     </thead>
                     <tbody class="bg-white divide-y divide-slate-100 text-sm text-slate-800">
                         @forelse($absensis as $index => $absensi)
+                            @php
+                                $karyawanAbsensi = $absensi->karyawanByNik ?? $absensi->karyawanTidakTetapByNik ?? $absensi->karyawan;
+                            @endphp
                             <tr class="hover:bg-blue-50/40 transition-colors duration-150">
                                 <td class="px-3 py-3 whitespace-nowrap font-medium text-slate-400">
                                     {{ $absensis->firstItem() + $index }}
@@ -247,10 +250,10 @@
                                     {{ $absensi->nik }}
                                 </td>
                                 <td class="px-3 py-3 font-semibold text-slate-900">
-                                    {{ $absensi->karyawan ? $absensi->karyawan->nama_lengkap : 'Karyawan Tidak Terdaftar' }}
+                                    {{ $karyawanAbsensi ? $karyawanAbsensi->nama_lengkap : 'Karyawan Tidak Terdaftar' }}
                                 </td>
                                 <td class="px-3 py-3 text-slate-600">
-                                    {{ $absensi->karyawan ? $absensi->karyawan->pekerjaan : '-' }}
+                                    {{ $karyawanAbsensi ? $karyawanAbsensi->pekerjaan : '-' }}
                                 </td>
                                 <td class="px-3 py-3 whitespace-nowrap font-mono text-slate-600">
                                     {{ Carbon\Carbon::parse($absensi->tanggal)->format('d-m-Y') }}

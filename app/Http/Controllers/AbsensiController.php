@@ -142,7 +142,7 @@ class AbsensiController extends Controller
 
     public function index(Request $request)
     {
-        $query = Absensi::with(['karyawan']);
+        $query = Absensi::with(['karyawan', 'karyawanByNik', 'karyawanTidakTetapByNik']);
 
         // Filter by Date (Single Date)
         $defaultDate = Carbon::now()->toDateString();
@@ -165,6 +165,14 @@ class AbsensiController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('nik', 'like', "%{$search}%")
                     ->orWhereHas('karyawan', function ($kQ) use ($search) {
+                        $kQ->where('nama_lengkap', 'like', "%{$search}%")
+                            ->orWhere('nama_panggilan', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('karyawanByNik', function ($kQ) use ($search) {
+                        $kQ->where('nama_lengkap', 'like', "%{$search}%")
+                            ->orWhere('nama_panggilan', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('karyawanTidakTetapByNik', function ($kQ) use ($search) {
                         $kQ->where('nama_lengkap', 'like', "%{$search}%")
                             ->orWhere('nama_panggilan', 'like', "%{$search}%");
                     });

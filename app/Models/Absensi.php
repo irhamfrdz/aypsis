@@ -73,6 +73,16 @@ class Absensi extends Model
         return $this->belongsTo(Karyawan::class, 'karyawan_id');
     }
 
+    public function karyawanByNik()
+    {
+        return $this->belongsTo(Karyawan::class, 'nik', 'nik');
+    }
+
+    public function karyawanTidakTetapByNik()
+    {
+        return $this->belongsTo(KaryawanTidakTetap::class, 'nik', 'nik');
+    }
+
     /**
      * Get the machine that generated the attendance log.
      */
