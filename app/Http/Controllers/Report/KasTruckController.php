@@ -137,6 +137,7 @@ class KasTruckController extends Controller
             $akunPembayaranMap = [];
             $akunPembayaranIds = [];
             $rincianAkunStockMap = [];
+            $rincianAkunBatamMap = [];
             $rincianAkunUangJalanMap = [];
             $rincianAkunOngkosTrukMap = [];
             $rincianAkunVendorSupirMap = [];
@@ -304,6 +305,24 @@ class KasTruckController extends Controller
                 }
             }
             // -------------------------------------------------------
+
+            if (! empty($referensiList) && Schema::hasTable('pembayaran_pranota_batam_akun_items')) {
+                $rincianAkunBatam = DB::table('pembayaran_pranota_batam_akun_items as rincian')
+                    ->join('pembayaran_pranota_batams as pembayaran', 'pembayaran.id', '=', 'rincian.pembayaran_id')
+                    ->join('akun_coa as akun', 'akun.id', '=', 'rincian.akun_coa_id')
+                    ->whereIn('pembayaran.nomor_pembayaran', $referensiList)
+                    ->orderBy('rincian.id')
+                    ->get(['pembayaran.nomor_pembayaran', 'akun.nama_akun', 'akun.nomor_akun', 'rincian.nominal', 'rincian.keterangan']);
+                foreach ($rincianAkunBatam as $rincian) {
+                    $rincianAkunBatamMap[$rincian->nomor_pembayaran][] = [
+                        'nama_akun' => $rincian->nama_akun,
+                        'nomor_akun' => $rincian->nomor_akun,
+                        'nominal' => $rincian->nominal,
+                        'memo' => $rincian->keterangan,
+                        'debit_kredit' => 'debit',
+                    ];
+                }
+            }
 
             if (! empty($referensiList) && Schema::hasTable('pembayaran_pranota_stock_akun_items')) {
                 $rincianAkunStock = DB::table('pembayaran_pranota_stock_akun_items as rincian')
@@ -482,6 +501,8 @@ class KasTruckController extends Controller
                             'debit_kredit' => $arahAkun,
                         ];
                     }, $rincianAkunPalMap[$t->nomor_referensi]);
+                } elseif ($t->jenis_transaksi === 'pembayaran_pranota_batam' && ! empty($rincianAkunBatamMap[$t->nomor_referensi])) {
+                    $t->rincian_akun_pembayaran = $rincianAkunBatamMap[$t->nomor_referensi];
                 } elseif ($t->jenis_transaksi === 'Pembayaran Pranota Uang Jalan' && ! empty($rincianAkunUangJalanMap[$t->nomor_referensi])) {
                     $t->rincian_akun_pembayaran = $rincianAkunUangJalanMap[$t->nomor_referensi];
                 } elseif ($t->jenis_transaksi === 'Pembayaran Pranota Ongkos Truk' && ! empty($rincianAkunOngkosTrukMap[$t->nomor_referensi])) {

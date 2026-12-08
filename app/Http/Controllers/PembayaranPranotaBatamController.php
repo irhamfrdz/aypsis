@@ -51,7 +51,10 @@ class PembayaranPranotaBatamController extends Controller
         $rules = [
             'tanggal_pembayaran' => 'required|date_format:Y-m-d',
             'bank_coa_id' => 'required|integer|exists:akun_coa,id',
-            'biaya_coa_id' => 'required|integer|exists:akun_coa,id|different:bank_coa_id',
+            'akun_items' => 'required|array|min:1|max:100',
+            'akun_items.*.akun_coa_id' => 'required|integer|exists:akun_coa,id|different:bank_coa_id',
+            'akun_items.*.nominal' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
+            'akun_items.*.keterangan' => 'nullable|string|max:255',
             'total_pembayaran' => 'required|numeric|gt:0|decimal:0,2',
             'nomor_accurate' => 'nullable|string|max:255',
             'keterangan' => 'nullable|string|max:5000',
@@ -76,7 +79,7 @@ class PembayaranPranotaBatamController extends Controller
 
     public function show(PembayaranPranotaBatam $pembayaranPranotaBatam)
     {
-        $payment = $pembayaranPranotaBatam->load(['items', 'bankCoa', 'biayaCoa']);
+        $payment = $pembayaranPranotaBatam->load(['items', 'bankCoa', 'biayaCoa', 'akunItems.akunCoa']);
 
         return view('pembayaran-pranota-batam.show', compact('payment'));
     }

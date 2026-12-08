@@ -10,6 +10,7 @@ use App\Models\PembayaranPranotaBatamItem;
 use App\Models\PranotaStock;
 use App\Models\PranotaTagihanLainLainBatam;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class PembayaranPranotaBatamService
@@ -50,6 +51,14 @@ class PembayaranPranotaBatamService
 
     public function pay(array $data): PembayaranPranotaBatam
     {
+        Validator::make($data, [
+            'akun_items' => 'required|array|min:1|max:100',
+            'akun_items.*.akun_coa_id' => 'required|integer|exists:akun_coa,id|different:bank_coa_id',
+            'akun_items.*.nominal' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
+            'akun_items.*.keterangan' => 'nullable|string|max:255',
+        ])->validate();
+        $data['akun_items'] = array_values($data['akun_items']);
+
         return DB::transaction(function () use ($data) {
             $lines = [];
             $total = 0;
@@ -74,10 +83,14 @@ class PembayaranPranotaBatamService
             if (! $lines || $total !== $this->cents($data['total_pembayaran'])) {
                 throw ValidationException::withMessages(['total_pembayaran' => 'Pilih dokumen dan pastikan total sesuai tagihan terbaru. Muat ulang halaman jika nominal berubah.']);
             }
-            $accounts = Coa::whereIn('id', [$data['bank_coa_id'], $data['biaya_coa_id']])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $accountTotal = collect($data['akun_items'])->sum(fn ($line) => $this->cents($line['nominal']));
+            if ($accountTotal !== $total) {
+                throw ValidationException::withMessages(['akun_items' => 'Jumlah nominal seluruh akun harus sama dengan total pembayaran.']);
+            }
+            $accountIds = collect($data['akun_items'])->pluck('akun_coa_id')->push($data['bank_coa_id'])->unique()->all();
+            $accounts = Coa::whereIn('id', $accountIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $bank = $accounts->get($data['bank_coa_id']);
-            $expense = $accounts->get($data['biaya_coa_id']);
-            if (! $bank || ! $expense || $bank->id === $expense->id || ! preg_match('/bank|kas/i', $bank->tipe_akun.' '.$bank->nama_akun)) {
+            if (! $bank || $accounts->count() !== count($accountIds) || ! preg_match('/bank|kas/i', $bank->tipe_akun.' '.$bank->nama_akun)) {
                 throw ValidationException::withMessages(['bank_coa_id' => 'Pilih akun Kas/Bank dan akun biaya yang berbeda.']);
             }
             NomorTerakhir::firstOrCreate(['modul' => 'PPB'], ['nomor_terakhir' => 0, 'keterangan' => 'Pembayaran Pranota Batam']);
@@ -87,10 +100,11 @@ class PembayaranPranotaBatamService
                 'nomor_pembayaran' => 'PPB-'.now()->format('m-y').'-'.str_pad($counter->nomor_terakhir, 6, '0', STR_PAD_LEFT),
                 'nomor_accurate' => $data['nomor_accurate'] ?? null,
                 'tanggal_pembayaran' => $data['tanggal_pembayaran'],
-                'bank_coa_id' => $bank->id, 'biaya_coa_id' => $expense->id,
+                'bank_coa_id' => $bank->id, 'biaya_coa_id' => $data['akun_items'][0]['akun_coa_id'],
                 'total_pembayaran' => $total / 100, 'keterangan' => $data['keterangan'] ?? null,
                 'created_by' => auth()->id(),
             ]);
+            $payment->akunItems()->createMany($data['akun_items']);
             foreach ($lines as [$type, $column, $source, $amount]) {
                 if ($type === 'biaya_kapal') {
                     $source->update(['status_pembayaran' => 'paid']);
@@ -103,12 +117,24 @@ class PembayaranPranotaBatamService
                     'subtotal' => $amount / 100,
                 ]);
             }
-            if (! app(CoaTransactionService::class)->recordDoubleEntry(
-                ['nama_akun' => $expense->nama_akun, 'coa_id' => $expense->id, 'jumlah' => $total / 100],
-                ['nama_akun' => $bank->nama_akun, 'coa_id' => $bank->id, 'jumlah' => $total / 100],
-                $data['tanggal_pembayaran'], $payment->nomor_pembayaran, 'pembayaran_pranota_batam', $data['keterangan'] ?? 'Pembayaran Pranota Batam'
+            $journal = app(CoaTransactionService::class);
+            $description = 'Pembayaran Pranota Batam - '.$payment->nomor_pembayaran;
+            if (! $journal->recordTransaction(
+                $bank->nama_akun, 0, $total / 100,
+                $data['tanggal_pembayaran'], $payment->nomor_pembayaran, 'pembayaran_pranota_batam', $data['keterangan'] ?? $description, $bank->id
             )) {
                 throw new \RuntimeException('Jurnal pembayaran gagal disimpan.');
+            }
+            foreach ($data['akun_items'] as $line) {
+                $account = $accounts->get($line['akun_coa_id']);
+                $memo = trim((string) ($line['keterangan'] ?? ''));
+                if (! $journal->recordTransaction(
+                    $account->nama_akun, $this->cents($line['nominal']) / 100, 0,
+                    $data['tanggal_pembayaran'], $payment->nomor_pembayaran, 'pembayaran_pranota_batam',
+                    $memo === '' ? $description : $description.' - '.$memo, $account->id
+                )) {
+                    throw new \RuntimeException('Jurnal pembayaran gagal disimpan.');
+                }
             }
 
             return $payment;

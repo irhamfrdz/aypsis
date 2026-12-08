@@ -24,4 +24,9 @@ class PembayaranPranotaBatam extends Model
     {
         return $this->belongsTo(Coa::class, 'biaya_coa_id');
     }
+
+    public function akunItems()
+    {
+        return $this->hasMany(PembayaranPranotaBatamAkunItem::class, 'pembayaran_id')->orderBy('id');
+    }
 }

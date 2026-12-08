@@ -111,6 +111,7 @@ class PembayaranPranotaBatamTest extends TestCase
             $t->unsignedBigInteger('pranota_stock_id');
         });
         (require database_path('migrations/2026_12_08_000001_create_pembayaran_pranota_batam_tables.php'))->up();
+        (require database_path('migrations/2026_12_08_000003_create_pembayaran_pranota_batam_akun_items_table.php'))->up();
         Coa::create(['nama_akun' => 'Kas Batam', 'tipe_akun' => 'Kas', 'saldo' => 10000]);
         Coa::create(['nama_akun' => 'Hutang Batam', 'tipe_akun' => 'Hutang', 'saldo' => 0]);
         BiayaKapal::create(['nomor_invoice' => 'BK-1', 'lokasi' => 'batam', 'total_biaya' => 100.25, 'status_pembayaran' => 'pending']);
@@ -126,7 +127,8 @@ class PembayaranPranotaBatamTest extends TestCase
 
     private function data(): array
     {
-        return ['tanggal_pembayaran' => '2026-12-08', 'bank_coa_id' => 1, 'biaya_coa_id' => 2,
+        return ['tanggal_pembayaran' => '2026-12-08', 'bank_coa_id' => 1,
+            'akun_items' => [['akun_coa_id' => 2, 'nominal' => 400.50, 'keterangan' => 'Pembayaran tagihan Batam']],
             'biaya_kapal_ids' => [1], 'tagihan_ids' => [1], 'stock_ids' => [1], 'total_pembayaran' => 400.50];
     }
 
@@ -202,7 +204,7 @@ class PembayaranPranotaBatamTest extends TestCase
 
     public function test_journal_failure_rolls_back_payment_and_statuses(): void
     {
-        $this->mock(CoaTransactionService::class)->shouldReceive('recordDoubleEntry')->once()->andReturn(false);
+        $this->mock(CoaTransactionService::class)->shouldReceive('recordTransaction')->once()->andReturn(null);
         try {
             app(PembayaranPranotaBatamService::class)->pay($this->data());
             $this->fail('Expected journal failure');
@@ -211,6 +213,7 @@ class PembayaranPranotaBatamTest extends TestCase
         }
         $this->assertSame(0, PembayaranPranotaBatam::count());
         $this->assertSame(0, DB::table('pembayaran_pranota_batam_items')->count());
+        $this->assertSame(0, DB::table('pembayaran_pranota_batam_akun_items')->count());
         $this->assertSame('pending', BiayaKapal::find(1)->status_pembayaran);
         $this->assertSame('approved', PranotaStock::find(1)->status);
     }
@@ -220,6 +223,98 @@ class PembayaranPranotaBatamTest extends TestCase
         app(PembayaranPranotaBatamService::class)->pay($this->data());
         $this->expectException(\Illuminate\Database\QueryException::class);
         DB::table('pranota_tagihan_lain_lain_batams')->where('id', 1)->delete();
+    }
+
+    public function test_multiple_accounts_store_separate_amounts_memos_and_balanced_journals(): void
+    {
+        Coa::create(['nama_akun' => 'Biaya Kapal Batam', 'tipe_akun' => 'Biaya', 'saldo' => 0]);
+        $data = $this->data();
+        $data['akun_items'] = [
+            ['akun_coa_id' => 2, 'nominal' => 250.10, 'keterangan' => 'Tagihan vendor'],
+            ['akun_coa_id' => 3, 'nominal' => 150.40, 'keterangan' => 'Biaya operasional kapal'],
+        ];
+        $payment = app(PembayaranPranotaBatamService::class)->pay($data);
+        $this->assertCount(2, $payment->akunItems);
+        $this->assertSame(['250.10', '150.40'], $payment->akunItems->pluck('nominal')->all());
+        $this->assertSame(['Tagihan vendor', 'Biaya operasional kapal'], $payment->akunItems->pluck('keterangan')->all());
+        $this->assertSame('250.10', Coa::find(2)->saldo);
+        $this->assertSame('150.40', Coa::find(3)->saldo);
+        $this->assertSame('9599.50', Coa::find(1)->saldo);
+        $this->assertSame(3, DB::table('coa_transactions')->count());
+        $this->assertStringContainsString('Tagihan vendor', DB::table('coa_transactions')->where('coa_id', 2)->value('keterangan'));
+        $this->assertStringContainsString('Biaya operasional kapal', DB::table('coa_transactions')->where('coa_id', 3)->value('keterangan'));
+        $this->assertEquals(DB::table('coa_transactions')->sum('debit'), DB::table('coa_transactions')->sum('kredit'));
+    }
+
+    public function test_invalid_account_allocations_are_rejected_without_writes(): void
+    {
+        foreach ([
+            [],
+            [['akun_coa_id' => 2, 'nominal' => 400.49]],
+            [['akun_coa_id' => 1, 'nominal' => 400.50]],
+            [['akun_coa_id' => 999, 'nominal' => 400.50]],
+            [['akun_coa_id' => 2, 'nominal' => 0]],
+            [['akun_coa_id' => 2, 'nominal' => -1]],
+            [['akun_coa_id' => 2, 'nominal' => '400.501']],
+            [['akun_coa_id' => 2, 'nominal' => 400.50, 'keterangan' => str_repeat('x', 256)]],
+        ] as $rows) {
+            try {
+                app(PembayaranPranotaBatamService::class)->pay(array_replace($this->data(), ['akun_items' => $rows]));
+                $this->fail('Expected invalid account allocation to be rejected.');
+            } catch (ValidationException $e) {
+                $this->assertNotEmpty($e->errors());
+            }
+        }
+        $this->assertSame(0, PembayaranPranotaBatam::count());
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+        $this->assertSame('pending', BiayaKapal::find(1)->status_pembayaran);
+    }
+
+    public function test_same_account_can_have_separate_memos_without_losing_balance(): void
+    {
+        $data = $this->data();
+        $data['akun_items'] = [
+            ['akun_coa_id' => 2, 'nominal' => 100.25, 'keterangan' => 'Kapal'],
+            ['akun_coa_id' => 2, 'nominal' => 300.25, 'keterangan' => 'Stock dan tagihan'],
+        ];
+        $payment = app(PembayaranPranotaBatamService::class)->pay($data);
+        $this->assertCount(2, $payment->akunItems);
+        $this->assertSame('400.50', Coa::find(2)->saldo);
+        $this->assertSame(2, DB::table('coa_transactions')->where('coa_id', 2)->count());
+    }
+
+    public function test_later_account_journal_failure_rolls_back_all_entries_and_balances(): void
+    {
+        Coa::create(['nama_akun' => 'Biaya Kapal Batam', 'tipe_akun' => 'Biaya', 'saldo' => 0]);
+        $data = $this->data();
+        $data['akun_items'] = [['akun_coa_id' => 2, 'nominal' => 200], ['akun_coa_id' => 3, 'nominal' => 200.50]];
+        $this->partialMock(CoaTransactionService::class)->shouldReceive('recordTransaction')
+            ->withArgs(fn (...$args) => $args[7] === 3)->once()->andReturn(null);
+        try {
+            app(PembayaranPranotaBatamService::class)->pay($data);
+            $this->fail('Expected journal failure');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Jurnal pembayaran gagal disimpan.', $e->getMessage());
+        }
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+        $this->assertSame(0, PembayaranPranotaBatam::count());
+        $this->assertSame(0, DB::table('pembayaran_pranota_batam_akun_items')->count());
+        $this->assertSame('10000.00', Coa::find(1)->saldo);
+        $this->assertSame('0.00', Coa::find(2)->saldo);
+        $this->assertSame('pending', BiayaKapal::find(1)->status_pembayaran);
+    }
+
+    public function test_migration_backfills_existing_payment_without_changing_journals(): void
+    {
+        $payment = app(PembayaranPranotaBatamService::class)->pay($this->data());
+        $migration = require database_path('migrations/2026_12_08_000003_create_pembayaran_pranota_batam_akun_items_table.php');
+        $migration->down();
+        $migration->up();
+        $this->assertCount(1, $payment->fresh()->akunItems);
+        $this->assertSame('400.50', $payment->fresh()->akunItems->first()->nominal);
+        $this->assertSame(2, $payment->fresh()->akunItems->first()->akun_coa_id);
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+        $this->assertSame('9599.50', Coa::find(1)->saldo);
     }
 
     public function test_paid_source_cannot_be_changed_through_eloquent(): void
