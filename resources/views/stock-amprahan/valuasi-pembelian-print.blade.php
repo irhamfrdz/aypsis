@@ -102,13 +102,17 @@
     </div>
 
     <div class="filter-text">
-        Filter berdasarkan : Tanggal Pranota, Lokasi
+        Filter berdasarkan : Tanggal Pranota, Lokasi, Master/Type Barang
     </div>
 
     <table class="info-table">
         <tr>
             <td class="label-col">Lokasi</td>
             <td class="value-col">: {{ $lokasiName }}</td>
+        </tr>
+        <tr>
+            <td class="label-col">Master/Type Barang</td>
+            <td class="value-col">: {{ $masterTypeName }}</td>
         </tr>
     </table>
 

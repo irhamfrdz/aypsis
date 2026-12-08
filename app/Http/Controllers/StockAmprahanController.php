@@ -2908,6 +2908,7 @@ class StockAmprahanController extends Controller
             'from_date' => 'required|date',
             'to_date' => 'required|date',
             'lokasi' => 'nullable|string',
+            'master_nama_barang_amprahan_id' => 'nullable|integer|exists:master_nama_barang_amprahans,id',
         ]);
 
         $fromDate = \Carbon\Carbon::parse($request->from_date)->startOfDay();
@@ -2931,6 +2932,12 @@ class StockAmprahanController extends Controller
 
         $query = \App\Models\StockAmprahan::with(['masterNamaBarangAmprahan', 'vendorAmprahan', 'usages'])
             ->whereIn('id', $purchaseIds);
+
+        $masterTypeName = 'Semua Master/Type';
+        if ($request->filled('master_nama_barang_amprahan_id')) {
+            $query->where('master_nama_barang_amprahan_id', $request->master_nama_barang_amprahan_id);
+            $masterTypeName = MasterNamaBarangAmprahan::findOrFail($request->master_nama_barang_amprahan_id)->nama_barang;
+        }
 
         if ($lokasi) {
             $lokasiName = $lokasi;
@@ -2974,6 +2981,7 @@ class StockAmprahanController extends Controller
 
         return view('stock-amprahan.valuasi-pembelian-print', [
             'lokasiName' => $lokasiName,
+            'masterTypeName' => $masterTypeName,
             'fromDate' => $fromDate,
             'toDate' => $toDate,
             'purchases' => $purchases,
