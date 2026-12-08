@@ -56,7 +56,7 @@ class PembayaranPranotaBatamService
             'total_pembayaran' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
             'akun_items' => 'required|array|min:1|max:100',
             'akun_items.*.akun_coa_id' => 'required|integer|exists:akun_coa,id|different:bank_coa_id',
-            'akun_items.*.nominal' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
+            'akun_items.*.nominal' => 'required|numeric|not_in:0|decimal:0,2|min:-9999999999999.99|max:9999999999999.99',
             'akun_items.*.keterangan' => 'nullable|string|max:255',
         ])->validate();
         $data['akun_items'] = array_values($data['akun_items']);
@@ -134,8 +134,9 @@ class PembayaranPranotaBatamService
             foreach ($data['akun_items'] as $line) {
                 $account = $accounts->get($line['akun_coa_id']);
                 $memo = trim((string) ($line['keterangan'] ?? ''));
+                $amount = $this->cents($line['nominal']) / 100;
                 if (! $journal->recordTransaction(
-                    $account->nama_akun, $this->cents($line['nominal']) / 100, 0,
+                    $account->nama_akun, max(0, $amount), max(0, -$amount),
                     $data['tanggal_pembayaran'], $payment->nomor_pembayaran, 'pembayaran_pranota_batam',
                     $memo === '' ? $description : $description.' - '.$memo, $account->id
                 )) {

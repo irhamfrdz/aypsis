@@ -317,9 +317,9 @@ class KasTruckController extends Controller
                     $rincianAkunBatamMap[$rincian->nomor_pembayaran][] = [
                         'nama_akun' => $rincian->nama_akun,
                         'nomor_akun' => $rincian->nomor_akun,
-                        'nominal' => $rincian->nominal,
+                        'nominal' => abs((float) $rincian->nominal),
                         'memo' => $rincian->keterangan,
-                        'debit_kredit' => 'debit',
+                        'debit_kredit' => (float) $rincian->nominal < 0 ? 'kredit' : 'debit',
                     ];
                 }
             }

@@ -121,7 +121,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-4 sm:px-5">
                     <div>
                         <h2 id="account-lines-heading" class="font-semibold text-gray-900">Rincian Akun Biaya / Hutang</h2>
-                        <p class="mt-1 text-xs text-gray-500">Isi nominal dan memo setiap akun, termasuk biaya admin. Selisih terhadap dokumen otomatis dicatat sebagai penyesuaian.</p>
+                        <p class="mt-1 text-xs text-gray-500">Isi nominal dan memo setiap akun. Gunakan nominal negatif untuk potongan pajak/kredit. Selisih terhadap dokumen otomatis dicatat sebagai penyesuaian.</p>
                     </div>
                     <button type="button" id="batam-add-account" class="inline-flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-500"><i class="fas fa-plus text-xs" aria-hidden="true"></i> Tambah Akun</button>
                 </div>
@@ -270,14 +270,15 @@ document.addEventListener('DOMContentLoaded', function () {
         let cents = null;
         if (value === '') {
             error = 'Nominal akun baris ' + (index + 1) + ' belum diisi. Isi nominal atau hapus baris yang tidak digunakan.';
-        } else if (!/^\d+(?:\.\d{1,2})?$/.test(value)) {
-            error = 'Nominal akun baris ' + (index + 1) + ' harus berupa angka positif dengan maksimal 2 angka desimal.';
+        } else if (!/^-?\d+(?:\.\d{1,2})?$/.test(value)) {
+            error = 'Nominal akun baris ' + (index + 1) + ' harus berupa angka dengan maksimal 2 angka desimal. Gunakan tanda minus untuk potongan.';
         } else {
-            const [whole, fraction = ''] = value.split('.');
-            cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
-            if (!Number.isSafeInteger(cents) || cents <= 0 || cents > 999999999999999) {
+            const sign = value.startsWith('-') ? -1 : 1;
+            const [whole, fraction = ''] = value.replace(/^-/, '').split('.');
+            cents = sign * (Number(whole) * 100 + Number(fraction.padEnd(2, '0')));
+            if (!Number.isSafeInteger(cents) || cents === 0 || Math.abs(cents) > 999999999999999) {
                 cents = null;
-                error = 'Nominal akun baris ' + (index + 1) + ' harus lebih dari nol dan maksimal Rp 9.999.999.999.999,99.';
+                error = 'Nominal akun baris ' + (index + 1) + ' tidak boleh nol dan nilai absolutnya maksimal Rp 9.999.999.999.999,99.';
             }
         }
         input.setCustomValidity(error);
@@ -305,12 +306,14 @@ document.addEventListener('DOMContentLoaded', function () {
             status.textContent = 'Pilih minimal satu dokumen pembayaran.';
         } else if (invalidAmount) {
             status.textContent = invalidAmount.error;
+        } else if (totalAccounts <= 0) {
+            status.textContent = 'Total pembayaran setelah potongan harus lebih dari nol.';
         } else if (difference !== 0) {
             status.textContent = 'Selisih ' + money(difference) + ' dicatat sebagai penyesuaian. Total pembayaran ' + money(totalAccounts) + '.';
         } else {
             status.textContent = 'Total akun sudah sesuai dengan total pembayaran.';
         }
-        status.className = cents > 0 && validAmounts ? 'text-xs text-teal-700' : 'text-xs text-red-600';
+        status.className = cents > 0 && totalAccounts > 0 && validAmounts ? 'text-xs text-teal-700' : 'text-xs text-red-600';
         const rowCount = accountRows.querySelectorAll('.batam-account-row').length;
         accountRows.querySelectorAll('.batam-remove-account').forEach(button => { button.disabled = rowCount <= 1; });
         document.getElementById('batam-add-account').disabled = rowCount >= 100;

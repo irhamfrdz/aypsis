@@ -53,7 +53,7 @@ class PembayaranPranotaBatamController extends Controller
             'bank_coa_id' => 'required|integer|exists:akun_coa,id',
             'akun_items' => 'required|array|min:1|max:100',
             'akun_items.*.akun_coa_id' => 'required|integer|exists:akun_coa,id|different:bank_coa_id',
-            'akun_items.*.nominal' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
+            'akun_items.*.nominal' => 'required|numeric|not_in:0|decimal:0,2|min:-9999999999999.99|max:9999999999999.99',
             'akun_items.*.keterangan' => 'nullable|string|max:255',
             'total_pembayaran' => 'required|numeric|gt:0|decimal:0,2',
             'total_dokumen' => 'required|numeric|gt:0|decimal:0,2',

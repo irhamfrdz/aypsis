@@ -120,6 +120,7 @@ function addDokumenSection() {
                            class="dokumen-nominal-input w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                            value="0">
                 </div>
+                <p class="dokumen-pricelist-info mt-1 text-xs text-indigo-600">Pilih vendor dan BL/kontainer untuk menghitung nominal.</p>
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">PPH (2%)</label>
@@ -160,6 +161,10 @@ function addDokumenSection() {
     
     jQuery(kapalSelect).on('change', function() {
         const kapalId = this.value; // It is nama_kapal in the loop
+        blSelect.innerHTML = '';
+        blSelect.disabled = true;
+        blInput.value = '';
+        updateDokumenPricelist(section);
         voyageSelect.innerHTML = '<option value="">-- Memuat... --</option>';
         voyageSelect.disabled = true;
         
@@ -197,6 +202,8 @@ function addDokumenSection() {
         const voyageId = this.value;
         blSelect.innerHTML = '<option value="">-- Memuat... --</option>';
         blSelect.disabled = true;
+        blInput.value = '';
+        updateDokumenPricelist(section);
 
         if (voyageId) {
             fetch("{{ url('biaya-kapal/get-bls-by-voyages') }}", {
@@ -230,11 +237,12 @@ function addDokumenSection() {
                         const containerLabel = containers.length > 0
                             ? ` | Kontainer: ${containers.join(', ')}`
                             : '';
-                        options += `<option value="${nomorBl}">BL: ${nomorBl}${containerLabel}</option>`;
+                        options += `<option value="${nomorBl}" data-container-count="${Math.max(1, containers.length)}">BL: ${nomorBl}${containerLabel}</option>`;
                     });
                 }
                 blSelect.innerHTML = options;
                 blSelect.disabled = false;
+                updateDokumenPricelist(section);
             })
             .catch(err => {
                 console.error('Error fetching BLs:', err);
@@ -290,17 +298,15 @@ function addDokumenSection() {
             blInput.setAttribute('name', `dokumen_sections[${sectionIndex}][nomor_bl]`);
             blSelect.removeAttribute('name');
         }
+        updateDokumenPricelist(section);
     });
 
     jQuery(vendorSelect).on('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        if (selectedOption && selectedOption.dataset.biaya) {
-            const biaya = parseInt(selectedOption.dataset.biaya);
-            const nominalInput = section.querySelector('.dokumen-nominal-input');
-            nominalInput.value = biaya.toLocaleString('id-ID');
-            nominalInput.dispatchEvent(new Event('change'));
-        }
+        updateDokumenPricelist(section);
     });
+    jQuery(blSelect).on('change', function() { updateDokumenPricelist(section); });
+    blInput.addEventListener('input', function() { updateDokumenPricelist(section); });
+    blInput.addEventListener('change', function() { updateDokumenPricelist(section); });
 
     const nominalInput = section.querySelector('.dokumen-nominal-input');
     const pphInput = section.querySelector('.dokumen-pph-input');
@@ -359,6 +365,33 @@ function calculateDokumenSection(section) {
     totalInput.value = total > 0 ? total.toLocaleString('id-ID') : '0';
     
     calculateAllDokumenSections();
+}
+
+function getDokumenQuantity(section) {
+    const blInput = section.querySelector('.dokumen-bl-input');
+    if (!blInput.disabled) {
+        return new Set(blInput.value.split(/[,\n]+/).map(value => value.trim()).filter(Boolean)).size;
+    }
+    const blSelect = section.querySelector('.dokumen-bl-select');
+    if (blSelect.disabled) return 0;
+    return Array.from(blSelect.selectedOptions).filter(option => option.value).reduce((total, option) => {
+        return total + Math.max(1, Number(option.dataset.containerCount) || 1);
+    }, 0);
+}
+
+function updateDokumenPricelist(section) {
+    const vendorSelect = section.querySelector('.dokumen-vendor-select');
+    const vendor = vendorSelect.options[vendorSelect.selectedIndex];
+    const tariff = vendor && vendor.value ? Number(vendor.dataset.biaya) || 0 : 0;
+    const quantity = getDokumenQuantity(section);
+    const nominalInput = section.querySelector('.dokumen-nominal-input');
+    nominalInput.value = Math.round(tariff * quantity).toLocaleString('id-ID');
+    const info = section.querySelector('.dokumen-pricelist-info');
+    if (info) {
+        info.textContent = `Tarif Rp ${tariff.toLocaleString('id-ID')} × ${quantity} kontainer/BL`;
+    }
+    // Reuse the nominal change handler to calculate PPh 2% and all form totals.
+    nominalInput.dispatchEvent(new Event('change'));
 }
 
 function calculateAllDokumenSections() {
