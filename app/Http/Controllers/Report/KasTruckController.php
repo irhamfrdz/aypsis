@@ -240,6 +240,7 @@ class KasTruckController extends Controller
                     'pembayaran_pranota_rits',
                     'pembayaran_pranota_rit_keneks',
                     'pembayaran_pranota_stocks',
+                    'pembayaran_pranota_batams',
                     'pembatalan_surat_jalans',
                     'pembayaran_pranota_ongkos_truks',
                     'pembayaran_pranota_ob_antar_gudangs',
@@ -247,7 +248,7 @@ class KasTruckController extends Controller
                 foreach ($tablesWithNomorPembayaran as $tbl) {
                     try {
                         $columns = ['nomor_pembayaran', 'nomor_accurate'];
-                        foreach (['akun_coa_id', 'akun_bank_id', 'kas_bank_id', 'bank'] as $column) {
+                        foreach (['akun_coa_id', 'akun_bank_id', 'kas_bank_id', 'bank', 'biaya_coa_id'] as $column) {
                             if (Schema::hasColumn($tbl, $column)) {
                                 $columns[] = $column;
                             }
@@ -259,8 +260,8 @@ class KasTruckController extends Controller
                                 $nomorAccurateMap[$key] = $row->nomor_accurate;
                             }
                             if (! isset($akunPembayaranMap[$key])) {
-                                $akunPembayaranMap[$key] = $row->akun_coa_id ?? $row->akun_bank_id ?? $row->kas_bank_id ?? $row->bank ?? null;
-                                $akunId = $row->akun_coa_id ?? $row->akun_bank_id ?? $row->kas_bank_id ?? null;
+                                $akunPembayaranMap[$key] = $row->akun_coa_id ?? $row->akun_bank_id ?? $row->kas_bank_id ?? $row->biaya_coa_id ?? $row->bank ?? null;
+                                $akunId = $row->akun_coa_id ?? $row->akun_bank_id ?? $row->kas_bank_id ?? $row->biaya_coa_id ?? null;
                                 if ($akunId) {
                                     $akunPembayaranIds[] = $akunId;
                                 }

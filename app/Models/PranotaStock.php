@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class PranotaStock extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Traits\ProtectsBatamPaymentSource;
 
     protected $fillable = [
         'nomor_pranota',

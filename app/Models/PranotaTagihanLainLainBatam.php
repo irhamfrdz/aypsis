@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class PranotaTagihanLainLainBatam extends Model
 {
+    use \App\Traits\ProtectsBatamPaymentSource;
+
     protected $fillable = [
         'nomor_pranota',
         'tanggal_pranota',

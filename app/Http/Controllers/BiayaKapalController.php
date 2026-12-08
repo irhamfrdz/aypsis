@@ -4561,6 +4561,7 @@ class BiayaKapalController extends Controller
      */
     public function update(Request $request, BiayaKapal $biayaKapal)
     {
+        $biayaKapal->assertNotPaidByBatam();
         \Illuminate\Support\Facades\Log::info('Update Temas Request:', $request->input('temas', []));
         $data = $request->all();
 
@@ -6875,6 +6876,7 @@ class BiayaKapalController extends Controller
 
     public function destroy(BiayaKapal $biayaKapal)
     {
+        $biayaKapal->assertNotPaidByBatam();
         DB::beginTransaction();
         try {
             $biayaKapal = BiayaKapal::whereKey($biayaKapal->id)->lockForUpdate()->firstOrFail();

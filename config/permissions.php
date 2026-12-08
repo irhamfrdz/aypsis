@@ -176,6 +176,15 @@ return [
                 'pembayaran-pranota-ongkos-truk-delete' => 'Hapus Pembayaran',
             ],
         ],
+        'pembayaran-pranota-batam' => [
+            'name' => 'Pembayaran Pranota Batam',
+            'description' => 'Pembayaran gabungan biaya kapal, tagihan Batam dan stock amprahan Batam',
+            'required' => true,
+            'sub_modules' => [
+                'pembayaran-pranota-batam-view' => 'Lihat Pembayaran',
+                'pembayaran-pranota-batam-create' => 'Buat Pembayaran',
+            ],
+        ],
         'pranota-stock' => [
             'name' => 'Pranota Stock Amprahan',
             'description' => 'Menu riwayat pranota stock amprahan',
@@ -482,6 +491,7 @@ return [
 
         // Pranota Stock Amprahan - butuh pranota-stock-view
         'pranota-stock' => ['pranota-stock-view'],
+        'pembayaran-pranota-batam' => ['pembayaran-pranota-batam-view'],
 
         // Pranota Perbaikan Kontainer - butuh pranota-perbaikan-kontainer-view
         'pranota-perbaikan-kontainer' => ['pranota-perbaikan-kontainer-view'],

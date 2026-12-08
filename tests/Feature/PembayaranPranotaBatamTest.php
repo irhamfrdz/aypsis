@@ -1,0 +1,221 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BiayaKapal;
+use App\Models\Coa;
+use App\Models\PembayaranPranotaBatam;
+use App\Models\PranotaStock;
+use App\Models\PranotaTagihanLainLainBatam;
+use App\Services\CoaTransactionService;
+use App\Services\PembayaranPranotaBatamService;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class PembayaranPranotaBatamTest extends TestCase
+{
+    private $dispatcher;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'database.connections.sqlite.foreign_key_constraints' => true]);
+        DB::purge('sqlite');
+        $this->dispatcher = Model::getEventDispatcher();
+        Model::unsetEventDispatcher();
+        foreach (['users', 'permissions', 'user_permissions'] as $name) {
+            Schema::create($name, function (Blueprint $t) use ($name) {
+                $t->id();
+                if ($name === 'permissions') {
+                    $t->string('name')->unique();
+                    $t->string('description');
+                    $t->timestamps();
+                }
+                if ($name === 'user_permissions') {
+                    $t->unsignedBigInteger('permission_id');
+                }
+            });
+        }
+        Schema::create('akun_coa', function (Blueprint $t) {
+            $t->id();
+            $t->string('nama_akun');
+            $t->string('tipe_akun');
+            $t->decimal('saldo', 15, 2)->default(0);
+            $t->timestamps();
+        });
+        Schema::create('coa_transactions', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('coa_id');
+            $t->date('tanggal_transaksi');
+            $t->string('nomor_referensi');
+            $t->string('jenis_transaksi');
+            $t->text('keterangan')->nullable();
+            foreach (['debit', 'kredit', 'saldo'] as $field) {
+                $t->decimal($field, 15, 2);
+            }
+            $t->unsignedBigInteger('created_by')->nullable();
+            $t->timestamps();
+        });
+        Schema::create('nomor_terakhir', function (Blueprint $t) {
+            $t->id();
+            $t->string('modul')->unique();
+            $t->integer('nomor_terakhir');
+            $t->string('keterangan');
+            $t->timestamps();
+        });
+        Schema::create('biaya_kapals', function (Blueprint $t) {
+            $t->id();
+            $t->string('nomor_invoice');
+            $t->string('lokasi');
+            $t->date('tanggal')->nullable();
+            $t->decimal('total_biaya', 15, 2);
+            $t->string('status_pembayaran')->default('pending');
+            $t->timestamps();
+            $t->softDeletes();
+        });
+        Schema::create('pranota_stocks', function (Blueprint $t) {
+            $t->id();
+            $t->string('nomor_pranota');
+            $t->string('lokasi');
+            $t->string('status')->default('approved');
+            $t->json('items');
+            $t->decimal('adjustment', 15, 2)->default(0);
+            $t->timestamps();
+        });
+        Schema::create('pranota_tagihan_lain_lain_batams', function (Blueprint $t) {
+            $t->id();
+            $t->string('nomor_pranota');
+            $t->decimal('total_biaya', 15, 2);
+            $t->timestamps();
+        });
+        Schema::create('stock_amprahans', fn (Blueprint $t) => $t->id());
+        foreach (['pembayaran_biaya_kapals', 'pembayaran_pranota_stocks'] as $name) {
+            Schema::create($name, function (Blueprint $t) {
+                $t->id();
+                $t->string('status_pembayaran')->default('paid');
+                $t->softDeletes();
+            });
+        }
+        Schema::create('pembayaran_biaya_kapal_items', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('pembayaran_biaya_kapal_id');
+            $t->unsignedBigInteger('biaya_kapal_id');
+        });
+        Schema::create('pembayaran_pranota_stock_items', function (Blueprint $t) {
+            $t->id();
+            $t->unsignedBigInteger('pembayaran_pranota_stock_id');
+            $t->unsignedBigInteger('pranota_stock_id');
+        });
+        (require database_path('migrations/2026_12_08_000001_create_pembayaran_pranota_batam_tables.php'))->up();
+        Coa::create(['nama_akun' => 'Kas Batam', 'tipe_akun' => 'Kas', 'saldo' => 10000]);
+        Coa::create(['nama_akun' => 'Hutang Batam', 'tipe_akun' => 'Hutang', 'saldo' => 0]);
+        BiayaKapal::create(['nomor_invoice' => 'BK-1', 'lokasi' => 'batam', 'total_biaya' => 100.25, 'status_pembayaran' => 'pending']);
+        PranotaTagihanLainLainBatam::create(['nomor_pranota' => 'PT-1', 'total_biaya' => 200]);
+        PranotaStock::create(['nomor_pranota' => 'PS-1', 'lokasi' => 'Batam', 'status' => 'approved', 'items' => [['harga' => 50, 'jumlah' => 2, 'adjustment' => 1.25]], 'adjustment' => -1]);
+    }
+
+    protected function tearDown(): void
+    {
+        Model::setEventDispatcher($this->dispatcher);
+        parent::tearDown();
+    }
+
+    private function data(): array
+    {
+        return ['tanggal_pembayaran' => '2026-12-08', 'bank_coa_id' => 1, 'biaya_coa_id' => 2,
+            'biaya_kapal_ids' => [1], 'tagihan_ids' => [1], 'stock_ids' => [1], 'total_pembayaran' => 400.50];
+    }
+
+    public function test_combined_payment_updates_sources_and_balanced_journal(): void
+    {
+        $service = app(PembayaranPranotaBatamService::class);
+        $payment = $service->pay($this->data());
+        $this->assertSame('400.50', $payment->total_pembayaran);
+        $this->assertCount(3, $payment->items);
+        $this->assertSame('paid', BiayaKapal::find(1)->status_pembayaran);
+        $this->assertSame('paid', PranotaStock::find(1)->status);
+        $this->assertSame('9599.50', Coa::find(1)->saldo);
+        $this->assertEquals(400.50, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(400.50, DB::table('coa_transactions')->sum('kredit'));
+        foreach (array_keys($service::SOURCES) as $type) {
+            $this->assertSame(0, $service->query($type)->count());
+        }
+    }
+
+    public function test_duplicate_payment_is_rejected(): void
+    {
+        $service = app(PembayaranPranotaBatamService::class);
+        $service->pay($this->data());
+        $this->expectException(ValidationException::class);
+        $service->pay($this->data());
+    }
+
+    public function test_changed_total_rolls_back_everything(): void
+    {
+        try {
+            app(PembayaranPranotaBatamService::class)->pay(array_replace($this->data(), ['total_pembayaran' => 1]));
+            $this->fail('Expected rejection');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('total_pembayaran', $e->errors());
+        }
+        $this->assertSame(0, PembayaranPranotaBatam::count());
+        $this->assertSame('pending', BiayaKapal::find(1)->status_pembayaran);
+        $this->assertSame('10000.00', Coa::find(1)->saldo);
+    }
+
+    public function test_jakarta_and_unapproved_stock_are_excluded(): void
+    {
+        BiayaKapal::find(1)->update(['lokasi' => 'jakarta']);
+        PranotaStock::find(1)->update(['status' => 'draft']);
+        $service = app(PembayaranPranotaBatamService::class);
+        $this->assertSame(0, $service->query('biaya_kapal')->count());
+        $this->assertSame(0, $service->query('stock')->count());
+        $this->expectException(ValidationException::class);
+        $service->pay($this->data());
+    }
+
+    public function test_existing_ship_payment_is_excluded(): void
+    {
+        DB::table('pembayaran_biaya_kapals')->insert(['id' => 1, 'status_pembayaran' => 'paid']);
+        DB::table('pembayaran_biaya_kapal_items')->insert(['biaya_kapal_id' => 1, 'pembayaran_biaya_kapal_id' => 1]);
+        $this->assertSame(0, app(PembayaranPranotaBatamService::class)->query('biaya_kapal')->count());
+    }
+
+    public function test_journal_failure_rolls_back_payment_and_statuses(): void
+    {
+        $this->mock(CoaTransactionService::class)->shouldReceive('recordDoubleEntry')->once()->andReturn(false);
+        try {
+            app(PembayaranPranotaBatamService::class)->pay($this->data());
+            $this->fail('Expected journal failure');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Jurnal pembayaran gagal disimpan.', $e->getMessage());
+        }
+        $this->assertSame(0, PembayaranPranotaBatam::count());
+        $this->assertSame(0, DB::table('pembayaran_pranota_batam_items')->count());
+        $this->assertSame('pending', BiayaKapal::find(1)->status_pembayaran);
+        $this->assertSame('approved', PranotaStock::find(1)->status);
+    }
+
+    public function test_paid_source_cannot_be_deleted_due_to_foreign_key(): void
+    {
+        app(PembayaranPranotaBatamService::class)->pay($this->data());
+        $this->expectException(\Illuminate\Database\QueryException::class);
+        DB::table('pranota_tagihan_lain_lain_batams')->where('id', 1)->delete();
+    }
+
+    public function test_paid_source_cannot_be_changed_through_eloquent(): void
+    {
+        app(PembayaranPranotaBatamService::class)->pay($this->data());
+        // Register only the payment guard in an isolated dispatcher, without audit observers.
+        Model::setEventDispatcher(new \Illuminate\Events\Dispatcher);
+        $boot = new \ReflectionMethod(BiayaKapal::class, 'bootProtectsBatamPaymentSource');
+        $boot->setAccessible(true);
+        $boot->invoke(null);
+        $this->expectException(ValidationException::class);
+        BiayaKapal::find(1)->update(['total_biaya' => 999]);
+    }
+}

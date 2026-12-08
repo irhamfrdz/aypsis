@@ -753,7 +753,8 @@
 @endphp
 
 @php
-    $hasAktivaPermissions = $hasAktivaPermissions || ($user && $user->can('master-mobil-view'));
+    $hasAktivaPermissions = $hasAktivaPermissions || ($user && ($user->can('master-mobil-view') || $user->can('pembayaran-pranota-batam-view')));
+    $isAktivaRoute = $isAktivaRoute || Request::routeIs('pembayaran-pranota-batam.*');
     $isAktivaRoute = $isAktivaRoute || Request::routeIs('master.armada.*') || Request::routeIs('dashboard-armada.*');
 @endphp
 @if($hasAktivaPermissions)
@@ -956,6 +957,15 @@
         <div class="mx-2 mb-3">
             <a href="{{ route('pranota-stock.index') }}" target="_blank" class="flex items-center py-2 px-3 rounded-lg text-xs hover:bg-indigo-50 hover:text-indigo-700 transition-all duration-200 {{ Request::routeIs('pranota-stock.*') ? 'bg-indigo-50 text-indigo-700 font-medium shadow-sm' : 'text-gray-600 hover:shadow-sm' }}">
                 <span class="text-xs font-medium">Pranota Stock Amprahan</span>
+            </a>
+        </div>
+        @endif
+
+        {{-- Pembayaran Pranota Batam --}}
+        @if(Route::has('pembayaran-pranota-batam.index') && $user && $user->can('pembayaran-pranota-batam-view'))
+        <div class="mx-2 mb-3">
+            <a href="{{ route('pembayaran-pranota-batam.index') }}" target="_blank" class="flex items-center py-2 px-3 rounded-lg text-xs hover:bg-teal-50 hover:text-teal-700 transition-all duration-200 {{ Request::routeIs('pembayaran-pranota-batam.*') ? 'bg-teal-50 text-teal-700 font-medium shadow-sm' : 'text-gray-600 hover:shadow-sm' }}">
+                <span class="text-xs font-medium">Pembayaran Pranota Batam</span>
             </a>
         </div>
         @endif

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class BiayaKapal extends Model
 {
-    use Auditable, SoftDeletes;
+    use Auditable, SoftDeletes, \App\Traits\ProtectsBatamPaymentSource;
 
     public function pelindoDetail()
     {

@@ -37,6 +37,7 @@ class PranotaTagihanLainLainBatamController extends Controller
 
     public function destroy(PranotaTagihanLainLainBatam $pranotaTagihanLainLainBatam)
     {
+        $pranotaTagihanLainLainBatam->assertNotPaidByBatam();
         DB::transaction(function () use ($pranotaTagihanLainLainBatam) {
             $pranotaTagihanLainLainBatam->items()->delete();
             $pranotaTagihanLainLainBatam->delete();

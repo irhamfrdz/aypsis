@@ -153,6 +153,10 @@ class PembayaranBiayaKapalController extends Controller
             $allocations = [];
             $hasTemas = false;
             foreach ($invoices as $invoice) {
+                if (\Illuminate\Support\Facades\Schema::hasTable('pembayaran_pranota_batam_items')
+                    && \App\Models\PembayaranPranotaBatamItem::where('biaya_kapal_id', $invoice->id)->exists()) {
+                    throw ValidationException::withMessages(['biaya_kapal_ids' => 'Invoice sudah dibayar melalui Pembayaran Pranota Batam.']);
+                }
                 if ($temasPayments->isTemas($invoice)) {
                     $hasTemas = true;
                     if ($request->jenis_transaksi !== 'kredit' || (float) $request->total_tagihan_penyesuaian != 0) {

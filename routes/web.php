@@ -6281,6 +6281,15 @@ Route::middleware(['auth'])->group(function () {
         ->name('tagihan-cat.destroy')
         ->middleware('can:tagihan-cat-delete');
 
+    Route::get('pembayaran-pranota-batam', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'index'])
+        ->name('pembayaran-pranota-batam.index')->middleware('can:pembayaran-pranota-batam-view');
+    Route::get('pembayaran-pranota-batam/create', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'create'])
+        ->name('pembayaran-pranota-batam.create')->middleware('can:pembayaran-pranota-batam-create');
+    Route::post('pembayaran-pranota-batam', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'store'])
+        ->name('pembayaran-pranota-batam.store')->middleware('can:pembayaran-pranota-batam-create');
+    Route::get('pembayaran-pranota-batam/{pembayaranPranotaBatam}', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'show'])
+        ->name('pembayaran-pranota-batam.show')->middleware('can:pembayaran-pranota-batam-view');
+
     Route::get('pranota-tagihan-lain-lain-batam', [\App\Http\Controllers\PranotaTagihanLainLainBatamController::class, 'index'])
         ->name('pranota-tagihan-lain-lain-batam.index')
         ->middleware('can:pranota-tagihan-lain-lain-batam-view');

@@ -1,0 +1,117 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\BiayaKapal;
+use App\Models\Coa;
+use App\Models\NomorTerakhir;
+use App\Models\PembayaranPranotaBatam;
+use App\Models\PembayaranPranotaBatamItem;
+use App\Models\PranotaStock;
+use App\Models\PranotaTagihanLainLainBatam;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+class PembayaranPranotaBatamService
+{
+    public const SOURCES = [
+        'biaya_kapal' => [BiayaKapal::class, 'biaya_kapal_id', 'Biaya Kapal'],
+        'tagihan' => [PranotaTagihanLainLainBatam::class, 'pranota_tagihan_id', 'Pranota Tagihan Batam'],
+        'stock' => [PranotaStock::class, 'pranota_stock_id', 'Pranota Stock Amprahan'],
+    ];
+
+    public function query(string $type)
+    {
+        [$model, $column] = self::SOURCES[$type];
+        $query = $model::query()->whereNotIn('id', PembayaranPranotaBatamItem::select($column)->whereNotNull($column));
+        if ($type === 'biaya_kapal') {
+            $query->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])->where('status_pembayaran', 'pending')
+                ->whereDoesntHave('pembayarans', fn ($q) => $q->where('status_pembayaran', 'paid'));
+        } elseif ($type === 'stock') {
+            $query->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])->where('status', 'approved')->whereDoesntHave('pembayaranPranotaStocks');
+        }
+
+        return $query;
+    }
+
+    public function cents($amount): int
+    {
+        return (int) round((float) $amount * 100);
+    }
+
+    public function subtotal(string $type, $source): int
+    {
+        if ($type === 'stock') {
+            return collect($source->hydrated_items ?? [])->sum(fn ($item) => $this->cents(($item['harga'] ?? 0) * ($item['jumlah'] ?? 0)) + $this->cents($item['adjustment'] ?? 0)) + $this->cents($source->adjustment ?? 0);
+        }
+
+        return $this->cents($source->total_biaya ?? $source->nominal);
+    }
+
+    public function pay(array $data): PembayaranPranotaBatam
+    {
+        return DB::transaction(function () use ($data) {
+            $lines = [];
+            $total = 0;
+            foreach (self::SOURCES as $type => [$model, $column]) {
+                $ids = $data[$type.'_ids'] ?? [];
+                if (! $ids) {
+                    continue;
+                }
+                $sources = $this->query($type)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+                if ($sources->count() !== count($ids)) {
+                    throw ValidationException::withMessages([$type.'_ids' => 'Dokumen sudah dibayar, belum disetujui, bukan lokasi Batam, atau tidak tersedia. Muat ulang halaman.']);
+                }
+                foreach ($sources as $source) {
+                    $amount = $this->subtotal($type, $source);
+                    if ($amount <= 0) {
+                        throw ValidationException::withMessages([$type.'_ids' => 'Nominal dokumen harus lebih besar dari nol.']);
+                    }
+                    $lines[] = [$type, $column, $source, $amount];
+                    $total += $amount;
+                }
+            }
+            if (! $lines || $total !== $this->cents($data['total_pembayaran'])) {
+                throw ValidationException::withMessages(['total_pembayaran' => 'Pilih dokumen dan pastikan total sesuai tagihan terbaru. Muat ulang halaman jika nominal berubah.']);
+            }
+            $accounts = Coa::whereIn('id', [$data['bank_coa_id'], $data['biaya_coa_id']])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $bank = $accounts->get($data['bank_coa_id']);
+            $expense = $accounts->get($data['biaya_coa_id']);
+            if (! $bank || ! $expense || $bank->id === $expense->id || ! preg_match('/bank|kas/i', $bank->tipe_akun.' '.$bank->nama_akun)) {
+                throw ValidationException::withMessages(['bank_coa_id' => 'Pilih akun Kas/Bank dan akun biaya yang berbeda.']);
+            }
+            NomorTerakhir::firstOrCreate(['modul' => 'PPB'], ['nomor_terakhir' => 0, 'keterangan' => 'Pembayaran Pranota Batam']);
+            $counter = NomorTerakhir::where('modul', 'PPB')->lockForUpdate()->firstOrFail();
+            $counter->increment('nomor_terakhir');
+            $payment = PembayaranPranotaBatam::create([
+                'nomor_pembayaran' => 'PPB-'.now()->format('m-y').'-'.str_pad($counter->nomor_terakhir, 6, '0', STR_PAD_LEFT),
+                'nomor_accurate' => $data['nomor_accurate'] ?? null,
+                'tanggal_pembayaran' => $data['tanggal_pembayaran'],
+                'bank_coa_id' => $bank->id, 'biaya_coa_id' => $expense->id,
+                'total_pembayaran' => $total / 100, 'keterangan' => $data['keterangan'] ?? null,
+                'created_by' => auth()->id(),
+            ]);
+            foreach ($lines as [$type, $column, $source, $amount]) {
+                if ($type === 'biaya_kapal') {
+                    $source->update(['status_pembayaran' => 'paid']);
+                } elseif ($type === 'stock') {
+                    $source->update(['status' => 'paid']);
+                }
+                $payment->items()->create([
+                    $column => $source->id, 'jenis' => $type,
+                    'nomor_pranota' => $type === 'biaya_kapal' ? $source->nomor_invoice : $source->nomor_pranota,
+                    'subtotal' => $amount / 100,
+                ]);
+            }
+            if (! app(CoaTransactionService::class)->recordDoubleEntry(
+                ['nama_akun' => $expense->nama_akun, 'coa_id' => $expense->id, 'jumlah' => $total / 100],
+                ['nama_akun' => $bank->nama_akun, 'coa_id' => $bank->id, 'jumlah' => $total / 100],
+                $data['tanggal_pembayaran'], $payment->nomor_pembayaran, 'pembayaran_pranota_batam', $data['keterangan'] ?? 'Pembayaran Pranota Batam'
+            )) {
+                throw new \RuntimeException('Jurnal pembayaran gagal disimpan.');
+            }
+
+            return $payment;
+        });
+    }
+}

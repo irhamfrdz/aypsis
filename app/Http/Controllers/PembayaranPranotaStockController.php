@@ -121,7 +121,10 @@ class PembayaranPranotaStockController extends Controller
             $pembayaran->akunItems()->createMany($validated['akun_items']);
 
             foreach ($validated['pranota_stock_ids'] as $pranotaId) {
-                $pranota = PranotaStock::findOrFail($pranotaId);
+                $pranota = PranotaStock::whereKey($pranotaId)->lockForUpdate()->firstOrFail();
+                if ($pranota->status !== 'approved' || $pranota->pembayaranPranotaStocks()->exists()) {
+                    throw ValidationException::withMessages(['pranota_stock_ids' => 'Pranota sudah dibayar atau belum disetujui.']);
+                }
 
                 // Calculate subtotal for this pranota
                 $subtotal = 0;
