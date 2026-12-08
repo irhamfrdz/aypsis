@@ -6999,6 +6999,7 @@ Route::middleware(['auth'])->prefix('report')->name('report.')->group(function (
     Route::get('/kas-batam/view', [App\Http\Controllers\Report\KasBatamController::class, 'view'])->name('kas-batam.view');
     Route::get('/kas-batam/export', [App\Http\Controllers\Report\KasBatamController::class, 'export'])->name('kas-batam.export');
     Route::post('/kas-batam/topup', [App\Http\Controllers\Report\KasBatamController::class, 'topup'])->name('kas-batam.topup');
+    Route::delete('/kas-batam/topup/{id}', [App\Http\Controllers\Report\KasBatamController::class, 'destroyTopup'])->name('kas-batam.topup.destroy');
     Route::post('/kas-batam/swap/{id}', [App\Http\Controllers\Report\KasBatamController::class, 'swap'])->name('kas-batam.swap');
     Route::post('/kas-batam/update-starting-balance', [App\Http\Controllers\Report\KasBatamController::class, 'updateStartingBalance'])->name('kas-batam.update-starting-balance')->middleware('only.kiky');
 

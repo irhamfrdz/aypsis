@@ -64,6 +64,10 @@
                 </div>
             @endif
 
+            @error('topup')
+                <div role="alert" class="mb-4 rounded-md border-l-4 border-red-500 bg-red-100 p-4 text-sm font-medium text-red-700">{{ $message }}</div>
+            @enderror
+
             @if(!$akunCoa)
                 <div class="mb-4 bg-yellow-100 border-l-4 border-yellow-500 text-yellow-700 p-4 rounded-md" role="alert">
                     <div class="flex items-center">
@@ -217,6 +221,7 @@
                                 </td>
                                 @if(Auth::user()->isSuperAdmin())
                                 <td class="px-4 py-3 align-top text-sm text-center">
+                                    <div class="flex items-center justify-center gap-1">
                                     <form action="{{ route($routePrefix.'.swap', $trx->id) }}" method="POST" onsubmit="return confirm('Tukar posisi Pemasukan/Pengeluaran transaksi ini?')">
                                         @csrf
                                         <button type="submit" class="text-indigo-600 hover:text-indigo-900 p-1 rounded-full hover:bg-indigo-50 transition-colors duration-200" title="Tukar Pemasukan/Pengeluaran">
@@ -225,6 +230,16 @@
                                             </svg>
                                         </button>
                                     </form>
+                                    @if($routePrefix === 'report.kas-batam' && strtolower((string) Auth::user()->username) === 'kiky' && $trx->can_delete_topup)
+                                        <form action="{{ route('report.kas-batam.topup.destroy', $trx->id) }}" method="POST" onsubmit="return confirm('Hapus top up ini? Jurnal top up akan dihapus dan saldo terkait disesuaikan. Tindakan ini tidak dapat dibatalkan.');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="rounded-full p-1 text-red-600 transition-colors duration-200 hover:bg-red-50 hover:text-red-800 focus:outline-none focus:ring-2 focus:ring-red-500" title="Hapus Top Up" aria-label="Hapus top up {{ $trx->nomor_accurate ?: $trx->nomor_referensi }}">
+                                                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m4 0V4a1 1 0 011-1h4a1 1 0 011 1v3M3 7h18m-8 4v6m-4-6v6"/></svg>
+                                            </button>
+                                        </form>
+                                    @endif
+                                    </div>
                                 </td>
                                 @endif
                             </tr>

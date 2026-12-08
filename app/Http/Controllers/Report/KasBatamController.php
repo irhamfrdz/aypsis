@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Report;
 
 use App\Models\Coa;
+use App\Models\CoaTransaction;
 use App\Services\CoaTransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +25,9 @@ class KasBatamController extends KasTruckController
     {
         $view = parent::view($request);
         $bank = $view->getData()['akunCoa'];
+        foreach ($view->getData()['transactions'] as $transaction) {
+            $transaction->can_delete_topup = $this->isTopupTransaction($transaction);
+        }
 
         return $view->with('topupAccounts', Coa::query()
             ->when($bank, fn ($query) => $query->where('id', '!=', $bank->id))
@@ -81,5 +85,68 @@ class KasBatamController extends KasTruckController
         }
 
         return back()->with('success', 'Top-Up Saldo berhasil dicatat ke jurnal debit dan kredit '.$this->reportLabel.'!');
+    }
+
+    private function isTopupTransaction(CoaTransaction $transaction): bool
+    {
+        return $transaction->jenis_transaksi === 'Top Up Kas Batam'
+            || ($transaction->jenis_transaksi === 'Debit'
+                && (float) $transaction->debit > 0 && (float) $transaction->kredit === 0.0
+                && ! $transaction->paired_transaction_id
+                && ($transaction->akun_coa_id || preg_match('/top[\s-]*up/i', (string) $transaction->keterangan))
+                && $transaction->keterangan !== 'Penyesuaian Saldo Sebelum Periode');
+    }
+
+    public function destroyTopup(Request $request, $id)
+    {
+        // Check the actual username: super-admin gates and only.kiky also allow admin.
+        abort_unless(strtolower((string) $request->user()?->username) === 'kiky', 403, 'Hanya user kiky yang dapat menghapus top up.');
+        $bank = $this->account();
+        abort_unless($bank, 404);
+        $transaction = CoaTransaction::where('coa_id', $bank->id)->findOrFail($id);
+        abort_unless($this->isTopupTransaction($transaction), 422, 'Transaksi ini bukan top up Kas Batam.');
+
+        try {
+            DB::transaction(function () use ($transaction, $bank) {
+                $pair = $transaction->jenis_transaksi === 'Top Up Kas Batam'
+                    ? CoaTransaction::find($transaction->paired_transaction_id) : null;
+                if ($transaction->jenis_transaksi === 'Top Up Kas Batam' && ! $pair) {
+                    throw ValidationException::withMessages(['topup' => 'Pasangan jurnal top up tidak ditemukan. Penghapusan dibatalkan.']);
+                }
+                $accounts = Coa::whereIn('id', [$bank->id, $pair?->coa_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $entries = CoaTransaction::whereIn('id', [$transaction->id, $pair?->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                $entry = $entries->get($transaction->id);
+                if (! $entry || $entry->coa_id !== $bank->id || ! $this->isTopupTransaction($entry)) {
+                    throw ValidationException::withMessages(['topup' => 'Transaksi telah berubah. Muat ulang laporan.']);
+                }
+                if ($entry->jenis_transaksi === 'Top Up Kas Batam') {
+                    $counterpart = $entries->get($entry->paired_transaction_id);
+                    if ($accounts->count() !== 2 || ! $counterpart
+                        || $counterpart->paired_transaction_id !== $entry->id
+                        || $counterpart->jenis_transaksi !== 'Top Up Kas Batam'
+                        || $entry->debit !== $counterpart->kredit || $entry->kredit !== $counterpart->debit) {
+                        throw ValidationException::withMessages(['topup' => 'Pasangan jurnal top up tidak seimbang. Penghapusan dibatalkan.']);
+                    }
+                    foreach ($entries as $journal) {
+                        $account = $accounts->get($journal->coa_id);
+                        $account->saldo = (float) $account->saldo - (float) $journal->debit + (float) $journal->kredit;
+                        $account->save();
+                    }
+                }
+                // Legacy single-entry top-ups never updated master COA balances.
+                // Removing their ledger entry updates report balances without reversing an unapplied master balance change.
+                foreach ($entries as $journal) {
+                    $journal->delete();
+                }
+            });
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->with('error', 'Top up gagal dihapus. Jurnal dan saldo tidak diubah.');
+        }
+
+        return back()->with('success', 'Top up Kas Batam berhasil dihapus dan saldo terkait telah disesuaikan.');
     }
 }

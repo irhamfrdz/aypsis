@@ -248,4 +248,149 @@ class KasBatamReportTest extends TestCase
         $this->assertEquals(100, DB::table('coa_transactions')->sum('debit'));
         $this->assertEquals(100, DB::table('coa_transactions')->sum('kredit'));
     }
+
+    private function deleteRequest(string $username = 'kiky'): Request
+    {
+        $request = Request::create('/', 'DELETE');
+        $request->setUserResolver(fn () => new \App\Models\User(['username' => $username]));
+
+        return $request;
+    }
+
+    public function test_only_kiky_can_delete_topup_even_when_other_user_is_admin(): void
+    {
+        \App\Models\CoaTransaction::withoutEvents(fn () => app(KasBatamController::class)->topup(Request::create('/', 'POST', $this->topupData())));
+        $id = DB::table('coa_transactions')->where('coa_id', 1)->value('id');
+        foreach (['admin', 'staff'] as $username) {
+            try {
+                app(KasBatamController::class)->destroyTopup($this->deleteRequest($username), $id);
+                $this->fail('Only kiky may delete top-ups.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                $this->assertSame(403, $e->getStatusCode());
+            }
+        }
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+        $this->assertEquals(5000000.25, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+    }
+
+    public function test_delete_topup_removes_exact_pair_and_restores_balances_with_duplicate_references(): void
+    {
+        $controller = app(KasBatamController::class);
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->topup(Request::create('/', 'POST', $this->topupData())));
+        $id = DB::table('coa_transactions')->where('coa_id', 1)->value('id');
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->topup(Request::create('/', 'POST', array_replace($this->topupData(), ['nominal' => 100]))));
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->destroyTopup($this->deleteRequest(), $id));
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+        $this->assertNull(DB::table('coa_transactions')->where('id', $id)->first());
+        $this->assertEquals(100, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(-100, DB::table('akun_coa')->where('id', 3)->value('saldo'));
+        $this->assertEquals(100, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(100, DB::table('coa_transactions')->sum('kredit'));
+    }
+
+    public function test_delete_reversed_topup_restores_both_accounts(): void
+    {
+        $controller = app(KasBatamController::class);
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->topup(Request::create('/', 'POST', $this->topupData())));
+        $id = DB::table('coa_transactions')->where('coa_id', 1)->value('id');
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->swap($id));
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->destroyTopup($this->deleteRequest(), $id));
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+        $this->assertEquals(0, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(0, DB::table('akun_coa')->where('id', 3)->value('saldo'));
+    }
+
+    public function test_legacy_topup_can_be_deleted_without_reversing_unapplied_master_balance(): void
+    {
+        $id = $this->transaction(1, '2026-12-01', 'BCB26 1200001', 50000000, 0, 'Debit');
+        DB::table('coa_transactions')->where('id', $id)->update(['keterangan' => 'TERIMA TRANSFERAN TOP UP DARI EBK JAKARTA']);
+        $controller = app(KasBatamController::class);
+        $this->assertTrue($controller->view(Request::create('/'))->getData()['transactions']->first()->can_delete_topup);
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->destroyTopup($this->deleteRequest(), $id));
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+        $this->assertEquals(0, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(0, $controller->view(Request::create('/'))->getData()['saldoAkhir']);
+    }
+
+    public function test_delete_rejects_payments_starting_balances_and_other_bank_accounts(): void
+    {
+        foreach ([
+            [1, 'Pembayaran Aktivitas ATB', 'Pembayaran vendor', 422],
+            [1, 'Debit', 'Penyesuaian Saldo Sebelum Periode', 422],
+            [1, 'Debit', 'Mutasi lain', 422],
+            [2, 'Debit', 'Top up bank lain', 404],
+        ] as [$account, $type, $description, $status]) {
+            $id = $this->transaction($account, '2026-12-01', 'REF', 100, 0, $type);
+            DB::table('coa_transactions')->where('id', $id)->update(['keterangan' => $description]);
+            try {
+                app(KasBatamController::class)->destroyTopup($this->deleteRequest(), $id);
+                $this->fail('Expected non-top-up or other bank transaction to be rejected.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                $this->assertSame($status, $e->getStatusCode());
+            } catch (\Illuminate\Database\Eloquent\ModelNotFoundException $e) {
+                $this->assertSame(404, $status);
+            }
+            $this->assertNotNull(DB::table('coa_transactions')->where('id', $id)->first());
+        }
+    }
+
+    public function test_unbalanced_topup_pair_cannot_be_deleted(): void
+    {
+        $controller = app(KasBatamController::class);
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->topup(Request::create('/', 'POST', $this->topupData())));
+        $bank = DB::table('coa_transactions')->where('coa_id', 1)->first();
+        DB::table('coa_transactions')->where('id', $bank->paired_transaction_id)->update(['kredit' => 1]);
+        try {
+            \App\Models\CoaTransaction::withoutEvents(fn () => $controller->destroyTopup($this->deleteRequest(), $bank->id));
+            $this->fail('Expected corrupted journal pair to be rejected.');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('topup', $e->errors());
+        }
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+        $this->assertEquals(5000000.25, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+    }
+
+    public function test_delete_button_is_rendered_only_for_kiky_on_batam_topups(): void
+    {
+        $template = file_get_contents(resource_path('views/report/kas-truck/index.blade.php'));
+        preg_match('/@if\(\$routePrefix === \'report\.kas-batam\'[\s\S]*?@endif/', $template, $matches);
+        $this->assertNotEmpty($matches);
+        $viewer = null;
+        \Illuminate\Support\Facades\Auth::shouldReceive('user')->andReturnUsing(function () use (&$viewer) {
+            return $viewer;
+        });
+        foreach ([['kiky', 'report.kas-batam', true], ['admin', 'report.kas-batam', false], ['staff', 'report.kas-batam', false], ['kiky', 'report.kas-truck', false]] as [$username, $prefix, $visible]) {
+            $viewer = new \App\Models\User(['username' => $username]);
+            $trx = new \App\Models\CoaTransaction(['nomor_referensi' => 'TOPUP']);
+            $trx->id = 1;
+            $trx->can_delete_topup = true;
+            $html = \Illuminate\Support\Facades\Blade::render($matches[0], ['routePrefix' => $prefix, 'trx' => $trx]);
+            $this->assertSame($visible, str_contains($html, 'Hapus Top Up'), $username.' '.$prefix);
+        }
+        $route = app('router')->getRoutes()->getByName('report.kas-batam.topup.destroy');
+        $this->assertSame(['DELETE'], $route->methods());
+    }
+
+    public function test_delete_failure_rolls_back_removed_journal_and_balance_reversal(): void
+    {
+        $controller = app(KasBatamController::class);
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->topup(Request::create('/', 'POST', $this->topupData())));
+        $id = DB::table('coa_transactions')->where('coa_id', 1)->value('id');
+        $dispatcher = \Illuminate\Database\Eloquent\Model::getEventDispatcher();
+        \Illuminate\Database\Eloquent\Model::setEventDispatcher(new \Illuminate\Events\Dispatcher);
+        try {
+            \App\Models\CoaTransaction::deleting(function ($journal) {
+                if ($journal->coa_id === 3) {
+                    throw new \RuntimeException('Simulated second journal deletion failure');
+                }
+            });
+            $response = $controller->destroyTopup($this->deleteRequest(), $id);
+            $this->assertTrue($response->getSession()->has('error'));
+        } finally {
+            \Illuminate\Database\Eloquent\Model::setEventDispatcher($dispatcher);
+        }
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+        $this->assertEquals(5000000.25, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(-5000000.25, DB::table('akun_coa')->where('id', 3)->value('saldo'));
+    }
 }
