@@ -118,7 +118,42 @@ class MasterKapalController extends Controller
     {
         $masterKapal->load(['assets' => fn ($query) => $query->orderBy('kode_asset')]);
 
-        return view('master-kapal.show', compact('masterKapal'));
+        $amprahanQuery = DB::table('stock_amprahan_usages as usage')
+            ->leftJoin('stock_amprahans as stock', 'stock.id', '=', 'usage.stock_amprahan_id')
+            ->leftJoin('master_nama_barang_amprahans as master', 'master.id', '=', 'stock.master_nama_barang_amprahan_id')
+            ->whereNull('usage.deleted_at')
+            ->where('usage.kapal_id', $masterKapal->id);
+        if (request()->filled('amprahan_start_date')) {
+            $amprahanQuery->whereDate('usage.tanggal_pengambilan', '>=', request('amprahan_start_date'));
+        }
+        if (request()->filled('amprahan_end_date')) {
+            $amprahanQuery->whereDate('usage.tanggal_pengambilan', '<=', request('amprahan_end_date'));
+        }
+        $categoryExpression = "COALESCE(NULLIF(master.kategori, ''), 'belum-dikelompokkan')";
+        $amprahanGroups = (clone $amprahanQuery)->selectRaw("{$categoryExpression} as kategori, COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya")
+            ->groupByRaw($categoryExpression)->get()->keyBy('kategori');
+        if (request()->filled('amprahan_category')) {
+            $amprahanQuery->whereRaw("{$categoryExpression} = ?", [request('amprahan_category')]);
+        }
+        $amprahanTypes = (clone $amprahanQuery)
+            ->selectRaw("COALESCE(master.id, 0) as id, COALESCE(master.nama_barang, 'Tanpa Master/Type') as nama_master, COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya")
+            ->groupBy('master.id', 'master.nama_barang')
+            ->orderBy('master.nama_barang')->get();
+        if (request()->filled('amprahan_type')) {
+            if ((string) request('amprahan_type') === '0') {
+                $amprahanQuery->whereNull('master.id');
+            } else {
+                $amprahanQuery->where('master.id', request('amprahan_type'));
+            }
+        }
+        $amprahanSummary = (clone $amprahanQuery)->selectRaw('COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya')->first();
+        $amprahanItems = $amprahanQuery->select('usage.*', 'stock.nama_barang', 'stock.type_barang', 'stock.satuan', 'stock.harga_satuan', 'stock.nomor_bukti', 'master.nama_barang as nama_master')
+            ->selectRaw("{$categoryExpression} as kategori")
+            ->orderByDesc('usage.tanggal_pengambilan')->orderByDesc('usage.id')
+            ->paginate(20, ['*'], 'amprahan_page')
+            ->appends(array_merge(request()->only(['amprahan_start_date', 'amprahan_end_date', 'amprahan_category', 'amprahan_type']), ['tab' => 'amprahan']));
+
+        return view('master-kapal.show', compact('masterKapal', 'amprahanSummary', 'amprahanItems', 'amprahanGroups', 'amprahanTypes'));
     }
 
     /**

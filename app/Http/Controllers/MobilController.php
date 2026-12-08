@@ -329,14 +329,25 @@ class MobilController extends Controller
         if (request()->filled('amprahan_category')) {
             $amprahanQuery->whereRaw("{$categoryExpression} = ?", [request('amprahan_category')]);
         }
+        $amprahanTypes = (clone $amprahanQuery)
+            ->selectRaw("COALESCE(master.id, 0) as id, COALESCE(master.nama_barang, 'Tanpa Master/Type') as nama_master, COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya")
+            ->groupBy('master.id', 'master.nama_barang')
+            ->orderBy('master.nama_barang')->get();
+        if (request()->filled('amprahan_type')) {
+            if ((string) request('amprahan_type') === '0') {
+                $amprahanQuery->whereNull('master.id');
+            } else {
+                $amprahanQuery->where('master.id', request('amprahan_type'));
+            }
+        }
         $amprahanSummary = (clone $amprahanQuery)->selectRaw('COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya')->first();
-        $amprahanItems = $amprahanQuery->select('usage.*', 'stock.nama_barang', 'stock.type_barang', 'stock.satuan', 'stock.harga_satuan', 'stock.nomor_bukti')
+        $amprahanItems = $amprahanQuery->select('usage.*', 'stock.nama_barang', 'stock.type_barang', 'stock.satuan', 'stock.harga_satuan', 'stock.nomor_bukti', 'master.nama_barang as nama_master')
             ->selectRaw("{$categoryExpression} as kategori")
             ->orderByDesc('usage.tanggal_pengambilan')->orderByDesc('usage.id')
             ->paginate(20, ['*'], 'amprahan_page')
-            ->appends(array_merge(request()->only(['amprahan_start_date', 'amprahan_end_date', 'amprahan_category']), ['tab' => 'amprahan']));
+            ->appends(array_merge(request()->only(['amprahan_start_date', 'amprahan_end_date', 'amprahan_category', 'amprahan_type']), ['tab' => 'amprahan']));
 
-        return view('master-mobil.show', compact('mobil', 'bbmSummary', 'bbmItems', 'tireSummary', 'tireItems', 'amprahanSummary', 'amprahanItems', 'amprahanGroups'));
+        return view('master-mobil.show', compact('mobil', 'bbmSummary', 'bbmItems', 'tireSummary', 'tireItems', 'amprahanSummary', 'amprahanItems', 'amprahanGroups', 'amprahanTypes'));
     }
 
     /**

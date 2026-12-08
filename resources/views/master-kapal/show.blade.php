@@ -42,6 +42,13 @@
         </div>
     </div>
 
+    <nav class="kapal-detail-tabs" aria-label="Detail kapal">
+        <a href="{{ route('master-kapal.show', $masterKapal->id) }}" @if(request('tab') !== 'amprahan') aria-current="page" @endif><i class="fas fa-ship mr-2" aria-hidden="true"></i>Informasi Kapal</a>
+        <a href="{{ route('master-kapal.show', ['master_kapal' => $masterKapal->id, 'tab' => 'amprahan']) }}" @if(request('tab') === 'amprahan') aria-current="page" @endif><i class="fas fa-box mr-2" aria-hidden="true"></i>Amprahan <span>{{ number_format($amprahanSummary->total_transaksi, 0, ',', '.') }}</span></a>
+    </nav>
+    @if(request('tab') === 'amprahan')
+        @include('master-kapal._amprahan')
+    @else
     <!-- Main Info Card -->
     <div class="bg-white rounded-lg shadow-sm border border-gray-200 mb-6">
         <div class="p-6 border-b border-gray-200 flex items-center justify-between">
@@ -416,6 +423,8 @@
         </div>
     </details>
 
+    @endif
+
     <!-- Danger Zone -->
     @can('master-kapal.delete')
     <div class="bg-white rounded-lg shadow-sm border-2 border-red-200 overflow-hidden">
@@ -450,3 +459,13 @@
 </div>
 @endsection
 
+
+@push('styles')
+<style>
+    .kapal-detail-tabs { display:flex; gap:6px; border-bottom:1px solid #e2e8f0; margin:20px 0; overflow-x:auto; }
+    .kapal-detail-tabs a { padding:13px 16px; border-bottom:3px solid transparent; color:#64748b; font-size:13px; font-weight:600; white-space:nowrap; }
+    .kapal-detail-tabs a[aria-current="page"] { color:#2563eb; border-color:#2563eb; background:#eff6ff; }
+    .kapal-detail-tabs a:focus-visible { outline:2px solid #2563eb; outline-offset:-3px; }
+    .kapal-detail-tabs span { margin-left:6px; padding:2px 7px; border-radius:10px; background:#e2e8f0; font-size:10px; }
+</style>
+@endpush

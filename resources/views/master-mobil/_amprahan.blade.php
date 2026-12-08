@@ -8,6 +8,7 @@
         <div class="mobil-fuel-filter-heading"><span>Periode Pemakaian</span><span>Kosongkan tanggal untuk seluruh periode</span></div>
         <form action="{{ route('master.mobil.show', $mobil->id) }}" method="GET" class="mobil-fuel-filters">
             <input type="hidden" name="tab" value="amprahan">
+            @if(request()->filled('amprahan_type'))<input type="hidden" name="amprahan_type" value="{{ request('amprahan_type') }}">@endif
             @if(request('amprahan_category'))<input type="hidden" name="amprahan_category" value="{{ request('amprahan_category') }}">@endif
             <div><label for="amprahan-start" class="mb-1 block text-xs text-gray-600">Tanggal Mulai</label><input type="date" id="amprahan-start" name="amprahan_start_date" value="{{ request('amprahan_start_date') }}" class="rounded-lg px-3 py-2"></div>
             <div><label for="amprahan-end" class="mb-1 block text-xs text-gray-600">Tanggal Akhir</label><input type="date" id="amprahan-end" name="amprahan_end_date" value="{{ request('amprahan_end_date') }}" class="rounded-lg px-3 py-2"></div>
@@ -19,7 +20,8 @@
         <div><h4 class="text-sm font-semibold text-gray-900">Kelompok Pemakaian</h4><p class="mt-1 text-xs text-gray-500">Klik kelompok untuk melihat rincian. Ringkasan mengikuti rentang tanggal.</p></div>
         <a href="{{ route('master.mobil.show', array_merge(['mobil' => $mobil->id, 'tab' => 'amprahan'], request()->only(['amprahan_start_date', 'amprahan_end_date']))) }}" class="text-xs font-semibold text-blue-700">Tampilkan Semua Kelompok</a>
     </div>
-    <div class="amprahan-category-grid">
+    @include('components.amprahan-slider-controls', ['sliderId' => 'amprahan-group-slider', 'sliderLabel' => 'grup barang'])
+    <div id="amprahan-group-slider" class="amprahan-category-grid" tabindex="0" role="region" aria-label="Grup barang Amprahan, geser ke samping">
         @foreach(config('amprahan_categories') as $key => $category)
             @php($group = $amprahanGroups->get($key))
             <a href="{{ route('master.mobil.show', array_merge(['mobil' => $mobil->id, 'tab' => 'amprahan', 'amprahan_category' => $key], request()->only(['amprahan_start_date', 'amprahan_end_date']))) }}" class="amprahan-category-card {{ request('amprahan_category') === $key ? 'is-selected' : '' }}" @if(request('amprahan_category') === $key) aria-current="true" @endif>
@@ -29,6 +31,7 @@
             </a>
         @endforeach
     </div>
+    @include('components.amprahan-types', ['amprahanRoute' => 'master.mobil.show', 'amprahanRouteParameters' => ['mobil' => $mobil->id]])
     <dl class="mobil-fuel-summary">
         <div class="mobil-fuel-stat"><dt>Catatan Pemakaian</dt><dd>{{ number_format($amprahanSummary->total_transaksi, 0, ',', '.') }}</dd><p>Jumlah baris pemakaian sesuai periode</p></div>
         <div class="mobil-fuel-stat mobil-fuel-stat-cost"><dt>Total Biaya Pemakaian</dt><dd>Rp {{ number_format($amprahanSummary->total_biaya, 0, ',', '.') }}</dd><p>Jumlah pakai × harga satuan stok yang tersedia</p></div>
@@ -43,7 +46,7 @@
                         <td>{{ $amprahanItems->firstItem() + $loop->index }}</td>
                         <td class="whitespace-nowrap">{{ $item->tanggal_pengambilan ? \Carbon\Carbon::parse($item->tanggal_pengambilan)->format('d/m/Y') : '-' }}</td>
                         <td class="font-semibold text-blue-700">{{ $item->nomor_bukti ?: '-' }}</td>
-                        <td>{{ $item->nama_barang ?: '-' }}<p class="mt-1 text-xs text-gray-500">{{ config('amprahan_categories')[$item->kategori]['label'] ?? 'Belum Dikelompokkan' }}</p></td>
+                        <td>{{ $item->nama_barang ?: '-' }}<p class="mt-1 text-xs font-semibold text-gray-600">Master/Type: {{ $item->nama_master ?: 'Tanpa Master/Type' }}</p><p class="mt-1 text-xs text-gray-500">{{ config('amprahan_categories')[$item->kategori]['label'] ?? 'Belum Dikelompokkan' }}</p></td>
                         <td>{{ collect(['Kendaraan' => $item->kendaraan_id, 'Truck' => $item->truck_id, 'Buntut' => $item->buntut_id])->filter(fn ($id) => (string) $id === (string) $mobil->id)->keys()->implode(' / ') }}</td>
                         <td class="whitespace-nowrap">{{ number_format($item->jumlah, 2, ',', '.') }} {{ $item->satuan }}</td>
                         <td class="whitespace-nowrap text-right">{{ $item->harga_satuan !== null ? 'Rp '.number_format($item->harga_satuan, 0, ',', '.') : '—' }}</td>
@@ -60,7 +63,9 @@
 </div>
 @push('styles')
 <style>
-    .amprahan-category-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; margin: 16px 0; }
+    .amprahan-category-grid { display: flex; gap: 12px; margin: 12px 0 16px; padding: 3px 3px 12px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 3px; scrollbar-width: thin; scrollbar-color: #94a3b8 #e2e8f0; }
+    .amprahan-category-grid > .amprahan-category-card { flex: 0 0 240px; scroll-snap-align: start; }
+    .amprahan-category-grid:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
     .amprahan-category-card { display: block; min-width: 0; padding: 18px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; transition: border-color .15s,box-shadow .15s; }
     .amprahan-category-card:hover, .amprahan-category-card.is-selected { border-color: #2563eb; box-shadow: 0 0 0 1px #2563eb; background: #eff6ff; }
     .amprahan-category-card:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
@@ -68,7 +73,6 @@
     .amprahan-category-label i { color: #2563eb; }
     .amprahan-category-cost { margin-top: 16px; font-size: 18px; font-weight: 700; color: #0f172a; overflow-wrap: anywhere; }
     .amprahan-category-count { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; font-size: 10px; color: #64748b; }
-    @media(max-width:1100px) { .amprahan-category-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-    @media(max-width:480px) { .amprahan-category-grid { grid-template-columns: minmax(0,1fr); } }
+    @media(max-width:480px) { .amprahan-category-grid > .amprahan-category-card { flex-basis: 82%; } }
 </style>
 @endpush

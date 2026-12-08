@@ -18,8 +18,9 @@ class MobilFuelHistoryTest extends TestCase
         Schema::create('master_nama_barang_amprahans', function (Blueprint $table) {
             $table->id();
             $table->string('kategori')->nullable();
+            $table->string('nama_barang')->nullable();
         });
-        DB::table('master_nama_barang_amprahans')->insert(['id' => 1, 'kategori' => 'ban-velg']);
+        DB::table('master_nama_barang_amprahans')->insert(['id' => 1, 'kategori' => 'ban-velg', 'nama_barang' => 'Master Ban']);
         Schema::create('stock_amprahans', function (Blueprint $table) {
             $table->id();
             $table->integer('master_nama_barang_amprahan_id')->nullable();
@@ -133,5 +134,19 @@ class MobilFuelHistoryTest extends TestCase
         $this->assertFalse($dated['amprahanGroups']->has('ban-velg'));
         $this->assertEquals(1, $dated['amprahanSummary']->total_transaksi);
         $this->assertStringContainsString('Kelompok Pemakaian', view('master-mobil._amprahan', array_merge($dated, ['errors' => new \Illuminate\Support\ViewErrorBag]))->render());
+        DB::table('master_nama_barang_amprahans')->insert(['id' => 2, 'kategori' => 'ban-velg', 'nama_barang' => 'Master Velg']);
+        DB::table('stock_amprahans')->insert(['id' => 3, 'master_nama_barang_amprahan_id' => 2, 'nama_barang' => 'Velg Uji', 'harga_satuan' => 10000]);
+        DB::table('stock_amprahan_usages')->insert(['stock_amprahan_id' => 3, 'kendaraan_id' => 1, 'jumlah' => 1, 'tanggal_pengambilan' => '2026-11-02']);
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'ban-velg', 'amprahan_type' => '1', 'amprahan_start_date' => '2026-11-01', 'amprahan_end_date' => '2026-11-30']));
+        $typed = app(MobilController::class)->show(1)->getData();
+        $this->assertCount(2, $typed['amprahanTypes']);
+        $this->assertEquals(1, $typed['amprahanSummary']->total_transaksi);
+        $this->assertEquals('Master Ban', $typed['amprahanItems']->first()->nama_master);
+        $this->assertEquals(10000, $typed['amprahanTypes']->firstWhere('id', 2)->total_biaya);
+        $html = view('master-mobil._amprahan', array_merge($typed, ['errors' => new \Illuminate\Support\ViewErrorBag]))->render();
+        $this->assertStringContainsString('Master Velg', $html);
+        $this->assertStringNotContainsString('Velg Uji', $html);
+        $this->assertStringContainsString('amprahan_type=2', $html);
+        $this->assertStringContainsString('name="amprahan_type" value="1"', $html);
     }
 }
