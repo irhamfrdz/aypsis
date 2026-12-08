@@ -11,7 +11,7 @@
         </div>
         <div>
             <label for="account-amount-{{ $index }}" class="mb-1.5 block text-sm font-medium text-gray-700">Nominal <span class="text-red-500" aria-hidden="true">*</span></label>
-            <input required type="number" inputmode="decimal" id="account-amount-{{ $index }}" name="akun_items[{{ $index }}][nominal]" value="{{ $line['nominal'] ?? '' }}" min="0.01" max="9999999999999.99" step="0.01" placeholder="0,00" class="batam-account-amount block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-right text-sm tabular-nums text-gray-900 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
+            <input required type="number" inputmode="decimal" id="account-amount-{{ $index }}" name="akun_items[{{ $index }}][nominal]" value="{{ $line['nominal'] ?? '' }}" min="0.01" max="9999999999999.99" step="any" placeholder="0,00" class="batam-account-amount block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-right text-sm tabular-nums text-gray-900 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
         </div>
         <div>
             <label for="account-memo-{{ $index }}" class="mb-1.5 block text-sm font-medium text-gray-700">Memo <span class="font-normal text-gray-400">(opsional)</span></label>

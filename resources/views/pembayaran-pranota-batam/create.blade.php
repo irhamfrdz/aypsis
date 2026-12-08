@@ -262,20 +262,50 @@ document.addEventListener('DOMContentLoaded', function () {
         updateTotal();
     });
     const money = amount => (amount / 100).toLocaleString('id-ID', {style: 'currency', currency: 'IDR'});
+    function readAccountAmount(input, index) {
+        const value = input.value.trim();
+        let error = '';
+        let cents = null;
+        if (value === '') {
+            error = 'Nominal akun baris ' + (index + 1) + ' belum diisi. Isi nominal atau hapus baris yang tidak digunakan.';
+        } else if (!/^\d+(?:\.\d{1,2})?$/.test(value)) {
+            error = 'Nominal akun baris ' + (index + 1) + ' harus berupa angka positif dengan maksimal 2 angka desimal.';
+        } else {
+            const [whole, fraction = ''] = value.split('.');
+            cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+            if (!Number.isSafeInteger(cents) || cents <= 0 || cents > 999999999999999) {
+                cents = null;
+                error = 'Nominal akun baris ' + (index + 1) + ' harus lebih dari nol dan maksimal Rp 9.999.999.999.999,99.';
+            }
+        }
+        input.setCustomValidity(error);
+        input.setAttribute('aria-invalid', error ? 'true' : 'false');
+        return { cents, error };
+    }
     function updateTotal() {
         const selected = Array.from(form.querySelectorAll('.batam-document:checked:not(:disabled)'));
         const cents = selected.reduce((sum, input) => sum + Number(input.dataset.cents), 0);
         document.getElementById('batam-total').textContent = money(cents);
         document.getElementById('batam-total-input').value = (cents / 100).toFixed(2);
         const amounts = Array.from(accountRows.querySelectorAll('.batam-account-amount'));
-        const totalAccounts = amounts.reduce((sum, input) => sum + Math.round((Number(input.value) || 0) * 100), 0);
+        const accountAmounts = amounts.map(readAccountAmount);
+        const totalAccounts = accountAmounts.reduce((sum, amount) => sum + (amount.cents ?? 0), 0);
         const difference = cents - totalAccounts;
-        const validAmounts = amounts.every(input => input.value !== '' && input.validity.valid);
+        const invalidAmount = accountAmounts.find(amount => amount.error);
+        const validAmounts = amounts.length > 0 && !invalidAmount;
         document.getElementById('batam-submit').disabled = submitting || cents <= 0 || difference !== 0 || !validAmounts;
         document.getElementById('batam-accounts-total').textContent = money(totalAccounts);
         document.getElementById('batam-accounts-difference').textContent = money(difference);
         const status = document.getElementById('batam-accounts-status');
-        status.textContent = cents > 0 && difference === 0 && validAmounts ? 'Total akun sudah sesuai dengan total pembayaran.' : 'Jumlah nominal seluruh akun harus sama dengan total pembayaran.';
+        if (cents <= 0) {
+            status.textContent = 'Pilih minimal satu dokumen pembayaran.';
+        } else if (invalidAmount) {
+            status.textContent = invalidAmount.error;
+        } else if (difference !== 0) {
+            status.textContent = 'Jumlah nominal seluruh akun belum sesuai. Selisih: ' + money(difference) + '.';
+        } else {
+            status.textContent = 'Total akun sudah sesuai dengan total pembayaran.';
+        }
         status.className = cents > 0 && difference === 0 && validAmounts ? 'text-xs text-teal-700' : 'text-xs text-red-600';
         const rowCount = accountRows.querySelectorAll('.batam-account-row').length;
         accountRows.querySelectorAll('.batam-remove-account').forEach(button => { button.disabled = rowCount <= 1; });

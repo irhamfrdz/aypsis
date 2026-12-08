@@ -14,7 +14,11 @@ function setup() {
     }
     const rows = [];
     function makeRow(index) {
-        const amount = { value: '', validity: { valid: true } };
+        const amount = {
+            value: '', validity: { valid: true },
+            setCustomValidity(message) { this.validationMessage = message; },
+            setAttribute(name, value) { this[name] = value; },
+        };
         const row = {
             index, amount, button: {},
             querySelector() { return {}; },
@@ -103,4 +107,45 @@ test('submission is blocked on a mismatch and protected from repeated submit', (
     assert.equal(controls['batam-submit'].disabled, true);
     form.listeners.submit({ preventDefault() { blocked = true; } });
     assert.equal(blocked, true);
+});
+
+test('large matching amount can be saved without relying on browser step validity', () => {
+    const { rows, form, documents, controls } = setup();
+    documents[0].checked = true;
+    documents[0].dataset.cents = '1911000000';
+    rows[0].amount.value = '19110000';
+    rows[0].amount.validity = { valid: false, stepMismatch: true };
+    form.listeners.input();
+    assert.equal(controls['batam-total-input'].value, '19110000.00');
+    assert.equal(controls['batam-submit'].disabled, false);
+    assert.equal(rows[0].amount.validationMessage, '');
+    assert.match(controls['batam-accounts-status'].textContent, /sudah sesuai/);
+});
+
+test('zero difference with an unused row explains which row is blocking save', () => {
+    const { rows, form, documents, controls } = setup();
+    documents[0].checked = true;
+    rows[0].amount.value = '400.50';
+    controls['batam-add-account'].listeners.click();
+    form.listeners.input();
+    assert.equal(controls['batam-submit'].disabled, true);
+    assert.match(controls['batam-accounts-status'].textContent, /baris 2 belum diisi/);
+    assert.match(rows[1].amount.validationMessage, /hapus baris/);
+});
+
+test('invalid amounts are explained and valid edits clear previous validation errors', () => {
+    const { rows, form, documents, controls } = setup();
+    documents[0].checked = true;
+    for (const value of ['0', '-1', '400.501', '1e2', '10000000000000']) {
+        rows[0].amount.value = value;
+        form.listeners.input();
+        assert.equal(controls['batam-submit'].disabled, true, value);
+        assert.notEqual(rows[0].amount.validationMessage, '', value);
+        assert.match(controls['batam-accounts-status'].textContent, /baris 1/);
+    }
+    rows[0].amount.value = '400.50';
+    form.listeners.input();
+    assert.equal(controls['batam-submit'].disabled, false);
+    assert.equal(rows[0].amount.validationMessage, '');
+    assert.equal(rows[0].amount['aria-invalid'], 'false');
 });
