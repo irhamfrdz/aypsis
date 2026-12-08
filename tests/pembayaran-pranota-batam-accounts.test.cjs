@@ -140,7 +140,7 @@ test('zero difference with an unused row explains which row is blocking save', (
 test('invalid amounts are explained and valid edits clear previous validation errors', () => {
     const { rows, form, documents, controls } = setup();
     documents[0].checked = true;
-    for (const value of ['0', '-1', '400.501', '1e2', '10000000000000']) {
+    for (const value of ['0', '-0.00', '400.501', '1e2', '10000000000000', '-10000000000000']) {
         rows[0].amount.value = value;
         form.listeners.input();
         assert.equal(controls['batam-submit'].disabled, true, value);
@@ -167,4 +167,39 @@ test('admin fee of 2500 is included in final payment automatically', () => {
     assert.equal(controls['batam-documents-total-input'].value, '19110000.00');
     assert.match(controls['batam-accounts-status'].textContent, /penyesuaian/);
     assert.match(controls['batam-accounts-difference'].textContent, /2\.500/);
+});
+
+test('negative tax deduction reduces payment while preserving admin adjustment', () => {
+    const { rows, form, documents, controls } = setup();
+    documents[0].checked = true;
+    documents[0].dataset.cents = '1911000000';
+    rows[0].amount.value = '19500000';
+    controls['batam-add-account'].listeners.click();
+    rows[1].amount.value = '2500';
+    controls['batam-add-account'].listeners.click();
+    rows[2].amount.value = '-390000';
+    form.listeners.input();
+    assert.equal(rows[2].amount.validationMessage, '');
+    assert.equal(controls['batam-submit'].disabled, false);
+    assert.equal(controls['batam-total-input'].value, '19112500.00');
+    assert.equal(controls['batam-documents-total-input'].value, '19110000.00');
+    assert.match(controls['batam-accounts-difference'].textContent, /2\.500/);
+});
+
+test('negative fractional amounts use correct sign and net payment must stay positive', () => {
+    const { rows, form, documents, controls } = setup();
+    documents[0].checked = true;
+    rows[0].amount.value = '400.50';
+    controls['batam-add-account'].listeners.click();
+    rows[1].amount.value = '-0.25';
+    form.listeners.input();
+    assert.equal(controls['batam-total-input'].value, '400.25');
+    assert.equal(controls['batam-submit'].disabled, false);
+    rows[1].amount.value = '-400.50';
+    form.listeners.input();
+    assert.equal(controls['batam-submit'].disabled, true);
+    assert.match(controls['batam-accounts-status'].textContent, /lebih dari nol/);
+    rows[1].amount.value = '-500';
+    form.listeners.input();
+    assert.equal(controls['batam-submit'].disabled, true);
 });

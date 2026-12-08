@@ -255,6 +255,7 @@ class PembayaranPranotaBatamTest extends TestCase
             [['akun_coa_id' => 1, 'nominal' => 400.50]],
             [['akun_coa_id' => 999, 'nominal' => 400.50]],
             [['akun_coa_id' => 2, 'nominal' => 0]],
+            [['akun_coa_id' => 2, 'nominal' => '-0.00']],
             [['akun_coa_id' => 2, 'nominal' => -1]],
             [['akun_coa_id' => 2, 'nominal' => '400.501']],
             [['akun_coa_id' => 2, 'nominal' => 400.50, 'keterangan' => str_repeat('x', 256)]],
@@ -351,6 +352,43 @@ class PembayaranPranotaBatamTest extends TestCase
         $this->assertSame('400.00', $payment->total_pembayaran);
         $this->assertSame('400.50', $payment->total_dokumen);
         $this->assertEquals(400, DB::table('coa_transactions')->sum('kredit'));
+    }
+
+    public function test_negative_tax_account_posts_credit_and_reduces_bank_payment(): void
+    {
+        BiayaKapal::find(1)->update(['total_biaya' => 19110000]);
+        Coa::create(['nama_akun' => 'Biaya Admin Bank', 'tipe_akun' => 'Biaya', 'saldo' => 0]);
+        Coa::create(['nama_akun' => 'Utang pajak PPh 23', 'tipe_akun' => 'Hutang', 'saldo' => 0]);
+        $data = $this->data();
+        $data['tagihan_ids'] = [];
+        $data['stock_ids'] = [];
+        $data['total_dokumen'] = 19110000;
+        $data['total_pembayaran'] = 19112500;
+        $data['akun_items'] = [
+            ['akun_coa_id' => 2, 'nominal' => 19500000, 'keterangan' => 'Biaya kapal bruto'],
+            ['akun_coa_id' => 3, 'nominal' => 2500, 'keterangan' => 'Admin transfer'],
+            ['akun_coa_id' => 4, 'nominal' => -390000, 'keterangan' => 'Potong pajak PPh 23'],
+        ];
+        $payment = app(PembayaranPranotaBatamService::class)->pay($data);
+        $this->assertSame('-390000.00', $payment->akunItems->last()->nominal);
+        $this->assertSame('19112500.00', $payment->total_pembayaran);
+        $this->assertSame('2500.00', $payment->penyesuaian);
+        $this->assertEquals(19112500, DB::table('coa_transactions')->where('coa_id', 1)->value('kredit'));
+        $this->assertEquals(390000, DB::table('coa_transactions')->where('coa_id', 4)->value('kredit'));
+        $this->assertEquals(0, DB::table('coa_transactions')->where('coa_id', 4)->value('debit'));
+        $this->assertSame('-390000.00', Coa::find(4)->saldo);
+        $this->assertEquals(19502500, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(19502500, DB::table('coa_transactions')->sum('kredit'));
+        $this->assertSame(0, DB::table('coa_transactions')->where('debit', '<', 0)->orWhere('kredit', '<', 0)->count());
+    }
+
+    public function test_nonpositive_net_payment_is_rejected(): void
+    {
+        $data = $this->data();
+        $data['akun_items'] = [['akun_coa_id' => 2, 'nominal' => 100], ['akun_coa_id' => 2, 'nominal' => -100]];
+        $data['total_pembayaran'] = 0;
+        $this->expectException(ValidationException::class);
+        app(PembayaranPranotaBatamService::class)->pay($data);
     }
 
     public function test_stale_document_total_is_rejected_even_if_accounts_match_payment(): void
