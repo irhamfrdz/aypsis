@@ -31,7 +31,11 @@
         <table class="w-full text-sm text-left">
             <thead class="bg-gray-100"><tr><th class="p-3">Sumber</th><th class="p-3">Nomor Dokumen</th><th class="p-3 text-right">Nominal</th></tr></thead>
             <tbody>@foreach($payment->items as $item)<tr class="border-t"><td class="p-3">{{ \App\Services\PembayaranPranotaBatamService::SOURCES[$item->jenis][2] }}</td><td class="p-3">{{ $item->nomor_pranota }}</td><td class="p-3 text-right">Rp {{ number_format($item->subtotal, 2, ',', '.') }}</td></tr>@endforeach</tbody>
-            <tfoot><tr class="border-t font-bold"><td colspan="2" class="p-3">Total Pembayaran</td><td class="p-3 text-right">Rp {{ number_format($payment->total_pembayaran, 2, ',', '.') }}</td></tr></tfoot>
+            <tfoot class="border-t">
+                <tr><td colspan="2" class="p-3">Total Dokumen</td><td class="p-3 text-right">Rp {{ number_format($payment->total_dokumen, 2, ',', '.') }}</td></tr>
+                <tr><td colspan="2" class="p-3">Penyesuaian / Biaya Admin</td><td class="p-3 text-right">Rp {{ number_format($payment->penyesuaian, 2, ',', '.') }}</td></tr>
+                <tr class="border-t bg-teal-50 font-bold text-teal-900"><td colspan="2" class="p-3">Total Pembayaran</td><td class="p-3 text-right">Rp {{ number_format($payment->total_pembayaran, 2, ',', '.') }}</td></tr>
+            </tfoot>
         </table>
     </div>
     <a href="{{ route('pembayaran-pranota-batam.index') }}" class="inline-block px-4 py-2 bg-gray-200 rounded">Kembali</a>

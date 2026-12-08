@@ -121,7 +121,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-4 py-4 sm:px-5">
                     <div>
                         <h2 id="account-lines-heading" class="font-semibold text-gray-900">Rincian Akun Biaya / Hutang</h2>
-                        <p class="mt-1 text-xs text-gray-500">Isi nominal dan memo setiap akun. Total akun harus sama dengan total pembayaran.</p>
+                        <p class="mt-1 text-xs text-gray-500">Isi nominal dan memo setiap akun, termasuk biaya admin. Selisih terhadap dokumen otomatis dicatat sebagai penyesuaian.</p>
                     </div>
                     <button type="button" id="batam-add-account" class="inline-flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-500"><i class="fas fa-plus text-xs" aria-hidden="true"></i> Tambah Akun</button>
                 </div>
@@ -189,12 +189,14 @@
                     <div class="rounded-xl border border-teal-100 bg-teal-50 p-4" role="status" aria-live="polite" aria-atomic="true">
                         <p class="text-xs font-semibold uppercase tracking-wider text-teal-700">Total Pembayaran</p>
                         <p id="batam-total" class="mt-2 break-words text-2xl font-bold tabular-nums text-teal-900">Rp 0</p>
-                        <p class="mt-2 text-xs leading-relaxed text-teal-700">Dihitung otomatis dari dokumen yang dipilih.</p>
+                        <p class="mt-2 text-xs leading-relaxed text-teal-700">Mengikuti total nominal akun, termasuk biaya admin atau penyesuaian.</p>
                     </div>
                     <input type="hidden" name="total_pembayaran" id="batam-total-input" value="0">
+                    <input type="hidden" name="total_dokumen" id="batam-documents-total-input" value="0">
                     <div class="space-y-2 border-b border-gray-100 pb-4 text-sm" aria-live="polite">
+                        <div class="flex items-center justify-between gap-2"><span class="text-gray-500">Total dokumen</span><span id="batam-documents-total" class="font-semibold tabular-nums text-gray-900">Rp 0</span></div>
                         <div class="flex items-center justify-between gap-2"><span class="text-gray-500">Total nominal akun</span><span id="batam-accounts-total" class="font-semibold tabular-nums text-gray-900">Rp 0</span></div>
-                        <div class="flex items-center justify-between gap-2"><span class="text-gray-500">Selisih</span><span id="batam-accounts-difference" class="font-semibold tabular-nums">Rp 0</span></div>
+                        <div class="flex items-center justify-between gap-2"><span class="text-gray-500">Penyesuaian / biaya admin</span><span id="batam-accounts-difference" class="font-semibold tabular-nums">Rp 0</span></div>
                         <p id="batam-accounts-status" class="text-xs text-gray-500">Isi nominal akun sesuai dokumen yang dipilih.</p>
                     </div>
                     <div>
@@ -285,15 +287,17 @@ document.addEventListener('DOMContentLoaded', function () {
     function updateTotal() {
         const selected = Array.from(form.querySelectorAll('.batam-document:checked:not(:disabled)'));
         const cents = selected.reduce((sum, input) => sum + Number(input.dataset.cents), 0);
-        document.getElementById('batam-total').textContent = money(cents);
-        document.getElementById('batam-total-input').value = (cents / 100).toFixed(2);
+        document.getElementById('batam-documents-total').textContent = money(cents);
+        document.getElementById('batam-documents-total-input').value = (cents / 100).toFixed(2);
         const amounts = Array.from(accountRows.querySelectorAll('.batam-account-amount'));
         const accountAmounts = amounts.map(readAccountAmount);
         const totalAccounts = accountAmounts.reduce((sum, amount) => sum + (amount.cents ?? 0), 0);
-        const difference = cents - totalAccounts;
+        const difference = totalAccounts - cents;
         const invalidAmount = accountAmounts.find(amount => amount.error);
         const validAmounts = amounts.length > 0 && !invalidAmount;
-        document.getElementById('batam-submit').disabled = submitting || cents <= 0 || difference !== 0 || !validAmounts;
+        document.getElementById('batam-total').textContent = money(totalAccounts);
+        document.getElementById('batam-total-input').value = (totalAccounts / 100).toFixed(2);
+        document.getElementById('batam-submit').disabled = submitting || cents <= 0 || totalAccounts <= 0 || !validAmounts;
         document.getElementById('batam-accounts-total').textContent = money(totalAccounts);
         document.getElementById('batam-accounts-difference').textContent = money(difference);
         const status = document.getElementById('batam-accounts-status');
@@ -302,11 +306,11 @@ document.addEventListener('DOMContentLoaded', function () {
         } else if (invalidAmount) {
             status.textContent = invalidAmount.error;
         } else if (difference !== 0) {
-            status.textContent = 'Jumlah nominal seluruh akun belum sesuai. Selisih: ' + money(difference) + '.';
+            status.textContent = 'Selisih ' + money(difference) + ' dicatat sebagai penyesuaian. Total pembayaran ' + money(totalAccounts) + '.';
         } else {
             status.textContent = 'Total akun sudah sesuai dengan total pembayaran.';
         }
-        status.className = cents > 0 && difference === 0 && validAmounts ? 'text-xs text-teal-700' : 'text-xs text-red-600';
+        status.className = cents > 0 && validAmounts ? 'text-xs text-teal-700' : 'text-xs text-red-600';
         const rowCount = accountRows.querySelectorAll('.batam-account-row').length;
         accountRows.querySelectorAll('.batam-remove-account').forEach(button => { button.disabled = rowCount <= 1; });
         document.getElementById('batam-add-account').disabled = rowCount >= 100;

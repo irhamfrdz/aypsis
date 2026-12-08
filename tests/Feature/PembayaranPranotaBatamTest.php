@@ -112,6 +112,7 @@ class PembayaranPranotaBatamTest extends TestCase
         });
         (require database_path('migrations/2026_12_08_000001_create_pembayaran_pranota_batam_tables.php'))->up();
         (require database_path('migrations/2026_12_08_000003_create_pembayaran_pranota_batam_akun_items_table.php'))->up();
+        (require database_path('migrations/2026_12_08_000004_add_adjustment_to_pembayaran_pranota_batams.php'))->up();
         Coa::create(['nama_akun' => 'Kas Batam', 'tipe_akun' => 'Kas', 'saldo' => 10000]);
         Coa::create(['nama_akun' => 'Hutang Batam', 'tipe_akun' => 'Hutang', 'saldo' => 0]);
         BiayaKapal::create(['nomor_invoice' => 'BK-1', 'lokasi' => 'batam', 'total_biaya' => 100.25, 'status_pembayaran' => 'pending']);
@@ -129,7 +130,7 @@ class PembayaranPranotaBatamTest extends TestCase
     {
         return ['tanggal_pembayaran' => '2026-12-08', 'bank_coa_id' => 1,
             'akun_items' => [['akun_coa_id' => 2, 'nominal' => 400.50, 'keterangan' => 'Pembayaran tagihan Batam']],
-            'biaya_kapal_ids' => [1], 'tagihan_ids' => [1], 'stock_ids' => [1], 'total_pembayaran' => 400.50];
+            'biaya_kapal_ids' => [1], 'tagihan_ids' => [1], 'stock_ids' => [1], 'total_pembayaran' => 400.50, 'total_dokumen' => 400.50];
     }
 
     public function test_combined_payment_updates_sources_and_balanced_journal(): void
@@ -174,10 +175,10 @@ class PembayaranPranotaBatamTest extends TestCase
     public function test_changed_total_rolls_back_everything(): void
     {
         try {
-            app(PembayaranPranotaBatamService::class)->pay(array_replace($this->data(), ['total_pembayaran' => 1]));
+            app(PembayaranPranotaBatamService::class)->pay(array_replace($this->data(), ['total_dokumen' => 1]));
             $this->fail('Expected rejection');
         } catch (ValidationException $e) {
-            $this->assertArrayHasKey('total_pembayaran', $e->errors());
+            $this->assertArrayHasKey('total_dokumen', $e->errors());
         }
         $this->assertSame(0, PembayaranPranotaBatam::count());
         $this->assertSame('pending', BiayaKapal::find(1)->status_pembayaran);
@@ -315,6 +316,66 @@ class PembayaranPranotaBatamTest extends TestCase
         $this->assertSame(2, $payment->fresh()->akunItems->first()->akun_coa_id);
         $this->assertSame(2, DB::table('coa_transactions')->count());
         $this->assertSame('9599.50', Coa::find(1)->saldo);
+    }
+
+    public function test_admin_fee_is_added_to_bank_payment_and_separate_account_journal(): void
+    {
+        BiayaKapal::find(1)->update(['total_biaya' => 19110000]);
+        Coa::create(['nama_akun' => 'Biaya Admin Bank', 'tipe_akun' => 'Biaya', 'saldo' => 0]);
+        $data = $this->data();
+        $data['tagihan_ids'] = [];
+        $data['stock_ids'] = [];
+        $data['total_dokumen'] = 19110000;
+        $data['total_pembayaran'] = 19112500;
+        $data['akun_items'] = [
+            ['akun_coa_id' => 2, 'nominal' => 19110000, 'keterangan' => 'Pembayaran kapal'],
+            ['akun_coa_id' => 3, 'nominal' => 2500, 'keterangan' => 'Biaya admin transfer'],
+        ];
+        $payment = app(PembayaranPranotaBatamService::class)->pay($data);
+        $this->assertSame('19110000.00', $payment->total_dokumen);
+        $this->assertSame('2500.00', $payment->penyesuaian);
+        $this->assertSame('19112500.00', $payment->total_pembayaran);
+        $this->assertEquals(19110000, $payment->items->sum('subtotal'));
+        $this->assertEquals(19112500, DB::table('coa_transactions')->sum('kredit'));
+        $this->assertEquals(19112500, DB::table('coa_transactions')->sum('debit'));
+        $this->assertSame('2500.00', Coa::find(3)->saldo);
+    }
+
+    public function test_negative_adjustment_is_saved_and_journal_matches_actual_payment(): void
+    {
+        $data = $this->data();
+        $data['total_pembayaran'] = 400;
+        $data['akun_items'][0]['nominal'] = 400;
+        $payment = app(PembayaranPranotaBatamService::class)->pay($data);
+        $this->assertSame('-0.50', $payment->penyesuaian);
+        $this->assertSame('400.00', $payment->total_pembayaran);
+        $this->assertSame('400.50', $payment->total_dokumen);
+        $this->assertEquals(400, DB::table('coa_transactions')->sum('kredit'));
+    }
+
+    public function test_stale_document_total_is_rejected_even_if_accounts_match_payment(): void
+    {
+        BiayaKapal::find(1)->update(['total_biaya' => 150.25]);
+        $this->expectException(ValidationException::class);
+        app(PembayaranPranotaBatamService::class)->pay($this->data());
+    }
+
+    public function test_adjustment_is_computed_on_server_instead_of_trusting_request(): void
+    {
+        $payment = app(PembayaranPranotaBatamService::class)->pay(array_replace($this->data(), ['penyesuaian' => 2500]));
+        $this->assertSame('0.00', $payment->penyesuaian);
+    }
+
+    public function test_adjustment_migration_preserves_old_payment_totals(): void
+    {
+        $payment = app(PembayaranPranotaBatamService::class)->pay($this->data());
+        $migration = require database_path('migrations/2026_12_08_000004_add_adjustment_to_pembayaran_pranota_batams.php');
+        $migration->down();
+        $migration->up();
+        $this->assertSame('400.50', $payment->fresh()->total_dokumen);
+        $this->assertSame('0.00', $payment->fresh()->penyesuaian);
+        $this->assertSame('400.50', $payment->fresh()->total_pembayaran);
+        $this->assertSame(2, DB::table('coa_transactions')->count());
     }
 
     public function test_paid_source_cannot_be_changed_through_eloquent(): void

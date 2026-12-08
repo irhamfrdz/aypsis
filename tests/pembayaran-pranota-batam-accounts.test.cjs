@@ -9,7 +9,7 @@ const script = view.match(/<script>([\s\S]*?)<\/script>/)[1];
 
 function setup() {
     const controls = {};
-    for (const id of ['batam-total', 'batam-total-input', 'batam-submit', 'batam-accounts-total', 'batam-accounts-difference', 'batam-accounts-status', 'batam-add-account', 'batam-selected-count', 'batam-selection-hint']) {
+    for (const id of ['batam-total', 'batam-total-input', 'batam-documents-total', 'batam-documents-total-input', 'batam-submit', 'batam-accounts-total', 'batam-accounts-difference', 'batam-accounts-status', 'batam-add-account', 'batam-selected-count', 'batam-selection-hint']) {
         controls[id] = { listeners: {}, addEventListener(type, callback) { this.listeners[type] = callback; } };
     }
     const rows = [];
@@ -57,13 +57,16 @@ function setup() {
     return { controls, rows, form, container, documents };
 }
 
-test('submit requires selected documents and matching positive account amounts', () => {
+test('submit requires selected documents and positive amounts while allowing adjustments', () => {
     const { controls, rows, form, documents } = setup();
     assert.equal(controls['batam-submit'].disabled, true);
     documents[0].checked = true;
     rows[0].amount.value = '400.49';
     form.listeners.input();
-    assert.equal(controls['batam-submit'].disabled, true);
+    assert.equal(controls['batam-submit'].disabled, false);
+    assert.equal(controls['batam-total-input'].value, '400.49');
+    assert.equal(controls['batam-documents-total-input'].value, '400.50');
+    assert.match(controls['batam-accounts-status'].textContent, /penyesuaian/);
     rows[0].amount.value = '400.50';
     form.listeners.input();
     assert.equal(controls['batam-submit'].disabled, false);
@@ -85,13 +88,14 @@ test('adding and removing allocations recalculates totals and preserves unique i
     const removed = rows[1];
     container.listeners.click({ target: { closest(selector) { return selector === '.batam-remove-account' ? { closest() { return removed; } } : null; } } });
     assert.equal(rows.length, 1);
-    assert.equal(controls['batam-submit'].disabled, true);
+    assert.equal(controls['batam-submit'].disabled, false);
+    assert.equal(controls['batam-total-input'].value, '250.10');
     assert.equal(rows[0].button.disabled, true);
     controls['batam-add-account'].listeners.click();
     assert.equal(rows[1].index, 2);
 });
 
-test('submission is blocked on a mismatch and protected from repeated submit', () => {
+test('submission is blocked without documents and protected from repeated submit', () => {
     const { rows, form, documents, controls } = setup();
     let blocked = false;
     form.listeners.submit({ preventDefault() { blocked = true; } });
@@ -148,4 +152,19 @@ test('invalid amounts are explained and valid edits clear previous validation er
     assert.equal(controls['batam-submit'].disabled, false);
     assert.equal(rows[0].amount.validationMessage, '');
     assert.equal(rows[0].amount['aria-invalid'], 'false');
+});
+
+test('admin fee of 2500 is included in final payment automatically', () => {
+    const { rows, form, documents, controls } = setup();
+    documents[0].checked = true;
+    documents[0].dataset.cents = '1911000000';
+    rows[0].amount.value = '19110000';
+    controls['batam-add-account'].listeners.click();
+    rows[1].amount.value = '2500';
+    form.listeners.input();
+    assert.equal(controls['batam-submit'].disabled, false);
+    assert.equal(controls['batam-total-input'].value, '19112500.00');
+    assert.equal(controls['batam-documents-total-input'].value, '19110000.00');
+    assert.match(controls['batam-accounts-status'].textContent, /penyesuaian/);
+    assert.match(controls['batam-accounts-difference'].textContent, /2\.500/);
 });

@@ -52,6 +52,8 @@ class PembayaranPranotaBatamService
     public function pay(array $data): PembayaranPranotaBatam
     {
         Validator::make($data, [
+            'total_dokumen' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
+            'total_pembayaran' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
             'akun_items' => 'required|array|min:1|max:100',
             'akun_items.*.akun_coa_id' => 'required|integer|exists:akun_coa,id|different:bank_coa_id',
             'akun_items.*.nominal' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
@@ -80,13 +82,16 @@ class PembayaranPranotaBatamService
                     $total += $amount;
                 }
             }
-            if (! $lines || $total !== $this->cents($data['total_pembayaran'])) {
-                throw ValidationException::withMessages(['total_pembayaran' => 'Pilih dokumen dan pastikan total sesuai tagihan terbaru. Muat ulang halaman jika nominal berubah.']);
+            if (! $lines || $total !== $this->cents($data['total_dokumen'])) {
+                throw ValidationException::withMessages(['total_dokumen' => 'Pilih dokumen dan pastikan total dokumen sesuai tagihan terbaru. Muat ulang halaman jika nominal berubah.']);
             }
             $accountTotal = collect($data['akun_items'])->sum(fn ($line) => $this->cents($line['nominal']));
-            if ($accountTotal !== $total) {
-                throw ValidationException::withMessages(['akun_items' => 'Jumlah nominal seluruh akun harus sama dengan total pembayaran.']);
+            if ($accountTotal !== $this->cents($data['total_pembayaran'])) {
+                throw ValidationException::withMessages(['akun_items' => 'Total pembayaran harus sama dengan jumlah nominal seluruh akun, termasuk biaya admin atau penyesuaian.']);
             }
+            $documentTotal = $total;
+            $adjustment = $accountTotal - $documentTotal;
+            $total = $accountTotal;
             $accountIds = collect($data['akun_items'])->pluck('akun_coa_id')->push($data['bank_coa_id'])->unique()->all();
             $accounts = Coa::whereIn('id', $accountIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $bank = $accounts->get($data['bank_coa_id']);
@@ -102,6 +107,7 @@ class PembayaranPranotaBatamService
                 'tanggal_pembayaran' => $data['tanggal_pembayaran'],
                 'bank_coa_id' => $bank->id, 'biaya_coa_id' => $data['akun_items'][0]['akun_coa_id'],
                 'total_pembayaran' => $total / 100, 'keterangan' => $data['keterangan'] ?? null,
+                'total_dokumen' => $documentTotal / 100, 'penyesuaian' => $adjustment / 100,
                 'created_by' => auth()->id(),
             ]);
             $payment->akunItems()->createMany($data['akun_items']);

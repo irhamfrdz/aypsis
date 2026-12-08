@@ -8,7 +8,7 @@ class PembayaranPranotaBatam extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['tanggal_pembayaran' => 'date', 'total_pembayaran' => 'decimal:2'];
+    protected $casts = ['tanggal_pembayaran' => 'date', 'total_pembayaran' => 'decimal:2', 'total_dokumen' => 'decimal:2', 'penyesuaian' => 'decimal:2'];
 
     public function items()
     {
