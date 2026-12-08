@@ -106,6 +106,7 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
                 $item->nomor_bukti ?? '-',
                 $item->tanggal_beli ? $item->tanggal_beli->format('d/m/Y') : ($item->created_at ? $item->created_at->format('d/m/Y') : '-'),
                 $item->nama_barang ?? ($item->masterNamaBarangAmprahan->nama_barang ?? '-'),
+                $item->masterNamaBarangAmprahan->nama_barang ?? '-',
                 $item->type_amprahan ?? '-',
                 $item->lokasi ?? '-',
                 $item->satuan ?? '-',
@@ -127,6 +128,7 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
             'No. Bukti',
             'Tanggal',
             'Nama Barang',
+            'Master/Type',
             'Tipe',
             'Lokasi',
             'Satuan',
@@ -142,7 +144,7 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
         if (! empty($this->filters['mobil_id'])) {
             $mobil = \App\Models\Mobil::find($this->filters['mobil_id']);
             if ($mobil) {
-                $headings[8] = 'Pemakaian ('.$mobil->nomor_polisi.')';
+                $headings[9] = 'Pemakaian ('.$mobil->nomor_polisi.')';
             }
         }
 
@@ -153,7 +155,7 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
     {
         return [
             AfterSheet::class => function (AfterSheet $event) {
-                $lastCol = 'N';
+                $lastCol = 'O';
                 $lastRow = $event->sheet->getHighestRow();
 
                 // Style the header row
@@ -183,11 +185,11 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
                 ]);
 
                 // Number format for currency
-                $event->sheet->getStyle("K2:L{$lastRow}")->getNumberFormat()->setFormatCode('#,##0');
+                $event->sheet->getStyle("L2:M{$lastRow}")->getNumberFormat()->setFormatCode('#,##0');
 
                 // Center alignment for some columns
                 $event->sheet->getStyle("A2:C{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                $event->sheet->getStyle("G2:J{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+                $event->sheet->getStyle("H2:K{$lastRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             },
         ];
     }
