@@ -8040,6 +8040,10 @@ Route::middleware(['auth',
     Route::get('/payroll/pranota-lembur-karyawan/{id}/export', [\App\Http\Controllers\PranotaLemburKaryawanController::class, 'export'])->name('pranota-lembur-karyawan.export')->middleware('can:payroll-view');
     Route::delete('/payroll/pranota-lembur-karyawan/{id}', [\App\Http\Controllers\PranotaLemburKaryawanController::class, 'destroy'])->name('pranota-lembur-karyawan.destroy')->middleware('can:payroll-view');
 
+    // Tunjangan UMKM
+    Route::get('tunjangan-umkm', [\App\Http\Controllers\TunjanganUmkmController::class, 'index'])
+        ->name('tunjangan-umkm.index')->middleware('can:tunjangan-umkm-view');
+
     // Master Tunjangan
     Route::resource('master/tunjangan', \App\Http\Controllers\MasterTunjanganController::class)
         ->names('master.tunjangan')

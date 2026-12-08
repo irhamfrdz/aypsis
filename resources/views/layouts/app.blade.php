@@ -689,8 +689,8 @@
 
                 <!-- Payroll Section -->
                 @php
-                    $isPayrollRoute = Request::routeIs('payroll.*') || Request::routeIs('pranota-bpjs.*') || Request::routeIs('pembayaran-pranota-bpjs.*');
-                    $showPayrollSection = $user && ($user->can('payroll-view') || $user->can('payroll-perhitungan-lembur-view') || $user->can('pranota-bpjs-view') || $user->can('pembayaran-pranota-bpjs-view') || $isAdmin);
+                    $isPayrollRoute = Request::routeIs('tunjangan-umkm.*') || Request::routeIs('payroll.*') || Request::routeIs('pranota-bpjs.*') || Request::routeIs('pembayaran-pranota-bpjs.*');
+                    $showPayrollSection = $user && ($user->can('tunjangan-umkm-view') || $user->can('payroll-view') || $user->can('payroll-perhitungan-lembur-view') || $user->can('pranota-bpjs-view') || $user->can('pembayaran-pranota-bpjs-view') || $isAdmin);
                 @endphp
 
                 @if($showPayrollSection)
@@ -715,6 +715,12 @@
                             <span class="text-xs font-medium">Perhitungan Lembur</span>
                         </a>
                         @endif
+
+                        @can('tunjangan-umkm-view')
+                        <a href="{{ route('tunjangan-umkm.index') }}" class="flex items-center py-2 px-3 rounded-lg text-xs hover:bg-green-50 hover:text-green-700 transition-all duration-200 {{ Request::routeIs('tunjangan-umkm.*') ? 'bg-green-50 text-green-700 font-medium shadow-sm' : 'text-gray-600 hover:shadow-sm' }}" @if(Request::routeIs('tunjangan-umkm.*')) aria-current="page" @endif>
+                            <span class="text-xs font-medium">TUNJANGAN UMKM</span>
+                        </a>
+                        @endcan
 
                         {{-- Pranota BPJS --}}
                         @if($user && ($user->can('pranota-bpjs-view') || $isAdmin))

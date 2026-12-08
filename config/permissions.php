@@ -22,6 +22,12 @@
 
 return [
     'modules' => [
+        'tunjangan-umkm' => [
+            'name' => 'TUNJANGAN UMKM',
+            'description' => 'Akses halaman Tunjangan UMKM',
+            'required' => true,
+            'sub_modules' => ['tunjangan-umkm-view' => 'Lihat Tunjangan UMKM'],
+        ],
         'pembayaran-aktivitas-atb' => [
             'name' => 'Pembayaran Aktivitas ATB',
             'description' => 'Pembayaran langsung aktivitas ATB dan pencatatan jurnal kas bank',
