@@ -254,6 +254,7 @@
         <div class="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full">
             <form action="{{ route($routePrefix.'.topup') }}" method="POST">
                 @csrf
+                @isset($topupAccounts)<input type="hidden" name="_topup_batam" value="1">@endisset
                 <div class="bg-white px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
                     <div class="sm:flex sm:items-start">
                         <div class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full bg-green-100 sm:mx-0 sm:h-10 sm:w-10">
@@ -268,21 +269,44 @@
                             </div>
 
                             <div class="space-y-4">
+                                @if(isset($topupAccounts) && old('_topup_batam') && $errors->any())
+                                    <div role="alert" class="rounded-md bg-red-50 p-3 text-left text-sm text-red-700"><ul class="list-disc pl-4">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+                                @endif
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal Transaksi <span class="text-red-500">*</span></label>
-                                    <input type="date" name="tanggal" value="{{ date('Y-m-d') }}" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                                    <input type="date" name="tanggal" value="{{ old('tanggal', date('Y-m-d')) }}" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Total Nominal Top Up (Rp) <span class="text-red-500">*</span></label>
-                                    <input type="number" name="nominal" min="1" step="any" placeholder="Contoh: 5000000" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                                    <input type="number" name="nominal" value="{{ old('nominal') }}" min="1" step="0.01" placeholder="Contoh: 5000000" required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
                                 </div>
+                                @isset($topupAccounts)
+                                    <div>
+                                        <label for="topup-nomor-accurate" class="mb-1 block text-sm font-medium text-gray-700">Nomor Accurate (Opsional)</label>
+                                        <input type="text" id="topup-nomor-accurate" name="nomor_accurate" value="{{ old('nomor_accurate') }}" maxlength="255" placeholder="Masukkan nomor Accurate..." class="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500">
+                                    </div>
+                                    <div>
+                                        <label for="topup-akun-coa" class="mb-1 block text-sm font-medium text-gray-700">Akun Sumber (Kredit) <span class="text-red-500">*</span></label>
+                                        <select required id="topup-akun-coa" name="akun_coa_id" class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500">
+                                            <option value="">Pilih akun</option>
+                                            @foreach($topupAccounts as $account)
+                                                <option value="{{ $account->id }}" @selected(old('akun_coa_id') == $account->id)>{{ $account->nomor_akun }} - {{ $account->nama_akun }}</option>
+                                            @endforeach
+                                        </select>
+                                        <p class="mt-1 text-xs text-gray-500">Top up mendebit Kas Batam dan mengkredit akun sumber dengan nominal yang sama.</p>
+                                    </div>
+                                    <div>
+                                        <label for="topup-memo" class="mb-1 block text-sm font-medium text-gray-700">Memo Akun (Opsional)</label>
+                                        <textarea id="topup-memo" name="memo" rows="2" maxlength="255" placeholder="Tuliskan memo untuk akun ini..." class="w-full rounded-md border border-gray-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-green-500">{{ old('memo') }}</textarea>
+                                    </div>
+                                @endisset
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Referensi (Opsional)</label>
-                                    <input type="text" name="no_referensi" placeholder="Ketik nomor referensi bank..." class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
+                                    <input type="text" name="no_referensi" value="{{ old('no_referensi') }}" maxlength="255" placeholder="Ketik nomor referensi bank..." class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700 mb-1">Keterangan Laporan <span class="text-red-500">*</span></label>
-                                    <textarea name="keterangan" rows="2" placeholder="Tuliskan keterangan top-up di sini..." required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"></textarea>
+                                    <textarea name="keterangan" rows="2" placeholder="Tuliskan keterangan top-up di sini..." required class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500">{{ old('keterangan') }}</textarea>
                                 </div>
                             </div>
                         </div>
@@ -372,3 +396,31 @@ function closeEditSaldoModal() {
 }
 </script>
 @endsection
+
+@isset($topupAccounts)
+@push('styles')
+<style>
+    #topupModal .select2-container .select2-selection--single { height: 40px; border: 1px solid #d1d5db; border-radius: 6px; }
+    #topupModal .select2-container .select2-selection__rendered { line-height: 38px; padding-left: 12px; font-size: 14px; }
+    #topupModal .select2-container .select2-selection__arrow { height: 38px; }
+</style>
+@endpush
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    if (window.jQuery && window.jQuery.fn.select2) {
+        window.jQuery('#topup-akun-coa').select2({
+            width: '100%',
+            dropdownParent: window.jQuery('#topupModal'),
+            placeholder: 'Cari nomor atau nama akun...',
+            minimumResultsForSearch: 0,
+            language: { noResults: function () { return 'Akun tidak ditemukan'; } }
+        });
+    }
+    @if(old('_topup_batam') && $errors->any())
+        openTopupModal();
+    @endif
+});
+</script>
+@endpush
+@endisset

@@ -23,6 +23,9 @@ class KasTruckExport implements FromArray, ShouldAutoSize
             $akun = collect($trx->rincian_akun_pembayaran ?? [])->map(function ($rincian) {
                 return trim(($rincian['nomor_akun'] ?? '').' '.($rincian['nama_akun'] ?? ''));
             })->implode(', ');
+            if ($trx->memo) {
+                $akun = ($akun ?: ($trx->akun_pembayaran ?: '-')).' | Memo: '.$trx->memo;
+            }
 
             $rows[] = [
                 Carbon::parse($trx->tanggal_transaksi)->format('d/m/Y'),

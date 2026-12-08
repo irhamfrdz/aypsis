@@ -21,6 +21,8 @@ class KasBatamReportTest extends TestCase
             $table->id();
             $table->string('nomor_akun');
             $table->string('nama_akun');
+            $table->decimal('saldo', 15, 2)->default(0);
+            $table->timestamps();
         });
         Schema::create('coa_transactions', function (Blueprint $table) {
             $table->id();
@@ -31,7 +33,12 @@ class KasBatamReportTest extends TestCase
             $table->text('keterangan')->nullable();
             $table->decimal('debit', 15, 2)->default(0);
             $table->decimal('kredit', 15, 2)->default(0);
+            $table->decimal('saldo', 15, 2)->default(0);
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
         });
+        (require database_path('migrations/2026_12_08_000005_add_topup_details_to_coa_transactions.php'))->up();
+        (require database_path('migrations/2026_12_08_000006_add_paired_transaction_to_coa_transactions.php'))->up();
         Schema::create('pembayaran_aktivitas_lains', function (Blueprint $table) {
             $table->id();
             $table->string('nomor');
@@ -105,5 +112,140 @@ class KasBatamReportTest extends TestCase
         $data = $controller->view(Request::create('/'))->getData();
         $this->assertNull($data['akunCoa']);
         $this->assertCount(0, $data['transactions']);
+    }
+
+    private function topupData(): array
+    {
+        return [
+            'tanggal' => '2026-12-08', 'nominal' => '5000000.25',
+            'nomor_accurate' => 'ACC-TOPUP-01', 'no_referensi' => 'REF-BANK',
+            'akun_coa_id' => 3, 'memo' => 'Mutasi dana kantor', 'keterangan' => 'Top up saldo Batam',
+        ];
+    }
+
+    public function test_topup_saves_accurate_account_and_memo_and_displays_in_report_and_export(): void
+    {
+        \App\Models\CoaTransaction::withoutEvents(fn () => app(KasBatamController::class)->topup(Request::create('/', 'POST', $this->topupData())));
+        $row = DB::table('coa_transactions')->first();
+        $this->assertSame(1, $row->coa_id);
+        $this->assertSame('ACC-TOPUP-01', $row->nomor_accurate);
+        $this->assertSame(3, $row->akun_coa_id);
+        $this->assertSame('Mutasi dana kantor', $row->memo);
+        $this->assertEquals(5000000.25, $row->debit);
+        $this->assertEquals(0, $row->kredit);
+        $credit = DB::table('coa_transactions')->where('id', $row->paired_transaction_id)->first();
+        $this->assertSame(3, $credit->coa_id);
+        $this->assertEquals(5000000.25, $credit->kredit);
+        $this->assertEquals(0, $credit->debit);
+        $this->assertSame($row->id, $credit->paired_transaction_id);
+        $this->assertSame('ACC-TOPUP-01', $credit->nomor_accurate);
+        $this->assertSame('Mutasi dana kantor', $credit->memo);
+        $this->assertEquals(5000000.25, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(-5000000.25, DB::table('akun_coa')->where('id', 3)->value('saldo'));
+        $this->assertEquals(DB::table('coa_transactions')->sum('debit'), DB::table('coa_transactions')->sum('kredit'));
+        $data = app(KasBatamController::class)->view(Request::create('/'))->getData();
+        $trx = $data['transactions']->first();
+        $this->assertSame('ACC-TOPUP-01', $trx->nomor_accurate);
+        $this->assertSame('Biaya Pelindo', $trx->akun_pembayaran);
+        $this->assertSame('Mutasi dana kantor', $trx->rincian_akun_pembayaran[0]['memo']);
+        $this->assertFalse($data['topupAccounts']->contains('id', 1));
+        $rows = (new KasTruckExport($data))->array();
+        $this->assertSame('ACC-TOPUP-01', $rows[4][1]);
+        $this->assertStringContainsString('Mutasi dana kantor', $rows[4][3]);
+        $this->assertEquals(5000000.25, $data['saldoAkhir']);
+    }
+
+    public function test_topups_with_same_reference_keep_their_own_accurate_account_and_memo(): void
+    {
+        foreach ([['ACC-A', 2, 'Memo A'], ['ACC-B', 3, 'Memo B']] as [$accurate, $account, $memo]) {
+            $payload = array_replace($this->topupData(), ['no_referensi' => 'SAME', 'nomor_accurate' => $accurate, 'akun_coa_id' => $account, 'memo' => $memo]);
+            \App\Models\CoaTransaction::withoutEvents(fn () => app(KasBatamController::class)->topup(Request::create('/', 'POST', $payload)));
+        }
+        $controller = app(KasBatamController::class);
+        $data = $controller->view(Request::create('/'))->getData();
+        $this->assertCount(2, $data['transactions']);
+        foreach (['ACC-A' => 'Memo A', 'ACC-B' => 'Memo B'] as $accurate => $memo) {
+            $this->assertSame($memo, $data['transactions']->firstWhere('nomor_accurate', $accurate)->rincian_akun_pembayaran[0]['memo']);
+        }
+        $this->assertCount(1, $controller->view(Request::create('/', 'GET', ['search' => 'ACC-B']))->getData()['transactions']);
+        $this->assertCount(1, $controller->view(Request::create('/', 'GET', ['search' => 'Memo A']))->getData()['transactions']);
+    }
+
+    public function test_topup_rejects_invalid_account_and_oversized_metadata(): void
+    {
+        foreach ([
+            ['akun_coa_id' => 1], ['akun_coa_id' => 999], ['akun_coa_id' => null],
+            ['nomor_accurate' => str_repeat('x', 256)], ['memo' => str_repeat('x', 256)],
+            ['no_referensi' => str_repeat('x', 256)], ['nominal' => -1], ['nominal' => '1.001'],
+        ] as $changes) {
+            try {
+                app(KasBatamController::class)->topup(Request::create('/', 'POST', array_replace($this->topupData(), $changes)));
+                $this->fail('Expected invalid top-up payload to be rejected.');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->assertNotEmpty($e->errors());
+            }
+        }
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+    }
+
+    public function test_accurate_and_memo_are_optional_and_topup_always_uses_batam_bank(): void
+    {
+        $payload = array_replace($this->topupData(), ['nomor_accurate' => null, 'memo' => null, 'coa_id' => 2]);
+        \App\Models\CoaTransaction::withoutEvents(fn () => app(KasBatamController::class)->topup(Request::create('/', 'POST', $payload)));
+        $this->assertNull(DB::table('coa_transactions')->value('nomor_accurate'));
+        $this->assertNull(DB::table('coa_transactions')->value('memo'));
+        $this->assertSame(1, DB::table('coa_transactions')->value('coa_id'));
+    }
+
+    public function test_failed_credit_rolls_back_debit_and_both_account_balances(): void
+    {
+        $this->partialMock(\App\Services\CoaTransactionService::class)->shouldReceive('recordTransaction')
+            ->withArgs(fn (...$args) => $args[7] === 3)->once()->andReturn(null);
+        $response = \App\Models\CoaTransaction::withoutEvents(fn () => app(KasBatamController::class)->topup(Request::create('/', 'POST', $this->topupData())));
+        $this->assertTrue($response->getSession()->has('error'));
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+        $this->assertEquals(0, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(0, DB::table('akun_coa')->where('id', 3)->value('saldo'));
+    }
+
+    public function test_topup_swap_updates_both_journals_and_balances_without_touching_other_topups(): void
+    {
+        $controller = app(KasBatamController::class);
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->topup(Request::create('/', 'POST', $this->topupData())));
+        $bank = DB::table('coa_transactions')->where('coa_id', 1)->first();
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->topup(Request::create('/', 'POST', array_replace($this->topupData(), ['nominal' => 100]))));
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->swap($bank->id));
+        $this->assertEquals(5000000.25, DB::table('coa_transactions')->where('id', $bank->id)->value('kredit'));
+        $this->assertEquals(5000000.25, DB::table('coa_transactions')->where('id', $bank->paired_transaction_id)->value('debit'));
+        $this->assertEquals(-4999900.25, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(4999900.25, DB::table('akun_coa')->where('id', 3)->value('saldo'));
+        $this->assertEquals(DB::table('coa_transactions')->sum('debit'), DB::table('coa_transactions')->sum('kredit'));
+        \App\Models\CoaTransaction::withoutEvents(fn () => $controller->swap($bank->id));
+        $this->assertEquals(5000100.25, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(-5000100.25, DB::table('akun_coa')->where('id', 3)->value('saldo'));
+    }
+
+    public function test_reference_is_generated_when_no_bank_reference_is_entered(): void
+    {
+        $payload = $this->topupData();
+        $payload['no_referensi'] = null;
+        \App\Models\CoaTransaction::withoutEvents(fn () => app(KasBatamController::class)->topup(Request::create('/', 'POST', $payload)));
+        $entries = DB::table('coa_transactions')->get();
+        $this->assertCount(2, $entries);
+        $this->assertStringStartsWith('TOPUP-BTM-', $entries[0]->nomor_referensi);
+        $this->assertSame($entries[0]->nomor_referensi, $entries[1]->nomor_referensi);
+    }
+
+    public function test_swap_from_source_account_report_keeps_both_topup_entries_balanced(): void
+    {
+        DB::table('akun_coa')->where('id', 2)->update(['nama_akun' => 'Bank BCA Trucking  - 168 2889 955']);
+        $payload = array_replace($this->topupData(), ['akun_coa_id' => 2, 'nominal' => 100]);
+        \App\Models\CoaTransaction::withoutEvents(fn () => app(KasBatamController::class)->topup(Request::create('/', 'POST', $payload)));
+        $source = DB::table('coa_transactions')->where('coa_id', 2)->first();
+        \App\Models\CoaTransaction::withoutEvents(fn () => app(\App\Http\Controllers\Report\KasTruckController::class)->swap($source->id));
+        $this->assertEquals(-100, DB::table('akun_coa')->where('id', 1)->value('saldo'));
+        $this->assertEquals(100, DB::table('akun_coa')->where('id', 2)->value('saldo'));
+        $this->assertEquals(100, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(100, DB::table('coa_transactions')->sum('kredit'));
     }
 }

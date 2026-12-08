@@ -9,6 +9,7 @@ use App\Models\CoaTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Maatwebsite\Excel\Facades\Excel;
 
 class KasTruckController extends Controller
@@ -103,6 +104,10 @@ class KasTruckController extends Controller
                 $query->where(function ($q) use ($search) {
                     $q->where('keterangan', 'LIKE', '%'.$search.'%')
                         ->orWhere('nomor_referensi', 'LIKE', '%'.$search.'%');
+                    if (Schema::hasColumn('coa_transactions', 'nomor_accurate')) {
+                        $q->orWhere('nomor_accurate', 'LIKE', '%'.$search.'%')
+                            ->orWhere('memo', 'LIKE', '%'.$search.'%');
+                    }
                 });
             }
 
@@ -476,14 +481,24 @@ class KasTruckController extends Controller
             // -------------------------------------------------------
             // Attach nomor_accurate dan Sortir
             // -------------------------------------------------------
+            $akunPembayaranIds = array_merge($akunPembayaranIds, $transactions->pluck('akun_coa_id')->filter()->all());
             $akunModels = Coa::whereIn('id', array_unique($akunPembayaranIds))->get()->keyBy('id');
             $namaAkunMap = $akunModels->pluck('nama_akun', 'id');
 
             foreach ($transactions as $t) {
-                $t->nomor_accurate = $nomorAccurateMap[$t->nomor_referensi] ?? null;
+                $t->nomor_accurate = $t->getRawOriginal('nomor_accurate') ?? $nomorAccurateMap[$t->nomor_referensi] ?? null;
                 $akun = $akunPembayaranMap[$t->nomor_referensi] ?? null;
                 $t->akun_pembayaran = $namaAkunMap[$akun] ?? $akun;
-                if ($t->jenis_transaksi === 'Pembayaran Aktivitas Lain' && ! empty($rincianAkunPalMap[$t->nomor_referensi])) {
+                if ($t->akun_coa_id && $akunModels->has($t->akun_coa_id)) {
+                    $account = $akunModels->get($t->akun_coa_id);
+                    $t->akun_pembayaran = $account->nama_akun;
+                    $t->rincian_akun_pembayaran = [[
+                        'nama_akun' => $account->nama_akun,
+                        'nomor_akun' => $account->nomor_akun,
+                        'nominal' => max((float) $t->debit, (float) $t->kredit),
+                        'memo' => $t->memo,
+                    ]];
+                } elseif ($t->jenis_transaksi === 'Pembayaran Aktivitas Lain' && ! empty($rincianAkunPalMap[$t->nomor_referensi])) {
                     $arahPembayaran = $arahPembayaranPalMap[$t->nomor_referensi] ?? null;
                     $t->rincian_akun_pembayaran = array_map(function ($detail) use ($akunModels, $arahPembayaran) {
                         $akunDetail = $akunModels->get($detail['akun_coa_id']);
@@ -626,6 +641,9 @@ class KasTruckController extends Controller
         $account = $this->account();
         abort_unless($account, 404);
         $trx = CoaTransaction::where('coa_id', $account->id)->findOrFail($id);
+        if ($trx->jenis_transaksi === 'Top Up Kas Batam') {
+            return $this->swapTopupPair($trx);
+        }
 
         // Swap values
         $tempDebit = $trx->debit;
@@ -642,6 +660,33 @@ class KasTruckController extends Controller
         $trx->save();
 
         return redirect()->back()->with('success', 'Berhasil menukar posisi Pemasukan/Pengeluaran!');
+    }
+
+    protected function swapTopupPair(CoaTransaction $transaction)
+    {
+        DB::transaction(function () use ($transaction) {
+            $pair = CoaTransaction::find($transaction->paired_transaction_id);
+            if (! $pair) {
+                throw ValidationException::withMessages(['topup' => 'Pasangan jurnal top up tidak ditemukan.']);
+            }
+            $accounts = Coa::whereIn('id', [$transaction->coa_id, $pair->coa_id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $entries = CoaTransaction::whereIn('id', [$transaction->id, $pair->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $bankEntry = $entries->get($transaction->id);
+            $sourceEntry = $entries->get($pair->id);
+            if ($accounts->count() !== 2 || ! $bankEntry || ! $sourceEntry
+                || $bankEntry->paired_transaction_id !== $sourceEntry->id || $sourceEntry->paired_transaction_id !== $bankEntry->id
+                || $bankEntry->debit !== $sourceEntry->kredit || $bankEntry->kredit !== $sourceEntry->debit) {
+                throw ValidationException::withMessages(['topup' => 'Pasangan jurnal top up tidak seimbang dan tidak dapat ditukar.']);
+            }
+            foreach ($entries as $entry) {
+                $account = $accounts->get($entry->coa_id);
+                $account->saldo = (float) $account->saldo + 2 * ((float) $entry->kredit - (float) $entry->debit);
+                $account->save();
+                $entry->update(['debit' => $entry->kredit, 'kredit' => $entry->debit, 'saldo' => $account->saldo]);
+            }
+        });
+
+        return back()->with('success', 'Posisi debit/kredit kedua jurnal top up dan saldo kedua akun berhasil ditukar.');
     }
 
     public function updateStartingBalance(Request $request)
