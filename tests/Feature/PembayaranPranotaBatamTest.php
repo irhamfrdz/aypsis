@@ -154,6 +154,21 @@ class PembayaranPranotaBatamTest extends TestCase
         $service->pay($this->data());
     }
 
+    public function test_user_permission_matrix_can_load_save_and_remove_batam_permissions(): void
+    {
+        $controller = app(\App\Http\Controllers\UserController::class);
+        $names = ['pembayaran-pranota-batam-view', 'pembayaran-pranota-batam-create'];
+        $matrix = $controller->testConvertPermissionsToMatrix($names);
+        $this->assertSame(['view' => true, 'create' => true], $matrix['pembayaran-pranota-batam']);
+
+        $ids = $controller->testConvertMatrixPermissionsToIds($matrix);
+        $this->assertEqualsCanonicalizing($names, DB::table('permissions')->whereIn('id', $ids)->pluck('name')->all());
+
+        $ids = $controller->testConvertMatrixPermissionsToIds(['pembayaran-pranota-batam' => ['view' => '1', 'create' => false]]);
+        $this->assertSame(['pembayaran-pranota-batam-view'], DB::table('permissions')->whereIn('id', $ids)->pluck('name')->all());
+        $this->assertSame([], $controller->testConvertMatrixPermissionsToIds(['pembayaran-pranota-batam' => ['view' => false, 'create' => false]]));
+    }
+
     public function test_changed_total_rolls_back_everything(): void
     {
         try {

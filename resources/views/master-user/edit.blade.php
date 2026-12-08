@@ -4288,6 +4288,28 @@
                                 <td><input type="checkbox" name="permissions[pembayaran-pranota-lembur][export]" value="1" class="permission-checkbox" @if(old('permissions.pembayaran-pranota-lembur.export') || (isset($userMatrixPermissions['pembayaran-pranota-lembur']['export']) && $userMatrixPermissions['pembayaran-pranota-lembur']['export']) || ($user && $user->can('pembayaran-pranota-lembur-export'))) checked @endif></td>
                             </tr>
 
+                            {{-- Pembayaran Pranota Batam --}}
+                            <tr class="submodule-row" data-parent="pembayaran">
+                                <td class="submodule">
+                                    <div class="flex items-center">
+                                        <svg class="w-4 h-4 mr-2 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                        </svg>
+                                        <div>
+                                            <span class="text-teal-600 font-bold">Pembayaran Pranota Batam</span>
+                                            <div class="text-xs text-gray-500">Biaya kapal, tagihan Batam, dan stock amprahan Batam</div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td><input type="checkbox" name="permissions[pembayaran-pranota-batam][view]" value="1" class="permission-checkbox" @checked(session()->hasOldInput() ? old('permissions.pembayaran-pranota-batam.view', false) : !empty($userMatrixPermissions['pembayaran-pranota-batam']['view']))></td>
+                                <td><input type="checkbox" name="permissions[pembayaran-pranota-batam][create]" value="1" class="permission-checkbox" @checked(session()->hasOldInput() ? old('permissions.pembayaran-pranota-batam.create', false) : !empty($userMatrixPermissions['pembayaran-pranota-batam']['create']))></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                            </tr>
+
                             {{-- Pembayaran Pranota Stock --}}
                             <tr class="submodule-row" data-parent="pembayaran">
                                 <td class="submodule">

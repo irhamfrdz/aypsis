@@ -786,6 +786,7 @@ class UserController extends Controller
                 'pembayaran-pranota-lembur' => 'pembayaran-pranota-lembur',
                 'pembayaran-pranota-bpjs' => 'pembayaran-pranota-bpjs',
                 'pembayaran-pranota-stock' => 'pembayaran-pranota-stock',
+                'pembayaran-pranota-batam' => 'pembayaran-pranota-batam',
                 'pembayaran-pranota-rit-kenek' => 'pembayaran-pranota-rit-kenek',
                 'pembayaran-pranota-rit' => 'pembayaran-pranota-rit',
                 'pembayaran-uang-muka' => 'pembayaran-uang-muka',
