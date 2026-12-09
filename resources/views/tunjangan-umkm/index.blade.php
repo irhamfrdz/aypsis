@@ -38,12 +38,17 @@
                 <a href="{{ route('tunjangan-umkm.index', ['hitung' => 1]) }}" class="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm hover:bg-gray-200">Reset</a>
             </form>
             <div class="px-6 pb-4">
+                <div class="mb-3 flex flex-wrap gap-3">
+                    <div><label for="umkm-start-date" class="block text-xs font-medium text-gray-600 mb-1">Tanggal Mulai</label><input type="date" id="umkm-start-date" value="{{ now()->startOfMonth()->format('Y-m-d') }}" required class="rounded-lg border-gray-300 text-sm"></div>
+                    <div><label for="umkm-end-date" class="block text-xs font-medium text-gray-600 mb-1">Tanggal Akhir</label><input type="date" id="umkm-end-date" value="{{ now()->format('Y-m-d') }}" required class="rounded-lg border-gray-300 text-sm"></div>
+                </div>
                 <button type="button" id="umkm-hitung-pp55" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2" aria-describedby="umkm-pp55-status">
                     <i class="fas fa-calculator" aria-hidden="true"></i> Hitung PP 55 KARYAWAN
                 </button>
                 <p id="umkm-pp55-status" role="status" class="mt-2 text-xs text-gray-500"></p>
             </div>
             <p id="umkm-search-status" role="status" class="px-6 pb-3 text-xs text-gray-500"></p>
+            <div id="umkm-calculation" aria-live="polite"></div>
             <div id="umkm-results">
                 @include('tunjangan-umkm._karyawan')
             </div>
@@ -77,20 +82,52 @@ document.addEventListener('DOMContentLoaded', () => {
         selectAll.checked = checkboxes.length > 0 && selected === checkboxes.length;
         selectAll.indeterminate = selected > 0 && selected < checkboxes.length;
     }
-    document.getElementById('umkm-hitung-pp55').addEventListener('click', () => {
-        const selected = results.querySelectorAll('.umkm-employee-checkbox:checked');
-        document.getElementById('umkm-pp55-status').textContent = selected.length
-            ? 'Perhitungan PP 55 belum tersedia. Rumus perhitungan perlu ditentukan terlebih dahulu.'
-            : 'Pilih karyawan terlebih dahulu melalui checkbox.';
-    });
+    const calculation = document.getElementById('umkm-calculation');
+    const calculationStatus = document.getElementById('umkm-pp55-status');
+    let calculationRequest;
+    async function calculateAllowance() {
+        calculationRequest?.abort();
+        const request = new AbortController();
+        calculationRequest = request;
+        calculation.innerHTML = '';
+        const selected = [...results.querySelectorAll('.umkm-employee-checkbox:checked')];
+        if (!selected.length) {
+            calculationStatus.textContent = 'Pilih karyawan terlebih dahulu melalui checkbox.';
+            return;
+        }
+        const params = new URLSearchParams({
+            start_date: document.getElementById('umkm-start-date').value,
+            end_date: document.getElementById('umkm-end-date').value,
+        });
+        selected.forEach(checkbox => params.append('karyawan_ids[]', checkbox.value));
+        calculationStatus.textContent = 'Menghitung jumlah rit dan tunjangan...';
+        try {
+            const response = await fetch(@json(route('tunjangan-umkm.calculate')) + '?' + params, {
+                signal: request.signal, headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.errors ? Object.values(data.errors).flat().join(' ') : 'Perhitungan gagal. Silakan coba lagi.');
+            if (calculationRequest !== request || request.signal.aborted) return;
+            calculation.innerHTML = data.html;
+            calculationStatus.textContent = 'Perhitungan selesai: (jumlah rit dikali Rp85.000) + total nominal OB + total Uang Jalan dari Report Ongkos Truk.';
+        } catch (error) {
+            if (error.name !== 'AbortError') calculationStatus.textContent = error.message;
+        }
+    }
+    document.getElementById('umkm-hitung-pp55').addEventListener('click', calculateAllowance);
+    ['umkm-start-date', 'umkm-end-date'].forEach(id => document.getElementById(id).addEventListener('change', calculateAllowance));
     results.addEventListener('change', event => {
         if (event.target.id === 'umkm-select-all') {
             results.querySelectorAll('.umkm-employee-checkbox').forEach(checkbox => { checkbox.checked = event.target.checked; });
         }
         updateSelection();
+        calculateAllowance();
     });
     async function searchEmployees() {
         clearTimeout(timer);
+        calculationRequest?.abort();
+        calculation.innerHTML = '';
+        calculationStatus.textContent = '';
         activeRequest?.abort();
         const request = new AbortController();
         activeRequest = request;

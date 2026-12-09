@@ -8053,6 +8053,9 @@ Route::middleware(['auth',
     Route::get('tunjangan-umkm', [\App\Http\Controllers\TunjanganUmkmController::class, 'index'])
         ->name('tunjangan-umkm.index')->middleware('can:tunjangan-umkm-view');
 
+    Route::get('tunjangan-umkm/calculate', [\App\Http\Controllers\TunjanganUmkmController::class, 'calculate'])
+        ->name('tunjangan-umkm.calculate')->middleware('can:tunjangan-umkm-view');
+
     // Master Tunjangan
     Route::resource('master/tunjangan', \App\Http\Controllers\MasterTunjanganController::class)
         ->names('master.tunjangan')
