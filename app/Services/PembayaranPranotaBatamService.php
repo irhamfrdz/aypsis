@@ -30,7 +30,15 @@ class PembayaranPranotaBatamService
         [$model, $column] = self::SOURCES[$type];
         $query = $model::query()->whereNotIn('id', PembayaranPranotaBatamItem::select($column)->whereNotNull($column));
         if ($type === 'biaya_kapal') {
-            $query->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])->where('status_pembayaran', 'pending')
+            $query->where(function ($q) {
+                $q->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])
+                    ->orWhereNull('lokasi')->orWhereRaw("TRIM(lokasi) = ''")
+                    ->orWhereHas('dokumens', fn ($doc) => $doc->where('lokasi', 'batam'));
+            })
+                // A payment settles the whole invoice, so do not include Jakarta details.
+                ->whereDoesntHave('dokumens', fn ($doc) => $doc->whereNotNull('lokasi')
+                    ->whereRaw("TRIM(lokasi) <> ''")->whereRaw('LOWER(TRIM(lokasi)) <> ?', ['batam']))
+                ->where('status_pembayaran', 'pending')
                 ->whereDoesntHave('pembayarans', fn ($q) => $q->where('status_pembayaran', 'paid'));
         } elseif ($type === 'topup_bensin') {
             $query->where('tipe', 'bertambah')->whereNotNull('nomor_pranota')->where('nomor_pranota', '<>', '');

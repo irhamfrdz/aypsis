@@ -146,7 +146,7 @@
                 </div>
                 <div class="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-relaxed text-blue-800">
                     <i class="fas fa-circle-info mt-1 flex-shrink-0" aria-hidden="true"></i>
-                    <p>Nominal pranota top up kartu bensin Batam sudah termasuk biaya admin. Pranota biaya bensin yang belum dibayar dan tidak dibatalkan dapat dipilih. Biaya kapal dan stock hanya lokasi Batam; stock harus sudah disetujui. Invoice dengan riwayat pembayaran DP dilanjutkan melalui menu <span class="font-semibold">Bayar Biaya Kapal</span>.</p>
+                    <p>Nominal pranota top up kartu bensin Batam sudah termasuk biaya admin. Pranota biaya bensin yang belum dibayar dan tidak dibatalkan dapat dipilih. Biaya kapal lokasi Batam atau invoice lama tanpa lokasi dapat dipilih; detail biaya dokumen Jakarta tidak termasuk. Stock hanya lokasi Batam; stock harus sudah disetujui. Invoice dengan riwayat pembayaran DP dilanjutkan melalui menu <span class="font-semibold">Bayar Biaya Kapal</span>.</p>
                 </div>
                 @foreach($groups as $type => $group)
                     <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">

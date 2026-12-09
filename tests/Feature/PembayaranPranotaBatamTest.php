@@ -70,13 +70,15 @@ class PembayaranPranotaBatamTest extends TestCase
         Schema::create('biaya_kapals', function (Blueprint $t) {
             $t->id();
             $t->string('nomor_invoice');
-            $t->string('lokasi');
+            $t->string('lokasi')->nullable();
             $t->date('tanggal')->nullable();
             $t->decimal('total_biaya', 15, 2);
             $t->string('status_pembayaran')->default('pending');
             $t->timestamps();
             $t->softDeletes();
         });
+        (require database_path('migrations/2026_07_25_123757_create_biaya_kapal_dokumens_table.php'))->up();
+        (require database_path('migrations/2026_12_09_000004_add_lokasi_to_biaya_kapal_dokumens_table.php'))->up();
         Schema::create('pranota_stocks', function (Blueprint $t) {
             $t->id();
             $t->string('nomor_pranota');
@@ -371,6 +373,39 @@ class PembayaranPranotaBatamTest extends TestCase
             ]);
         }
         $this->assertSame(0, app(PembayaranPranotaBatamService::class)->query('topup_bensin')->count());
+    }
+
+    public function test_legacy_invoice_without_location_can_be_paid_and_cannot_be_paid_twice(): void
+    {
+        foreach ([null, '', '   '] as $location) {
+            $invoice = BiayaKapal::create(['nomor_invoice' => 'LEGACY-'.BiayaKapal::count(), 'lokasi' => $location, 'total_biaya' => 50]);
+            $service = app(PembayaranPranotaBatamService::class);
+            $this->assertTrue($service->query('biaya_kapal')->whereKey($invoice->id)->exists());
+            $data = array_replace($this->data(), [
+                'biaya_kapal_ids' => [$invoice->id], 'tagihan_ids' => [], 'stock_ids' => [],
+                'total_dokumen' => 50, 'total_pembayaran' => 50,
+                'akun_items' => [['akun_coa_id' => 2, 'nominal' => 50]],
+            ]);
+            $payment = $service->pay($data);
+            $this->assertSame('paid', $invoice->fresh()->status_pembayaran);
+            $this->assertCount(1, $payment->items);
+            $this->assertFalse($service->query('biaya_kapal')->whereKey($invoice->id)->exists());
+        }
+    }
+
+    public function test_document_locations_are_respected_for_whole_invoice_payments(): void
+    {
+        $service = app(PembayaranPranotaBatamService::class);
+        $legacy = BiayaKapal::create(['nomor_invoice' => 'DOC-OLD', 'lokasi' => null, 'total_biaya' => 50]);
+        \App\Models\BiayaKapalDokumen::create(['biaya_kapal_id' => $legacy->id, 'lokasi' => null]);
+        $this->assertTrue($service->query('biaya_kapal')->whereKey($legacy->id)->exists());
+        $batam = BiayaKapal::create(['nomor_invoice' => 'DOC-BATAM', 'lokasi' => 'jakarta', 'total_biaya' => 50]);
+        \App\Models\BiayaKapalDokumen::create(['biaya_kapal_id' => $batam->id, 'lokasi' => 'batam']);
+        $this->assertTrue($service->query('biaya_kapal')->whereKey($batam->id)->exists());
+        \App\Models\BiayaKapalDokumen::create(['biaya_kapal_id' => $batam->id, 'lokasi' => 'jakarta']);
+        $this->assertFalse($service->query('biaya_kapal')->whereKey($batam->id)->exists());
+        \App\Models\BiayaKapalDokumen::where('biaya_kapal_id', $legacy->id)->update(['lokasi' => 'jakarta']);
+        $this->assertFalse($service->query('biaya_kapal')->whereKey($legacy->id)->exists());
     }
 
     public function test_duplicate_payment_is_rejected(): void
