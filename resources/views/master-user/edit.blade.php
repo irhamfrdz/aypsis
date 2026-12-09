@@ -4303,7 +4303,7 @@
                                 </td>
                                 <td><input type="checkbox" name="permissions[pembayaran-pranota-batam][view]" value="1" class="permission-checkbox" @checked(session()->hasOldInput() ? old('permissions.pembayaran-pranota-batam.view', false) : !empty($userMatrixPermissions['pembayaran-pranota-batam']['view']))></td>
                                 <td><input type="checkbox" name="permissions[pembayaran-pranota-batam][create]" value="1" class="permission-checkbox" @checked(session()->hasOldInput() ? old('permissions.pembayaran-pranota-batam.create', false) : !empty($userMatrixPermissions['pembayaran-pranota-batam']['create']))></td>
-                                <td class="empty-cell"></td>
+                                <td><input type="checkbox" name="permissions[pembayaran-pranota-batam][update]" value="1" class="permission-checkbox" aria-label="Edit Pembayaran Pranota Batam" @checked(session()->hasOldInput() ? old('permissions.pembayaran-pranota-batam.update', false) : !empty($userMatrixPermissions['pembayaran-pranota-batam']['update']))></td>
                                 <td class="empty-cell"></td>
                                 <td class="empty-cell"></td>
                                 <td class="empty-cell"></td>

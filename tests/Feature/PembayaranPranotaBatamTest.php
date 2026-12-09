@@ -214,16 +214,20 @@ class PembayaranPranotaBatamTest extends TestCase
     public function test_user_permission_matrix_can_load_save_and_remove_batam_permissions(): void
     {
         $controller = app(\App\Http\Controllers\UserController::class);
-        $names = ['pembayaran-pranota-batam-view', 'pembayaran-pranota-batam-create'];
+        (require database_path('migrations/2026_12_09_000001_add_pembayaran_pranota_batam_edit_permission.php'))->up();
+        $names = ['pembayaran-pranota-batam-view', 'pembayaran-pranota-batam-create', 'pembayaran-pranota-batam-edit'];
         $matrix = $controller->testConvertPermissionsToMatrix($names);
-        $this->assertSame(['view' => true, 'create' => true], $matrix['pembayaran-pranota-batam']);
+        $this->assertSame(['view' => true, 'create' => true, 'update' => true], $matrix['pembayaran-pranota-batam']);
 
         $ids = $controller->testConvertMatrixPermissionsToIds($matrix);
         $this->assertEqualsCanonicalizing($names, DB::table('permissions')->whereIn('id', $ids)->pluck('name')->all());
 
+        $editIds = $controller->testConvertMatrixPermissionsToIds(['pembayaran-pranota-batam' => ['update' => '1']]);
+        $this->assertSame(['pembayaran-pranota-batam-edit'], DB::table('permissions')->whereIn('id', $editIds)->pluck('name')->all());
+
         $ids = $controller->testConvertMatrixPermissionsToIds(['pembayaran-pranota-batam' => ['view' => '1', 'create' => false]]);
         $this->assertSame(['pembayaran-pranota-batam-view'], DB::table('permissions')->whereIn('id', $ids)->pluck('name')->all());
-        $this->assertSame([], $controller->testConvertMatrixPermissionsToIds(['pembayaran-pranota-batam' => ['view' => false, 'create' => false]]));
+        $this->assertSame([], $controller->testConvertMatrixPermissionsToIds(['pembayaran-pranota-batam' => ['view' => false, 'create' => false, 'update' => false]]));
     }
 
     public function test_changed_total_rolls_back_everything(): void
