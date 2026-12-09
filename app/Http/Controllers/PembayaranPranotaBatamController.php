@@ -33,7 +33,7 @@ class PembayaranPranotaBatamController extends Controller
         $payment?->load(['items', 'akunItems']);
         $groups = [];
         foreach ($service::SOURCES as $type => [$model, $column, $label]) {
-            $date = $type === 'biaya_kapal' ? 'tanggal' : 'tanggal_pranota';
+            $date = in_array($type, ['biaya_kapal', 'topup_bensin'], true) ? 'tanggal' : 'tanggal_pranota';
             $documents = $service->query($type)
                 ->when($request->filled('start_date'), fn ($q) => $q->whereDate($date, '>=', $request->start_date))
                 ->when($request->filled('end_date'), fn ($q) => $q->whereDate($date, '<=', $request->end_date))
@@ -45,7 +45,7 @@ class PembayaranPranotaBatamController extends Controller
                 'id' => $source->id,
                 'number' => $type === 'biaya_kapal' ? $source->nomor_invoice : $source->nomor_pranota,
                 'date' => $source->$date?->format('d/m/Y'),
-                'recipient' => $source->penerima ?? $source->vendor ?? $source->nama_vendor ?? '-',
+                'recipient' => $type === 'topup_bensin' ? ($source->penerima?->nama_lengkap ?? $source->card?->nama_kartu ?? '-') : ($source->penerima ?? $source->vendor ?? $source->nama_vendor ?? '-'),
                 'cents' => $service->subtotal($type, $source),
             ])];
         }

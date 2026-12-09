@@ -115,6 +115,16 @@ class PembayaranPranotaBatamTest extends TestCase
         (require database_path('migrations/2026_12_08_000004_add_adjustment_to_pembayaran_pranota_batams.php'))->up();
         (require database_path('migrations/2026_09_08_132522_create_pranota_biaya_bensins_table.php'))->up();
         (require database_path('migrations/2026_12_09_000002_add_bensin_source_to_pembayaran_pranota_batam_items.php'))->up();
+        Schema::create('master_kartu_bensin_batams', function (Blueprint $t) {
+            $t->id();
+            $t->string('nomor_kartu');
+            $t->string('nama_kartu');
+            $t->decimal('saldo', 15, 2)->default(0);
+            $t->timestamps();
+        });
+        (require database_path('migrations/2026_06_15_130000_create_master_kartu_bensin_batam_histories_table.php'))->up();
+        (require database_path('migrations/2026_11_14_090000_add_pranota_to_master_kartu_bensin_batam_histories.php'))->up();
+        (require database_path('migrations/2026_12_09_000003_add_topup_source_to_pembayaran_pranota_batam_items.php'))->up();
         Coa::create(['nama_akun' => 'Kas Batam', 'tipe_akun' => 'Kas', 'saldo' => 10000]);
         Coa::create(['nama_akun' => 'Hutang Batam', 'tipe_akun' => 'Hutang', 'saldo' => 0]);
         BiayaKapal::create(['nomor_invoice' => 'BK-1', 'lokasi' => 'batam', 'total_biaya' => 100.25, 'status_pembayaran' => 'pending']);
@@ -306,6 +316,61 @@ class PembayaranPranotaBatamTest extends TestCase
         $this->assertSame('9850.00', Coa::find(1)->saldo);
         $this->expectException(ValidationException::class);
         $pranota->assertNotPaidByBatam();
+    }
+
+    public function test_topup_pranota_payment_includes_admin_and_preserves_card_balance(): void
+    {
+        $card = \App\Models\MasterKartuBensinBatam::create(['nomor_kartu' => 'CARD-1', 'nama_kartu' => 'Kartu Batam', 'saldo' => 1000]);
+        $topup = $card->histories()->create([
+            'nomor_pranota' => 'PR-KBB-TEST', 'tanggal' => '2026-12-09', 'tipe' => 'bertambah',
+            'nominal' => 1000, 'biaya_admin' => 25, 'saldo_sebelum' => 0, 'saldo_sesudah' => 1000,
+        ]);
+        $service = app(PembayaranPranotaBatamService::class);
+        $data = array_replace($this->data(), [
+            'biaya_kapal_ids' => [], 'tagihan_ids' => [], 'stock_ids' => [],
+            'topup_bensin_ids' => [$topup->id], 'total_dokumen' => 1025, 'total_pembayaran' => 1025,
+            'akun_items' => [['akun_coa_id' => 2, 'nominal' => 1025]],
+        ]);
+        $this->assertSame([$topup->id], $service->query('topup_bensin')->pluck('id')->all());
+        $payment = $service->pay($data);
+        $this->assertSame('1025.00', $payment->total_dokumen);
+        $this->assertSame($topup->id, $payment->items->first()->topup_kartu_bensin_id);
+        $this->assertSame('PR-KBB-TEST', $payment->items->first()->nomor_pranota);
+        $this->assertSame('1000.00', $card->fresh()->saldo);
+        $this->assertSame(1, $card->histories()->count());
+        $this->assertSame(0, $service->query('topup_bensin')->count());
+        $this->assertEquals(1025, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(1025, DB::table('coa_transactions')->sum('kredit'));
+        try {
+            $service->pay($data);
+            $this->fail('Duplicate top up payment should fail.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('topup_bensin_ids', $e->errors());
+        }
+        try {
+            $topup->assertNotPaidByBatam();
+            $this->fail('Paid top up should be protected.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('pembayaran', $e->errors());
+        }
+        $payment = $service->pay($data, $payment);
+        $this->assertSame('8975.00', Coa::find(1)->saldo);
+        $payment = $service->pay($this->data(), $payment);
+        $this->assertSame(1, $service->query('topup_bensin')->count());
+        $topup->assertNotPaidByBatam();
+        $this->assertSame('1000.00', $card->fresh()->saldo);
+    }
+
+    public function test_topup_without_pranota_and_card_spending_are_not_payable(): void
+    {
+        $card = \App\Models\MasterKartuBensinBatam::create(['nomor_kartu' => 'CARD-1', 'nama_kartu' => 'Kartu Batam', 'saldo' => 1000]);
+        foreach ([['bertambah', null], ['bertambah', ''], ['berkurang', 'PR-KBB-INVALID']] as [$type, $number]) {
+            $card->histories()->create([
+                'nomor_pranota' => $number, 'tanggal' => '2026-12-09', 'tipe' => $type,
+                'nominal' => 1000, 'biaya_admin' => 25, 'saldo_sebelum' => 0, 'saldo_sesudah' => 1000,
+            ]);
+        }
+        $this->assertSame(0, app(PembayaranPranotaBatamService::class)->query('topup_bensin')->count());
     }
 
     public function test_duplicate_payment_is_rejected(): void

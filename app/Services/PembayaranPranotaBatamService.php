@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\BiayaKapal;
 use App\Models\Coa;
+use App\Models\MasterKartuBensinBatamHistory;
 use App\Models\NomorTerakhir;
 use App\Models\PembayaranPranotaBatam;
 use App\Models\PembayaranPranotaBatamItem;
@@ -21,6 +22,7 @@ class PembayaranPranotaBatamService
         'tagihan' => [PranotaTagihanLainLainBatam::class, 'pranota_tagihan_id', 'Pranota Tagihan Batam'],
         'stock' => [PranotaStock::class, 'pranota_stock_id', 'Pranota Stock Amprahan'],
         'bensin' => [PranotaBiayaBensin::class, 'pranota_biaya_bensin_id', 'Pranota Biaya Bensin'],
+        'topup_bensin' => [MasterKartuBensinBatamHistory::class, 'topup_kartu_bensin_id', 'Pranota Top Up Kartu Bensin Batam'],
     ];
 
     public function query(string $type)
@@ -30,6 +32,8 @@ class PembayaranPranotaBatamService
         if ($type === 'biaya_kapal') {
             $query->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])->where('status_pembayaran', 'pending')
                 ->whereDoesntHave('pembayarans', fn ($q) => $q->where('status_pembayaran', 'paid'));
+        } elseif ($type === 'topup_bensin') {
+            $query->where('tipe', 'bertambah')->whereNotNull('nomor_pranota')->where('nomor_pranota', '<>', '');
         } elseif ($type === 'bensin') {
             $query->whereIn('status', ['draft', 'submitted', 'approved']);
         } elseif ($type === 'stock') {
@@ -46,6 +50,9 @@ class PembayaranPranotaBatamService
 
     public function subtotal(string $type, $source): int
     {
+        if ($type === 'topup_bensin') {
+            return $this->cents($source->nominal) + $this->cents($source->biaya_admin);
+        }
         if ($type === 'stock') {
             return collect($source->hydrated_items ?? [])->sum(fn ($item) => $this->cents(($item['harga'] ?? 0) * ($item['jumlah'] ?? 0)) + $this->cents($item['adjustment'] ?? 0)) + $this->cents($source->adjustment ?? 0);
         }

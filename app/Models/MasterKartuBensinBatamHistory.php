@@ -9,6 +9,26 @@ class MasterKartuBensinBatamHistory extends Model
 {
     use HasFactory;
 
+    protected static function booted(): void
+    {
+        static::updating(function (self $history) {
+            if ($history->isDirty(['master_kartu_bensin_batam_id', 'nomor_pranota', 'tanggal', 'tipe', 'nominal', 'biaya_admin'])) {
+                $history->assertNotPaidByBatam();
+            }
+        });
+        static::deleting(fn (self $history) => $history->assertNotPaidByBatam());
+    }
+
+    public function assertNotPaidByBatam(): void
+    {
+        if (\Illuminate\Support\Facades\Schema::hasColumn('pembayaran_pranota_batam_items', 'topup_kartu_bensin_id')
+            && PembayaranPranotaBatamItem::where('topup_kartu_bensin_id', $this->id)->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'pembayaran' => 'Pranota top up sudah dibayar melalui Pembayaran Pranota Batam. Ubah pembayaran terlebih dahulu sebelum mengubah atau menghapus pranota.',
+            ]);
+        }
+    }
+
     protected $table = 'master_kartu_bensin_batam_histories';
 
     protected $fillable = [
