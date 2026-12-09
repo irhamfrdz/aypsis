@@ -142,7 +142,7 @@
             <section class="space-y-4" aria-labelledby="document-selection-heading">
                 <div class="flex items-center gap-3">
                     <span class="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg border border-teal-100 bg-teal-50 text-sm font-bold text-teal-700">2</span>
-                    <div><h2 id="document-selection-heading" class="font-semibold text-gray-900">Pilih Dokumen</h2><p class="mt-0.5 text-xs text-gray-500">Centang satu atau beberapa dokumen yang akan dibayar.</p></div>
+                    <div><h2 id="document-selection-heading" class="font-semibold text-gray-900">Pilih Dokumen</h2><p class="mt-0.5 text-xs text-gray-500">Opsional: pilih dokumen yang akan dibayar. Untuk biaya admin atau biaya langsung lainnya, cukup isi rincian akun tanpa memilih pranota.</p></div>
                 </div>
                 <div class="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-relaxed text-blue-800">
                     <i class="fas fa-circle-info mt-1 flex-shrink-0" aria-hidden="true"></i>
@@ -206,7 +206,7 @@
                     </div>
                     <div class="space-y-3 border-t border-gray-100 pt-5">
                         <button type="submit" id="batam-submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none" disabled><i class="fas fa-check text-xs" aria-hidden="true"></i> Simpan Pembayaran</button>
-                        <p class="text-center text-xs leading-relaxed text-gray-500" id="batam-selection-hint">Pilih minimal satu dokumen untuk melanjutkan.</p>
+                        <p class="text-center text-xs leading-relaxed text-gray-500" id="batam-selection-hint">Pembayaran tanpa pranota dapat disimpan berdasarkan rincian akun.</p>
                         <a href="{{ route('pembayaran-pranota-batam.index') }}" class="inline-flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Kembali</a>
                     </div>
                 </div>
@@ -299,22 +299,22 @@ document.addEventListener('DOMContentLoaded', function () {
         const validAmounts = amounts.length > 0 && !invalidAmount;
         document.getElementById('batam-total').textContent = money(totalAccounts);
         document.getElementById('batam-total-input').value = (totalAccounts / 100).toFixed(2);
-        document.getElementById('batam-submit').disabled = submitting || cents <= 0 || totalAccounts <= 0 || !validAmounts;
+        document.getElementById('batam-submit').disabled = submitting || totalAccounts <= 0 || !validAmounts;
         document.getElementById('batam-accounts-total').textContent = money(totalAccounts);
         document.getElementById('batam-accounts-difference').textContent = money(difference);
         const status = document.getElementById('batam-accounts-status');
-        if (cents <= 0) {
-            status.textContent = 'Pilih minimal satu dokumen pembayaran.';
-        } else if (invalidAmount) {
+        if (invalidAmount) {
             status.textContent = invalidAmount.error;
         } else if (totalAccounts <= 0) {
             status.textContent = 'Total pembayaran setelah potongan harus lebih dari nol.';
+        } else if (selected.length === 0) {
+            status.textContent = 'Pembayaran tanpa pranota sebesar ' + money(totalAccounts) + ' mengikuti rincian akun.';
         } else if (difference !== 0) {
             status.textContent = 'Selisih ' + money(difference) + ' dicatat sebagai penyesuaian. Total pembayaran ' + money(totalAccounts) + '.';
         } else {
             status.textContent = 'Total akun sudah sesuai dengan total pembayaran.';
         }
-        status.className = cents > 0 && totalAccounts > 0 && validAmounts ? 'text-xs text-teal-700' : 'text-xs text-red-600';
+        status.className = totalAccounts > 0 && validAmounts ? 'text-xs text-teal-700' : 'text-xs text-red-600';
         const rowCount = accountRows.querySelectorAll('.batam-account-row').length;
         accountRows.querySelectorAll('.batam-remove-account').forEach(button => { button.disabled = rowCount <= 1; });
         document.getElementById('batam-add-account').disabled = rowCount >= 100;

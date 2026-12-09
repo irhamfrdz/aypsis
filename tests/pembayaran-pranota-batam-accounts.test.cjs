@@ -57,7 +57,7 @@ function setup() {
     return { controls, rows, form, container, documents };
 }
 
-test('submit requires selected documents and positive amounts while allowing adjustments', () => {
+test('submit requires positive valid amounts while allowing optional documents and adjustments', () => {
     const { controls, rows, form, documents } = setup();
     assert.equal(controls['batam-submit'].disabled, true);
     documents[0].checked = true;
@@ -95,7 +95,7 @@ test('adding and removing allocations recalculates totals and preserves unique i
     assert.equal(rows[1].index, 2);
 });
 
-test('submission is blocked without documents and protected from repeated submit', () => {
+test('submission is blocked without amounts and protected from repeated submit', () => {
     const { rows, form, documents, controls } = setup();
     let blocked = false;
     form.listeners.submit({ preventDefault() { blocked = true; } });
@@ -200,6 +200,19 @@ test('negative fractional amounts use correct sign and net payment must stay pos
     assert.equal(controls['batam-submit'].disabled, true);
     assert.match(controls['batam-accounts-status'].textContent, /lebih dari nol/);
     rows[1].amount.value = '-500';
+    form.listeners.input();
+    assert.equal(controls['batam-submit'].disabled, true);
+});
+
+test('admin payment without documents can be saved and still validates account amounts', () => {
+    const { rows, form, controls } = setup();
+    rows[0].amount.value = '30000';
+    form.listeners.input();
+    assert.equal(controls['batam-submit'].disabled, false);
+    assert.equal(controls['batam-total-input'].value, '30000.00');
+    assert.equal(controls['batam-documents-total-input'].value, '0.00');
+    assert.match(controls['batam-accounts-status'].textContent, /tanpa pranota/);
+    rows[0].amount.value = '0';
     form.listeners.input();
     assert.equal(controls['batam-submit'].disabled, true);
 });

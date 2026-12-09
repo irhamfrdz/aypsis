@@ -52,7 +52,7 @@ class PembayaranPranotaBatamService
     public function pay(array $data, ?PembayaranPranotaBatam $payment = null): PembayaranPranotaBatam
     {
         Validator::make($data, [
-            'total_dokumen' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
+            'total_dokumen' => 'required|numeric|min:0|decimal:0,2|max:9999999999999.99',
             'total_pembayaran' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
             'akun_items' => 'required|array|min:1|max:100',
             'akun_items.*.akun_coa_id' => 'required|integer|exists:akun_coa,id|different:bank_coa_id',
@@ -111,8 +111,8 @@ class PembayaranPranotaBatamService
                     $total += $amount;
                 }
             }
-            if (! $lines || $total !== $this->cents($data['total_dokumen'])) {
-                throw ValidationException::withMessages(['total_dokumen' => 'Pilih dokumen dan pastikan total dokumen sesuai tagihan terbaru. Muat ulang halaman jika nominal berubah.']);
+            if ($total !== $this->cents($data['total_dokumen'])) {
+                throw ValidationException::withMessages(['total_dokumen' => 'Pastikan total dokumen sesuai tagihan terbaru atau nol jika tanpa pranota. Muat ulang halaman jika nominal berubah.']);
             }
             $accountTotal = collect($data['akun_items'])->sum(fn ($line) => $this->cents($line['nominal']));
             if ($accountTotal !== $this->cents($data['total_pembayaran'])) {

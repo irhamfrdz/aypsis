@@ -70,7 +70,7 @@ class PembayaranPranotaBatamController extends Controller
             'akun_items.*.nominal' => 'required|numeric|not_in:0|decimal:0,2|min:-9999999999999.99|max:9999999999999.99',
             'akun_items.*.keterangan' => 'nullable|string|max:255',
             'total_pembayaran' => 'required|numeric|gt:0|decimal:0,2',
-            'total_dokumen' => 'required|numeric|gt:0|decimal:0,2',
+            'total_dokumen' => 'required|numeric|min:0|decimal:0,2',
             'nomor_accurate' => 'nullable|string|max:255',
             'keterangan' => 'nullable|string|max:5000',
         ];
