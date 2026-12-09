@@ -93,6 +93,11 @@
                             </td>
                             <td class="whitespace-nowrap px-4 py-4 text-right font-semibold tabular-nums text-gray-900">Rp {{ number_format($payment->total_pembayaran, 2, ',', '.') }}</td>
                             <td class="px-4 py-4 text-right sm:pr-5">
+                                @can('pembayaran-pranota-batam-edit')
+                                    <a href="{{ route('pembayaran-pranota-batam.edit', $payment) }}" aria-label="Edit pembayaran {{ $payment->nomor_pembayaran }}" class="inline-flex items-center gap-2 rounded-lg border border-amber-200 bg-white px-3 py-2 text-xs font-semibold text-amber-700 transition-colors hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:ring-offset-2">
+                                        <i class="fas fa-pen" aria-hidden="true"></i> Edit
+                                    </a>
+                                @endcan
                                 <a href="{{ route('pembayaran-pranota-batam.show', $payment) }}" aria-label="Lihat detail pembayaran {{ $payment->nomor_pembayaran }}" class="inline-flex items-center gap-2 rounded-lg border border-teal-200 bg-white px-3 py-2 text-xs font-semibold text-teal-700 transition-colors hover:border-teal-300 hover:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">
                                     <i class="fas fa-eye" aria-hidden="true"></i>
                                     Detail

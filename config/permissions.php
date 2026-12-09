@@ -189,6 +189,7 @@ return [
             'sub_modules' => [
                 'pembayaran-pranota-batam-view' => 'Lihat Pembayaran',
                 'pembayaran-pranota-batam-create' => 'Buat Pembayaran',
+                'pembayaran-pranota-batam-edit' => 'Edit Pembayaran',
             ],
         ],
         'pranota-stock' => [

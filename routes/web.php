@@ -6287,6 +6287,10 @@ Route::middleware(['auth'])->group(function () {
         ->name('pembayaran-pranota-batam.create')->middleware('can:pembayaran-pranota-batam-create');
     Route::post('pembayaran-pranota-batam', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'store'])
         ->name('pembayaran-pranota-batam.store')->middleware('can:pembayaran-pranota-batam-create');
+    Route::get('pembayaran-pranota-batam/{pembayaranPranotaBatam}/edit', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'edit'])
+        ->name('pembayaran-pranota-batam.edit')->middleware('can:pembayaran-pranota-batam-edit');
+    Route::put('pembayaran-pranota-batam/{pembayaranPranotaBatam}', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'update'])
+        ->name('pembayaran-pranota-batam.update')->middleware('can:pembayaran-pranota-batam-edit');
     Route::get('pembayaran-pranota-batam/{pembayaranPranotaBatam}', [\App\Http\Controllers\PembayaranPranotaBatamController::class, 'show'])
         ->name('pembayaran-pranota-batam.show')->middleware('can:pembayaran-pranota-batam-view');
 

@@ -21,10 +21,16 @@ class PembayaranPranotaBatamController extends Controller
 
     public function create(Request $request, PembayaranPranotaBatamService $service)
     {
+        return $this->paymentForm($request, $service);
+    }
+
+    private function paymentForm(Request $request, PembayaranPranotaBatamService $service, ?PembayaranPranotaBatam $payment = null)
+    {
         $request->validate([
             'start_date' => 'nullable|date_format:Y-m-d',
             'end_date' => array_filter(['nullable', 'date_format:Y-m-d', $request->filled('start_date') ? 'after_or_equal:start_date' : null]),
         ]);
+        $payment?->load(['items', 'akunItems']);
         $groups = [];
         foreach ($service::SOURCES as $type => [$model, $column, $label]) {
             $date = $type === 'biaya_kapal' ? 'tanggal' : 'tanggal_pranota';
@@ -32,6 +38,9 @@ class PembayaranPranotaBatamController extends Controller
                 ->when($request->filled('start_date'), fn ($q) => $q->whereDate($date, '>=', $request->start_date))
                 ->when($request->filled('end_date'), fn ($q) => $q->whereDate($date, '<=', $request->end_date))
                 ->latest($date)->get();
+            if ($payment) {
+                $documents = $documents->merge($model::whereIn('id', $payment->items->pluck($column)->filter())->get())->unique('id');
+            }
             $groups[$type] = ['label' => $label, 'documents' => $documents->map(fn ($source) => [
                 'id' => $source->id,
                 'number' => $type === 'biaya_kapal' ? $source->nomor_invoice : $source->nomor_pranota,
@@ -43,10 +52,15 @@ class PembayaranPranotaBatamController extends Controller
         $accounts = Coa::orderBy('nomor_akun')->get();
         $banks = $accounts->filter(fn ($a) => preg_match('/bank|kas/i', $a->tipe_akun.' '.$a->nama_akun));
 
-        return view('pembayaran-pranota-batam.create', compact('groups', 'accounts', 'banks'));
+        return view('pembayaran-pranota-batam.create', compact('groups', 'accounts', 'banks', 'payment'));
     }
 
     public function store(Request $request, PembayaranPranotaBatamService $service)
+    {
+        return $this->savePayment($request, $service);
+    }
+
+    private function savePayment(Request $request, PembayaranPranotaBatamService $service, ?PembayaranPranotaBatam $payment = null)
     {
         $rules = [
             'tanggal_pembayaran' => 'required|date_format:Y-m-d',
@@ -66,7 +80,7 @@ class PembayaranPranotaBatamController extends Controller
         }
         $data = $request->validate($rules);
         try {
-            $payment = $service->pay($data);
+            $payment = $service->pay($data, $payment);
         } catch (ValidationException $e) {
             throw $e;
         } catch (\Throwable $e) {
@@ -76,6 +90,16 @@ class PembayaranPranotaBatamController extends Controller
         }
 
         return redirect()->route('pembayaran-pranota-batam.show', $payment)->with('success', 'Pembayaran Pranota Batam berhasil disimpan.');
+    }
+
+    public function edit(Request $request, PembayaranPranotaBatam $pembayaranPranotaBatam, PembayaranPranotaBatamService $service)
+    {
+        return $this->paymentForm($request, $service, $pembayaranPranotaBatam);
+    }
+
+    public function update(Request $request, PembayaranPranotaBatam $pembayaranPranotaBatam, PembayaranPranotaBatamService $service)
+    {
+        return $this->savePayment($request, $service, $pembayaranPranotaBatam);
     }
 
     public function show(PembayaranPranotaBatam $pembayaranPranotaBatam)

@@ -49,7 +49,7 @@ class PembayaranPranotaBatamService
         return $this->cents($source->total_biaya ?? $source->nominal);
     }
 
-    public function pay(array $data): PembayaranPranotaBatam
+    public function pay(array $data, ?PembayaranPranotaBatam $payment = null): PembayaranPranotaBatam
     {
         Validator::make($data, [
             'total_dokumen' => 'required|numeric|gt:0|decimal:0,2|max:9999999999999.99',
@@ -61,7 +61,36 @@ class PembayaranPranotaBatamService
         ])->validate();
         $data['akun_items'] = array_values($data['akun_items']);
 
-        return DB::transaction(function () use ($data) {
+        return DB::transaction(function () use ($data, $payment) {
+            if ($payment) {
+                $payment = PembayaranPranotaBatam::whereKey($payment->id)->lockForUpdate()->firstOrFail();
+                foreach (self::SOURCES as $type => [$model, $column]) {
+                    $sources = $model::whereIn('id', $payment->items()->whereNotNull($column)->pluck($column))->orderBy('id')->lockForUpdate()->get();
+                    $payment->items()->whereNotNull($column)->delete();
+                    foreach ($sources as $source) {
+                        if ($type === 'biaya_kapal') {
+                            $source->update(['status_pembayaran' => 'pending']);
+                        } elseif ($type === 'stock') {
+                            $source->update(['status' => 'approved']);
+                        }
+                    }
+                }
+                $transactions = \App\Models\CoaTransaction::where('nomor_referensi', $payment->nomor_pembayaran)
+                    ->where('jenis_transaksi', 'pembayaran_pranota_batam')->orderBy('id')->lockForUpdate()->get();
+                $accountIds = $transactions->pluck('coa_id')->merge(collect($data['akun_items'])->pluck('akun_coa_id'))->push($data['bank_coa_id'])->unique();
+                $lockedAccounts = Coa::whereIn('id', $accountIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                foreach ($transactions as $transaction) {
+                    $account = $lockedAccounts->get($transaction->coa_id);
+                    if (! $account) {
+                        throw new \RuntimeException('Akun jurnal lama tidak ditemukan.');
+                    }
+                    $account->saldo = ($this->cents($account->saldo) - $this->cents($transaction->debit) + $this->cents($transaction->kredit)) / 100;
+                    $account->save();
+                    $transaction->delete();
+                }
+                $payment->items()->delete();
+                $payment->akunItems()->delete();
+            }
             $lines = [];
             $total = 0;
             foreach (self::SOURCES as $type => [$model, $column]) {
@@ -98,18 +127,23 @@ class PembayaranPranotaBatamService
             if (! $bank || $accounts->count() !== count($accountIds) || ! preg_match('/bank|kas/i', $bank->tipe_akun.' '.$bank->nama_akun)) {
                 throw ValidationException::withMessages(['bank_coa_id' => 'Pilih akun Kas/Bank dan akun biaya yang berbeda.']);
             }
-            NomorTerakhir::firstOrCreate(['modul' => 'PPB'], ['nomor_terakhir' => 0, 'keterangan' => 'Pembayaran Pranota Batam']);
-            $counter = NomorTerakhir::where('modul', 'PPB')->lockForUpdate()->firstOrFail();
-            $counter->increment('nomor_terakhir');
-            $payment = PembayaranPranotaBatam::create([
-                'nomor_pembayaran' => 'PPB-'.now()->format('m-y').'-'.str_pad($counter->nomor_terakhir, 6, '0', STR_PAD_LEFT),
+            if (! $payment) {
+                NomorTerakhir::firstOrCreate(['modul' => 'PPB'], ['nomor_terakhir' => 0, 'keterangan' => 'Pembayaran Pranota Batam']);
+                $counter = NomorTerakhir::where('modul', 'PPB')->lockForUpdate()->firstOrFail();
+                $counter->increment('nomor_terakhir');
+                $payment = new PembayaranPranotaBatam([
+                    'nomor_pembayaran' => 'PPB-'.now()->format('m-y').'-'.str_pad($counter->nomor_terakhir, 6, '0', STR_PAD_LEFT),
+                    'created_by' => auth()->id(),
+                ]);
+            }
+            $payment->fill([
                 'nomor_accurate' => $data['nomor_accurate'] ?? null,
                 'tanggal_pembayaran' => $data['tanggal_pembayaran'],
                 'bank_coa_id' => $bank->id, 'biaya_coa_id' => $data['akun_items'][0]['akun_coa_id'],
                 'total_pembayaran' => $total / 100, 'keterangan' => $data['keterangan'] ?? null,
                 'total_dokumen' => $documentTotal / 100, 'penyesuaian' => $adjustment / 100,
-                'created_by' => auth()->id(),
             ]);
+            $payment->save();
             $payment->akunItems()->createMany($data['akun_items']);
             foreach ($lines as [$type, $column, $source, $amount]) {
                 if ($type === 'biaya_kapal') {

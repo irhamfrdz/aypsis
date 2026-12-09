@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Buat Pembayaran Pranota Batam')
-@section('page_title', 'Buat Pembayaran Pranota Batam')
+@section('title', isset($payment) ? 'Edit Pembayaran Pranota Batam' : 'Buat Pembayaran Pranota Batam')
+@section('page_title', isset($payment) ? 'Edit Pembayaran Pranota Batam' : 'Buat Pembayaran Pranota Batam')
 
 @push('styles')
 <style>
@@ -62,7 +62,7 @@
         <div class="flex items-start gap-3">
             <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl border border-teal-100 bg-teal-50 text-teal-600"><i class="fas fa-file-invoice-dollar text-xl" aria-hidden="true"></i></div>
             <div>
-                <h1 class="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">Buat Pembayaran Pranota Batam</h1>
+                <h1 class="text-xl font-bold tracking-tight text-gray-900 sm:text-2xl">{{ isset($payment) ? 'Edit Pembayaran Pranota Batam - '.$payment->nomor_pembayaran : 'Buat Pembayaran Pranota Batam' }}</h1>
                 <p class="mt-1 text-sm leading-relaxed text-gray-500">Lengkapi informasi pembayaran dan pilih dokumen yang akan dibayar.</p>
             </div>
         </div>
@@ -82,17 +82,18 @@
             <h2 class="flex items-center gap-2 text-sm font-semibold text-gray-900"><i class="fas fa-filter text-teal-600" aria-hidden="true"></i> Filter Dokumen</h2>
             <p class="mt-1 text-xs text-gray-500">Batasi daftar berdasarkan tanggal dokumen sebelum memilih pembayaran.</p>
         </div>
-        <form action="{{ route('pembayaran-pranota-batam.create') }}" method="GET" class="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3 lg:items-end">
+        <form action="{{ (isset($payment) ? route('pembayaran-pranota-batam.edit', $payment) : route('pembayaran-pranota-batam.create')) }}" method="GET" class="grid gap-4 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3 lg:items-end">
             <div><label for="start-date" class="mb-1.5 block text-sm font-medium text-gray-700">Dari tanggal</label><input type="date" id="start-date" name="start_date" value="{{ request('start_date') }}" class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"></div>
             <div><label for="end-date" class="mb-1.5 block text-sm font-medium text-gray-700">Sampai tanggal</label><input type="date" id="end-date" name="end_date" value="{{ request('end_date') }}" class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"></div>
             <div class="flex gap-2 sm:col-span-2 lg:col-span-1">
                 <button type="submit" class="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"><i class="fas fa-search text-xs" aria-hidden="true"></i> Filter Dokumen</button>
-                <a href="{{ route('pembayaran-pranota-batam.create') }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Reset</a>
+                <a href="{{ (isset($payment) ? route('pembayaran-pranota-batam.edit', $payment) : route('pembayaran-pranota-batam.create')) }}" class="inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2">Reset</a>
             </div>
         </form>
     </div>
-    <form method="POST" action="{{ route('pembayaran-pranota-batam.store') }}" class="grid items-start gap-6 xl:grid-cols-3" id="batam-payment-form">
+    <form method="POST" action="{{ (isset($payment) ? route('pembayaran-pranota-batam.update', $payment) : route('pembayaran-pranota-batam.store')) }}" class="grid items-start gap-6 xl:grid-cols-3" id="batam-payment-form">
         @csrf
+        @if(isset($payment)) @method('PUT') @endif
         <div class="min-w-0 space-y-6 xl:col-span-2">
             <section class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm" aria-labelledby="payment-info-heading">
                 <div class="flex items-center gap-3 border-b border-gray-100 px-4 py-4 sm:px-5">
@@ -102,17 +103,17 @@
                 <div class="grid gap-5 p-4 sm:grid-cols-2 sm:p-5">
                     <div>
                         <label for="payment-date" class="mb-1.5 block text-sm font-medium text-gray-700">Tanggal pembayaran <span class="text-red-500" aria-hidden="true">*</span></label>
-                        <input required type="date" id="payment-date" name="tanggal_pembayaran" value="{{ old('tanggal_pembayaran', date('Y-m-d')) }}" class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
+                        <input required type="date" id="payment-date" name="tanggal_pembayaran" value="{{ old('tanggal_pembayaran', isset($payment) ? $payment->tanggal_pembayaran->format('Y-m-d') : date('Y-m-d')) }}" class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
                     </div>
                     <div>
                         <label for="accurate-number" class="mb-1.5 block text-sm font-medium text-gray-700">Nomor Accurate <span class="font-normal text-gray-400">(opsional)</span></label>
-                        <input id="accurate-number" name="nomor_accurate" maxlength="255" value="{{ old('nomor_accurate') }}" placeholder="Masukkan nomor Accurate" class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm placeholder-gray-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
+                        <input id="accurate-number" name="nomor_accurate" maxlength="255" value="{{ old('nomor_accurate', $payment?->nomor_accurate) }}" placeholder="Masukkan nomor Accurate" class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm placeholder-gray-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
                     </div>
                     <div>
                         <label for="bank-account" class="mb-1.5 block text-sm font-medium text-gray-700">Kas/Bank (Kredit) <span class="text-red-500" aria-hidden="true">*</span></label>
                         <select required id="bank-account" name="bank_coa_id" class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">
                             <option value="">Pilih Kas/Bank</option>
-                            @foreach($banks as $account)<option value="{{ $account->id }}" @selected(old('bank_coa_id') == $account->id)>{{ $account->nomor_akun }} - {{ $account->nama_akun }}</option>@endforeach
+                            @foreach($banks as $account)<option value="{{ $account->id }}" @selected(old('bank_coa_id', $payment?->bank_coa_id) == $account->id)>{{ $account->nomor_akun }} - {{ $account->nama_akun }}</option>@endforeach
                         </select>
                     </div>
                 </div>
@@ -126,7 +127,7 @@
                     <button type="button" id="batam-add-account" class="inline-flex items-center gap-2 rounded-lg bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-700 hover:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-500"><i class="fas fa-plus text-xs" aria-hidden="true"></i> Tambah Akun</button>
                 </div>
                 @php
-                    $accountRows = old('akun_items', [['akun_coa_id' => '', 'nominal' => '', 'keterangan' => '']]);
+                    $accountRows = old('akun_items', isset($payment) ? $payment->akunItems->toArray() : [['akun_coa_id' => '', 'nominal' => '', 'keterangan' => '']]);
                     $accountRows = is_array($accountRows) && count($accountRows) ? array_values($accountRows) : [['akun_coa_id' => '', 'nominal' => '', 'keterangan' => '']];
                 @endphp
                 <div id="batam-account-rows" class="space-y-3 p-4 sm:p-5">
@@ -162,7 +163,7 @@
                                 <tbody class="divide-y divide-gray-100">
                                     @forelse($group['documents'] as $document)
                                         <tr class="batam-document-row transition-colors hover:bg-gray-50">
-                                            <td class="px-4 py-4 sm:pl-5"><input type="checkbox" id="document-{{ $type }}-{{ $document['id'] }}" class="batam-document h-4 w-4 cursor-pointer rounded border-gray-300 accent-teal-600 focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40" name="{{ $type }}_ids[]" value="{{ $document['id'] }}" data-cents="{{ $document['cents'] }}" @checked(in_array($document['id'], old($type.'_ids', []))) @disabled($document['cents'] <= 0) aria-label="Pilih {{ $document['number'] }}"></td>
+                                            <td class="px-4 py-4 sm:pl-5"><input type="checkbox" id="document-{{ $type }}-{{ $document['id'] }}" class="batam-document h-4 w-4 cursor-pointer rounded border-gray-300 accent-teal-600 focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40" name="{{ $type }}_ids[]" value="{{ $document['id'] }}" data-cents="{{ $document['cents'] }}" @checked(in_array($document['id'], old($type.'_ids', isset($payment) ? $payment->items->where('jenis', $type)->pluck(\App\Services\PembayaranPranotaBatamService::SOURCES[$type][1])->all() : []))) @disabled($document['cents'] <= 0) aria-label="Pilih {{ $document['number'] }}"></td>
                                             <td class="px-4 py-4"><label for="document-{{ $type }}-{{ $document['id'] }}" class="cursor-pointer whitespace-nowrap font-semibold text-gray-900">{{ $document['number'] }}</label></td>
                                             <td class="whitespace-nowrap px-4 py-4 text-gray-500">{{ $document['date'] }}</td>
                                             <td class="px-4 py-4 text-gray-600">{{ $document['recipient'] }}</td>
@@ -201,7 +202,7 @@
                     </div>
                     <div>
                         <label for="payment-notes" class="mb-1.5 block text-sm font-medium text-gray-700">Keterangan <span class="font-normal text-gray-400">(opsional)</span></label>
-                        <textarea id="payment-notes" name="keterangan" maxlength="5000" rows="4" placeholder="Tambahkan catatan pembayaran..." class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm placeholder-gray-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">{{ old('keterangan') }}</textarea>
+                        <textarea id="payment-notes" name="keterangan" maxlength="5000" rows="4" placeholder="Tambahkan catatan pembayaran..." class="block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 shadow-sm placeholder-gray-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500">{{ old('keterangan', $payment?->keterangan) }}</textarea>
                     </div>
                     <div class="space-y-3 border-t border-gray-100 pt-5">
                         <button type="submit" id="batam-submit" class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-teal-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-400 disabled:shadow-none" disabled><i class="fas fa-check text-xs" aria-hidden="true"></i> Simpan Pembayaran</button>

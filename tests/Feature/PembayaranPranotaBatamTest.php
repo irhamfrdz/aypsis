@@ -149,6 +149,60 @@ class PembayaranPranotaBatamTest extends TestCase
         }
     }
 
+    public function test_edit_replaces_documents_accounts_and_journal_without_changing_identity(): void
+    {
+        $service = app(PembayaranPranotaBatamService::class);
+        $payment = $service->pay($this->data());
+        Model::setEventDispatcher(new \Illuminate\Events\Dispatcher);
+        foreach ([BiayaKapal::class, PranotaStock::class, PranotaTagihanLainLainBatam::class] as $model) {
+            $model::updating(fn ($source) => $source->assertNotPaidByBatam());
+        }
+        $bank = Coa::create(['nama_akun' => 'Bank Baru', 'tipe_akun' => 'Bank', 'saldo' => 5000]);
+        $data = array_replace($this->data(), [
+            'biaya_kapal_ids' => [], 'stock_ids' => [], 'total_dokumen' => 200,
+            'bank_coa_id' => $bank->id, 'total_pembayaran' => 210,
+            'tanggal_pembayaran' => '2026-12-09', 'nomor_accurate' => 'ACC-EDIT', 'keterangan' => 'Revisi',
+            'akun_items' => [['akun_coa_id' => 2, 'nominal' => 210, 'keterangan' => 'Memo baru']],
+        ]);
+        $updated = $service->pay($data, $payment);
+        $this->assertSame($payment->id, $updated->id);
+        $this->assertSame($payment->nomor_pembayaran, $updated->nomor_pembayaran);
+        $this->assertSame(1, PembayaranPranotaBatam::count());
+        $this->assertCount(1, $updated->items);
+        $this->assertSame('pending', BiayaKapal::find(1)->status_pembayaran);
+        $this->assertSame('approved', PranotaStock::find(1)->status);
+        $this->assertSame('10000.00', Coa::find(1)->saldo);
+        $this->assertSame('4790.00', $bank->fresh()->saldo);
+        $this->assertSame('210.00', Coa::find(2)->saldo);
+        $this->assertSame('10.00', $updated->penyesuaian);
+        $this->assertSame('ACC-EDIT', $updated->nomor_accurate);
+        $this->assertSame('2026-12-09', $updated->tanggal_pembayaran->format('Y-m-d'));
+        $this->assertSame('Memo baru', $updated->akunItems->first()->keterangan);
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+        $this->assertEquals(210, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(210, DB::table('coa_transactions')->sum('kredit'));
+        $service->pay($data, $updated);
+        $this->assertSame('4790.00', $bank->fresh()->saldo);
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+    }
+
+    public function test_failed_edit_restores_original_payment_statuses_and_journal(): void
+    {
+        $service = app(PembayaranPranotaBatamService::class);
+        $payment = $service->pay($this->data());
+        try {
+            $service->pay(array_replace($this->data(), ['total_dokumen' => 1]), $payment);
+            $this->fail('Invalid edit should be rejected.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('total_dokumen', $e->errors());
+        }
+        $this->assertCount(3, $payment->fresh()->items);
+        $this->assertSame('paid', BiayaKapal::find(1)->status_pembayaran);
+        $this->assertSame('paid', PranotaStock::find(1)->status);
+        $this->assertSame('9599.50', Coa::find(1)->saldo);
+        $this->assertSame(2, DB::table('coa_transactions')->count());
+    }
+
     public function test_duplicate_payment_is_rejected(): void
     {
         $service = app(PembayaranPranotaBatamService::class);
