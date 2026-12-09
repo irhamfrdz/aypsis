@@ -1410,6 +1410,7 @@ class BiayaKapalController extends Controller
             // DOKUMEN sections validation
             'dokumen_sections' => 'nullable|array',
             'dokumen_sections.*.kapal' => 'nullable|string|max:255',
+            'dokumen_sections.*.lokasi' => 'required_with:dokumen_sections.*.kapal,dokumen_sections.*.voyage|nullable|in:jakarta,batam',
             'dokumen_sections.*.voyage' => 'nullable|string|max:255',
             'dokumen_sections.*.vendor_id' => 'nullable|exists:pricelist_biaya_dokumen,id',
             'dokumen_sections.*.nomor_bl' => 'nullable',
@@ -1968,6 +1969,7 @@ class BiayaKapalController extends Controller
                     \App\Models\BiayaKapalDokumen::create([
                         'biaya_kapal_id' => $biayaKapal->id,
                         'kapal' => $section['kapal'] ?? null,
+                        'lokasi' => $section['lokasi'] ?? null,
                         'voyage' => $section['voyage'] ?? null,
                         'vendor_id' => $section['vendor_id'] ?? null,
                         'nomor_bl' => $section['nomor_bl'] ?? null,
@@ -5074,6 +5076,7 @@ class BiayaKapalController extends Controller
             // DOKUMEN sections validation
             'dokumen_sections' => 'nullable|array',
             'dokumen_sections.*.kapal' => 'nullable|string|max:255',
+            'dokumen_sections.*.lokasi' => 'required_with:dokumen_sections.*.kapal,dokumen_sections.*.voyage|nullable|in:jakarta,batam',
             'dokumen_sections.*.voyage' => 'nullable|string|max:255',
             'dokumen_sections.*.nominal' => 'nullable|numeric|min:0',
             'dokumen_sections.*.pph' => 'nullable|numeric|min:0',
@@ -5953,6 +5956,7 @@ class BiayaKapalController extends Controller
                         \App\Models\BiayaKapalDokumen::create([
                             'biaya_kapal_id' => $biayaKapal->id,
                             'kapal' => $section['kapal'] ?? null,
+                            'lokasi' => $section['lokasi'] ?? null,
                             'voyage' => $section['voyage'] ?? null,
                             'vendor_id' => $section['vendor_id'] ?? null,
                             'nomor_bl' => $section['nomor_bl'] ?? null,

@@ -11,6 +11,7 @@ class BiayaKapalDokumen extends Model
     protected $fillable = [
         'biaya_kapal_id',
         'kapal',
+        'lokasi',
         'voyage',
         'nomor_bl',
         'vendor_id',

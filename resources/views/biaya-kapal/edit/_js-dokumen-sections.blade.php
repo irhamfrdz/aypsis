@@ -113,6 +113,14 @@ function addDokumenSection(existingData = null) {
             </div>
         </div>
         
+        <div class="mb-4">
+            <label for="dokumen-lokasi-${sectionIndex}" class="block text-xs font-medium text-gray-700 mb-1">Lokasi <span class="text-red-500">*</span></label>
+            <select id="dokumen-lokasi-${sectionIndex}" name="dokumen_sections[${sectionIndex}][lokasi]" class="dokumen-lokasi-select w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500" required>
+                <option value="">-- Pilih Lokasi --</option>
+                <option value="jakarta" ${existingData?.lokasi === 'jakarta' ? 'selected' : ''}>Jakarta</option>
+                <option value="batam" ${existingData?.lokasi === 'batam' ? 'selected' : ''}>Batam</option>
+            </select>
+        </div>
         <div class="border-t pt-4 mt-2 grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
                 <label class="block text-xs font-medium text-gray-700 mb-1">Vendor <span class="text-red-500">*</span></label>
