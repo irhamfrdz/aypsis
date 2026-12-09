@@ -8,11 +8,31 @@ class StockAmprahan extends Model
 {
     use \Illuminate\Database\Eloquent\Factories\HasFactory;
 
+    public const KATEGORI_UTAMA = [
+        'ATK & Perlengkapan Kantor',
+        'Bahan Habis Pakai & Pelumas',
+        'Ban, Velg & Roda',
+        'Jasa Perbaikan & Pemeliharaan',
+        'K3 & P3K',
+        'Kebersihan & Sanitasi',
+        'Listrik & Elektronik',
+        'Material & Konstruksi',
+        'Mesin & Peralatan',
+        'Operasional & Administrasi',
+        'Peralatan & Perkakas',
+        'Perlengkapan Kapal & Umum',
+        'Pompa & Perpipaan',
+        'Rumah Tangga & Konsumsi',
+        'Suku Cadang Mesin & Kendaraan',
+    ];
+
     protected $fillable = [
         'purchase_order_item_id',
         'nomor_bukti',
         'tanggal_beli',
         'type_amprahan',
+        'jenis_transaksi',
+        'kategori_utama',
         'type_bon_amprahan_id',
         'status_pranota',
         'master_nama_barang_amprahan_id',

@@ -7,13 +7,28 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithEvents;
 use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use Maatwebsite\Excel\Events\AfterSheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 
-class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents, WithHeadings
+class StockAmprahanExport extends DefaultValueBinder implements WithCustomValueBinder, FromCollection, ShouldAutoSize, WithEvents, WithHeadings
 {
+    public function bindValue(Cell $cell, $value): bool
+    {
+        if ($cell->getColumn() === 'B') {
+            $cell->setValueExplicit((string) $value, DataType::TYPE_STRING);
+
+            return true;
+        }
+
+        return parent::bindValue($cell, $value);
+    }
+
     protected $filters;
 
     public function __construct(array $filters = [])
@@ -117,6 +132,10 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
                 $item->harga_satuan * $item->jumlah,
                 $penerimas->pluck('nama_lengkap')->filter()->implode(', ') ?: '-',
                 $penerimas->pluck('nik')->filter()->implode(', ') ?: '-',
+                $item->vendorAmprahan->nama_toko ?? '-',
+                $item->jenis_transaksi,
+                $item->kategori_utama,
+                $item->id,
             ];
         });
     }
@@ -139,6 +158,10 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
             'Total Harga',
             'Penerima',
             'NIK Penerima',
+            'Nama Toko',
+            'Jenis Transaksi',
+            'Kategori Utama',
+            'ID Stok',
         ];
 
         if (! empty($this->filters['mobil_id'])) {
@@ -155,7 +178,7 @@ class StockAmprahanExport implements FromCollection, ShouldAutoSize, WithEvents,
     {
         return [
             AfterSheet::class => function (AfterSheet $event) {
-                $lastCol = 'O';
+                $lastCol = 'S';
                 $lastRow = $event->sheet->getHighestRow();
 
                 // Style the header row

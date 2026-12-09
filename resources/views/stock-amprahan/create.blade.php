@@ -99,6 +99,32 @@
                                 @enderror
                             </div>
 
+                            <div class="group">
+                                <label for="jenis_transaksi" class="block text-sm font-bold text-gray-700 mb-2">JENIS TRANSAKSI</label>
+                                <select name="jenis_transaksi" id="jenis_transaksi" class="block w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-700 focus:border-indigo-500">
+                                    <option value="">Pilih Jenis Transaksi</option>
+                                    <option value="OPERASIONAL" @selected(old('jenis_transaksi') === 'OPERASIONAL')>OPERASIONAL</option>
+                                    <option value="PEMBELIAN BARANG" @selected(old('jenis_transaksi') === 'PEMBELIAN BARANG')>PEMBELIAN BARANG</option>
+                                    <option value="JASA PERBAIKAN" @selected(old('jenis_transaksi') === 'JASA PERBAIKAN')>JASA PERBAIKAN</option>
+                                </select>
+                                @error('jenis_transaksi')
+                                    <p class="mt-2 text-xs font-medium text-red-500">{{ $message }}</p>
+                                @enderror
+                            </div>
+
+                            <div class="group">
+                                <label for="kategori_utama" class="block text-sm font-bold text-gray-700 mb-2">KATEGORI UTAMA</label>
+                                <select name="kategori_utama" id="kategori_utama" class="block w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-700 focus:border-indigo-500">
+                                    <option value="">Pilih Kategori Utama</option>
+                                    @foreach(\App\Models\StockAmprahan::KATEGORI_UTAMA as $kategori)
+                                        <option value="{{ $kategori }}" @selected(old('kategori_utama') === $kategori)>{{ $kategori }}</option>
+                                    @endforeach
+                                </select>
+                                @error('kategori_utama')
+                                    <p class="mt-2 text-xs font-medium text-red-500">{{ $message }}</p>
+                                @enderror
+                            </div>
+
                             {{-- Type Amprahan --}}
                             <div class="group">
                                 <label for="type_amprahan" class="block text-sm font-bold text-gray-700 mb-2 group-focus-within:text-indigo-600 transition-colors">

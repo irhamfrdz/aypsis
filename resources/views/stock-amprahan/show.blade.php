@@ -61,6 +61,17 @@
                             </div>
                         </div>
 
+                        <div class="p-5 rounded-2xl bg-gray-50/80 border border-gray-100 grid grid-cols-2 gap-4">
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 mb-1">JENIS TRANSAKSI</p>
+                                <p class="text-sm font-bold text-gray-900 break-words">{{ $item->jenis_transaksi ?? '-' }}</p>
+                            </div>
+                            <div>
+                                <p class="text-xs font-bold text-gray-400 mb-1">KATEGORI UTAMA</p>
+                                <p class="text-sm font-bold text-gray-900 break-words">{{ $item->kategori_utama ?? '-' }}</p>
+                            </div>
+                        </div>
+
                         {{-- Type Amprahan --}}
                         <div class="flex items-center space-x-4 p-5 rounded-2xl bg-gray-50/80 border border-gray-100">
                             <div class="p-3 bg-amber-100 text-amber-600 rounded-xl">

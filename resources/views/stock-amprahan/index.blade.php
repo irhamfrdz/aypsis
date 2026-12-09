@@ -54,6 +54,11 @@
                 </svg>
                 Export Excel
             </a>
+            @can('stock-amprahan-update')
+            <button type="button" onclick="document.getElementById('jenisTransaksiExcelModal').showModal()" class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all duration-200">
+                <i class="fas fa-file-excel mr-2"></i>Update Jenis Transaksi
+            </button>
+            @endcan
             <button type="button" onclick="openBulkInputModal()" class="inline-flex items-center px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all duration-200">
                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/>
@@ -79,6 +84,56 @@
             </div>
         </div>
     </div>
+
+    @can('stock-amprahan-update')
+    <dialog id="jenisTransaksiExcelModal" class="w-full max-w-2xl rounded-2xl border-0 bg-white p-0 shadow-xl backdrop:bg-gray-900/50" aria-labelledby="jenisTransaksiExcelTitle">
+        <div class="p-6">
+            <div class="flex items-center justify-between gap-4">
+                <h3 id="jenisTransaksiExcelTitle" class="text-lg font-bold text-gray-800">Update Jenis Transaksi & Kategori Utama via Excel</h3>
+                <button type="button" onclick="document.getElementById('jenisTransaksiExcelModal').close()" class="text-gray-400 hover:text-gray-700" aria-label="Tutup"><i class="fas fa-times"></i></button>
+            </div>
+        <div class="mt-3 space-y-2 text-sm text-slate-600">
+            <p>Isi template kosong atau gunakan Export Excel Stock Amprahan. Pilih Jenis Transaksi dan/atau Kategori Utama; kolom tujuan kosong tidak mengubah nilai lama.</p>
+            <p>Pencocokan memakai Nama Barang, No Bukti, Tanggal Beli, dan Nama Toko. Huruf besar/kecil dan spasi berlebih diabaikan. No Bukti atau Nama Toko kosong / - hanya cocok dengan data tanpa nilai tersebut.</p>
+            <p>Beberapa stok yang cocok akan diperbarui bersama menggunakan nilai terakhir dari baris Excel paling bawah jika nilainya berbeda. Gunakan kolom opsional Harga Satuan, Tipe, Lokasi, Satuan, atau ID Stok untuk membedakan transaksi. ID Stok tersedia pada export terbaru; kolom No adalah nomor urut.</p>
+            <p>No Bukti panjang harus berupa Text. Jika Excel mengubahnya menjadi E+17, ubah format menjadi Text lalu ketik ulang nomor aslinya. Perbaikan/Jasa otomatis dibaca sebagai JASA PERBAIKAN.</p>
+            <p>Tanggal menerima YYYY-MM-DD, DD/MM/YYYY, atau tanggal Excel. Perbedaan kategori/jenis transaksi diloloskan dengan memakai baris paling bawah. Kesalahan format atau data yang tidak ditemukan tetap membatalkan upload dan ditampilkan per baris.</p>
+        </div>
+        <a href="{{ route('stock-amprahan.jenis-transaksi.template') }}" class="mt-3 inline-flex rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Download Template Jenis Transaksi & Kategori</a>
+        <form action="{{ route('stock-amprahan.jenis-transaksi.import') }}" method="POST" enctype="multipart/form-data" class="mt-4 flex flex-wrap items-center gap-3">
+            @csrf
+            <label for="file_jenis_transaksi" class="text-sm font-semibold text-slate-700">File Excel (.xlsx / .xls, maksimal 5 MB)</label>
+            <input type="file" id="file_jenis_transaksi" name="file_jenis_transaksi" accept=".xlsx,.xls" required class="text-sm text-slate-700">
+            <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white">Upload & Update Data & Kategori</button>
+        </form>
+        @if($errors->has('file_jenis_transaksi'))
+            <div class="mt-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
+                <p class="font-bold">Upload gagal. Tidak ada data yang diperbarui.</p>
+                <p class="mt-1">Perbaiki kesalahan berikut, lalu upload ulang file Excel:</p>
+                <ul class="mt-2 max-h-64 list-disc space-y-1 overflow-y-auto pl-5">
+                    @foreach($errors->get('file_jenis_transaksi') as $uploadError)
+                        <li>{{ $uploadError }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+            <div class="mt-5 flex justify-end">
+                <button type="button" onclick="document.getElementById('jenisTransaksiExcelModal').close()" class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-200">Tutup</button>
+            </div>
+        </div>
+    </dialog>
+    <script>
+        document.getElementById('jenisTransaksiExcelModal').addEventListener('click', function (event) {
+            if (event.target === this) {
+                const bounds = this.getBoundingClientRect();
+                if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) this.close();
+            }
+        });
+        @if($errors->has('file_jenis_transaksi'))
+            document.getElementById('jenisTransaksiExcelModal').showModal();
+        @endif
+    </script>
+    @endcan
 
     {{-- Alert Section --}}
     @if(session('success'))

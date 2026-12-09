@@ -7128,6 +7128,10 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureKaryawanPresent::class, \A
     Route::post('stock-amprahan/type-bon', [\App\Http\Controllers\StockAmprahanController::class, 'storeTypeBon'])
         ->name('stock-amprahan.type-bon.store')
         ->middleware('can:stock-amprahan-create');
+    Route::get('stock-amprahan/jenis-transaksi/template', [\App\Http\Controllers\StockAmprahanTransactionController::class, 'template'])
+        ->name('stock-amprahan.jenis-transaksi.template')->middleware('can:stock-amprahan-update');
+    Route::post('stock-amprahan/jenis-transaksi/import', [\App\Http\Controllers\StockAmprahanTransactionController::class, 'import'])
+        ->name('stock-amprahan.jenis-transaksi.import')->middleware('can:stock-amprahan-update');
     Route::post('stock-amprahan/bulk-store', [\App\Http\Controllers\StockAmprahanController::class, 'bulkStore'])
         ->name('stock-amprahan.bulk-store')
         ->middleware('can:stock-amprahan-create');
