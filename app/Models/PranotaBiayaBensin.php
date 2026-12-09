@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class PranotaBiayaBensin extends Model
 {
-    use Auditable, HasFactory, SoftDeletes;
+    use Auditable, HasFactory, SoftDeletes, \App\Traits\ProtectsBatamPaymentSource;
 
     protected $fillable = [
         'nomor_pranota',

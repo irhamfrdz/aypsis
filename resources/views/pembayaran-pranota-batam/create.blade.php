@@ -146,7 +146,7 @@
                 </div>
                 <div class="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-relaxed text-blue-800">
                     <i class="fas fa-circle-info mt-1 flex-shrink-0" aria-hidden="true"></i>
-                    <p>Biaya kapal dan stock hanya lokasi Batam; stock harus sudah disetujui. Invoice dengan riwayat pembayaran DP dilanjutkan melalui menu <span class="font-semibold">Bayar Biaya Kapal</span>.</p>
+                    <p>Pranota biaya bensin yang belum dibayar dan tidak dibatalkan dapat dipilih. Biaya kapal dan stock hanya lokasi Batam; stock harus sudah disetujui. Invoice dengan riwayat pembayaran DP dilanjutkan melalui menu <span class="font-semibold">Bayar Biaya Kapal</span>.</p>
                 </div>
                 @foreach($groups as $type => $group)
                     <div class="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">

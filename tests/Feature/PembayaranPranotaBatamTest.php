@@ -113,6 +113,8 @@ class PembayaranPranotaBatamTest extends TestCase
         (require database_path('migrations/2026_12_08_000001_create_pembayaran_pranota_batam_tables.php'))->up();
         (require database_path('migrations/2026_12_08_000003_create_pembayaran_pranota_batam_akun_items_table.php'))->up();
         (require database_path('migrations/2026_12_08_000004_add_adjustment_to_pembayaran_pranota_batams.php'))->up();
+        (require database_path('migrations/2026_09_08_132522_create_pranota_biaya_bensins_table.php'))->up();
+        (require database_path('migrations/2026_12_09_000002_add_bensin_source_to_pembayaran_pranota_batam_items.php'))->up();
         Coa::create(['nama_akun' => 'Kas Batam', 'tipe_akun' => 'Kas', 'saldo' => 10000]);
         Coa::create(['nama_akun' => 'Hutang Batam', 'tipe_akun' => 'Hutang', 'saldo' => 0]);
         BiayaKapal::create(['nomor_invoice' => 'BK-1', 'lokasi' => 'batam', 'total_biaya' => 100.25, 'status_pembayaran' => 'pending']);
@@ -228,6 +230,82 @@ class PembayaranPranotaBatamTest extends TestCase
         $this->assertSame('approved', PranotaStock::find(1)->status);
         $this->assertSame('-20000.00', Coa::find(1)->saldo);
         $this->assertSame(2, DB::table('coa_transactions')->count());
+    }
+
+    public function test_bensin_pranota_can_be_paid_and_removed_during_edit(): void
+    {
+        $pranota = \App\Models\PranotaBiayaBensin::create([
+            'nomor_pranota' => 'PBB-TEST', 'tanggal_pranota' => '2026-12-09',
+            'total_biaya' => 150, 'status' => 'submitted',
+        ]);
+        $service = app(PembayaranPranotaBatamService::class);
+        $data = array_replace($this->data(), [
+            'bensin_ids' => [$pranota->id], 'total_dokumen' => 550.50, 'total_pembayaran' => 550.50,
+            'akun_items' => [['akun_coa_id' => 2, 'nominal' => 550.50]],
+        ]);
+        $payment = $service->pay($data);
+        $this->assertCount(4, $payment->items);
+        $this->assertSame('paid', $pranota->fresh()->status);
+        $this->assertSame('submitted', $payment->items->where('jenis', 'bensin')->first()->status_sebelumnya);
+        $this->assertSame(0, $service->query('bensin')->count());
+        $payment = $service->pay($data, $payment);
+        $this->assertSame('paid', $pranota->fresh()->status);
+        $this->assertEquals(550.50, DB::table('coa_transactions')->sum('debit'));
+        $payment = $service->pay($this->data(), $payment);
+        $this->assertSame('submitted', $pranota->fresh()->status);
+        $this->assertSame(1, $service->query('bensin')->count());
+        $this->assertCount(3, $payment->items);
+    }
+
+    public function test_paid_cancelled_and_deleted_bensin_are_not_payable(): void
+    {
+        $service = app(PembayaranPranotaBatamService::class);
+        foreach (['draft', 'submitted', 'approved', 'paid', 'cancelled'] as $status) {
+            \App\Models\PranotaBiayaBensin::create([
+                'nomor_pranota' => 'PBB-'.$status, 'tanggal_pranota' => '2026-12-09',
+                'total_biaya' => 150, 'status' => $status,
+            ]);
+        }
+        $this->assertEqualsCanonicalizing(['draft', 'submitted', 'approved'], $service->query('bensin')->pluck('status')->all());
+        $pranota = \App\Models\PranotaBiayaBensin::where('status', 'draft')->first();
+        $pranota->delete();
+        $this->assertSame(2, $service->query('bensin')->count());
+        $paid = \App\Models\PranotaBiayaBensin::where('status', 'paid')->first();
+        try {
+            $service->pay(array_replace($this->data(), ['bensin_ids' => [$paid->id]]));
+            $this->fail('Paid fuel pranota should be rejected.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('bensin_ids', $e->errors());
+        }
+        $this->assertSame(0, PembayaranPranotaBatam::count());
+    }
+
+    public function test_bensin_payment_cannot_be_paid_twice_and_failed_edit_restores_status(): void
+    {
+        $pranota = \App\Models\PranotaBiayaBensin::create([
+            'nomor_pranota' => 'PBB-TEST', 'tanggal_pranota' => '2026-12-09',
+            'total_biaya' => 150, 'status' => 'draft',
+        ]);
+        $service = app(PembayaranPranotaBatamService::class);
+        $data = array_replace($this->data(), [
+            'bensin_ids' => [$pranota->id], 'biaya_kapal_ids' => [], 'tagihan_ids' => [], 'stock_ids' => [],
+            'total_dokumen' => 150, 'total_pembayaran' => 150,
+            'akun_items' => [['akun_coa_id' => 2, 'nominal' => 150]],
+        ]);
+        $payment = $service->pay($data);
+        foreach ([null, $payment] as $edit) {
+            try {
+                $service->pay(array_replace($data, ['total_dokumen' => 1]), $edit);
+                $this->fail('Invalid payment should fail.');
+            } catch (ValidationException $e) {
+                $this->assertNotEmpty($e->errors());
+            }
+        }
+        $this->assertSame('paid', $pranota->fresh()->status);
+        $this->assertCount(1, $payment->fresh()->items);
+        $this->assertSame('9850.00', Coa::find(1)->saldo);
+        $this->expectException(ValidationException::class);
+        $pranota->assertNotPaidByBatam();
     }
 
     public function test_duplicate_payment_is_rejected(): void

@@ -7,6 +7,7 @@ use App\Models\Coa;
 use App\Models\NomorTerakhir;
 use App\Models\PembayaranPranotaBatam;
 use App\Models\PembayaranPranotaBatamItem;
+use App\Models\PranotaBiayaBensin;
 use App\Models\PranotaStock;
 use App\Models\PranotaTagihanLainLainBatam;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ class PembayaranPranotaBatamService
         'biaya_kapal' => [BiayaKapal::class, 'biaya_kapal_id', 'Biaya Kapal'],
         'tagihan' => [PranotaTagihanLainLainBatam::class, 'pranota_tagihan_id', 'Pranota Tagihan Batam'],
         'stock' => [PranotaStock::class, 'pranota_stock_id', 'Pranota Stock Amprahan'],
+        'bensin' => [PranotaBiayaBensin::class, 'pranota_biaya_bensin_id', 'Pranota Biaya Bensin'],
     ];
 
     public function query(string $type)
@@ -28,6 +30,8 @@ class PembayaranPranotaBatamService
         if ($type === 'biaya_kapal') {
             $query->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])->where('status_pembayaran', 'pending')
                 ->whereDoesntHave('pembayarans', fn ($q) => $q->where('status_pembayaran', 'paid'));
+        } elseif ($type === 'bensin') {
+            $query->whereIn('status', ['draft', 'submitted', 'approved']);
         } elseif ($type === 'stock') {
             $query->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])->where('status', 'approved')->whereDoesntHave('pembayaranPranotaStocks');
         }
@@ -66,10 +70,13 @@ class PembayaranPranotaBatamService
                 $payment = PembayaranPranotaBatam::whereKey($payment->id)->lockForUpdate()->firstOrFail();
                 foreach (self::SOURCES as $type => [$model, $column]) {
                     $sources = $model::whereIn('id', $payment->items()->whereNotNull($column)->pluck($column))->orderBy('id')->lockForUpdate()->get();
+                    $previousStatuses = $payment->items()->whereNotNull($column)->pluck('status_sebelumnya', $column);
                     $payment->items()->whereNotNull($column)->delete();
                     foreach ($sources as $source) {
                         if ($type === 'biaya_kapal') {
                             $source->update(['status_pembayaran' => 'pending']);
+                        } elseif ($type === 'bensin') {
+                            $source->update(['status' => $previousStatuses[$source->id] ?? 'draft']);
                         } elseif ($type === 'stock') {
                             $source->update(['status' => 'approved']);
                         }
@@ -146,13 +153,15 @@ class PembayaranPranotaBatamService
             $payment->save();
             $payment->akunItems()->createMany($data['akun_items']);
             foreach ($lines as [$type, $column, $source, $amount]) {
+                $previousStatus = $type === 'bensin' ? $source->status : null;
                 if ($type === 'biaya_kapal') {
                     $source->update(['status_pembayaran' => 'paid']);
-                } elseif ($type === 'stock') {
+                } elseif (in_array($type, ['stock', 'bensin'], true)) {
                     $source->update(['status' => 'paid']);
                 }
                 $payment->items()->create([
                     $column => $source->id, 'jenis' => $type,
+                    'status_sebelumnya' => $type === 'bensin' ? $previousStatus : null,
                     'nomor_pranota' => $type === 'biaya_kapal' ? $source->nomor_invoice : $source->nomor_pranota,
                     'subtotal' => $amount / 100,
                 ]);
