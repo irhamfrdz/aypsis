@@ -1505,6 +1505,7 @@ class BiayaKapalController extends Controller
             // KLAIM sections validation
             'klaim_sections' => 'nullable|array',
             'klaim_sections.*.kapal' => 'nullable|string|max:255',
+            'klaim_sections.*.lokasi' => 'required_with:klaim_sections.*.kapal,klaim_sections.*.voyage|nullable|in:jakarta,batam',
             'klaim_sections.*.voyage' => 'nullable|string|max:255',
             'klaim_sections.*.vendor' => 'nullable|string|max:255',
             'klaim_sections.*.penerima' => 'nullable|string|max:255',
@@ -2322,6 +2323,7 @@ class BiayaKapalController extends Controller
                     \App\Models\BiayaKapalKlaim::create([
                         'biaya_kapal_id' => $biayaKapal->id,
                         'kapal' => $section['kapal'] ?? null,
+                        'lokasi' => $section['lokasi'] ?? null,
                         'voyage' => $section['voyage'] ?? null,
                         'vendor' => $section['vendor'] ?? null,
                         'penerima' => $klaimPenerima,
@@ -5215,6 +5217,7 @@ class BiayaKapalController extends Controller
             // KLAIM sections validation
             'klaim_sections' => 'nullable|array',
             'klaim_sections.*.kapal' => 'nullable|string|max:255',
+            'klaim_sections.*.lokasi' => 'required_with:klaim_sections.*.kapal,klaim_sections.*.voyage|nullable|in:jakarta,batam',
             'klaim_sections.*.voyage' => 'nullable|string|max:255',
             'klaim_sections.*.vendor' => 'nullable|string|max:255',
             'klaim_sections.*.penerima' => 'nullable|string|max:255',
@@ -6221,6 +6224,7 @@ class BiayaKapalController extends Controller
                         \App\Models\BiayaKapalKlaim::create([
                             'biaya_kapal_id' => $biayaKapal->id,
                             'kapal' => $section['kapal'] ?? null,
+                            'lokasi' => $section['lokasi'] ?? null,
                             'voyage' => $section['voyage'] ?? null,
                             'vendor' => $section['vendor'] ?? null,
                             'penerima' => $klaimPenerima,
