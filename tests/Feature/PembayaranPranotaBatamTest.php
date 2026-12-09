@@ -79,6 +79,8 @@ class PembayaranPranotaBatamTest extends TestCase
         });
         (require database_path('migrations/2026_07_25_123757_create_biaya_kapal_dokumens_table.php'))->up();
         (require database_path('migrations/2026_12_09_000004_add_lokasi_to_biaya_kapal_dokumens_table.php'))->up();
+        (require database_path('migrations/2026_10_06_120000_create_biaya_kapal_klaims_table.php'))->up();
+        (require database_path('migrations/2026_12_09_000005_add_lokasi_to_biaya_kapal_klaims_table.php'))->up();
         Schema::create('pranota_stocks', function (Blueprint $t) {
             $t->id();
             $t->string('nomor_pranota');
@@ -406,6 +408,30 @@ class PembayaranPranotaBatamTest extends TestCase
         $this->assertFalse($service->query('biaya_kapal')->whereKey($batam->id)->exists());
         \App\Models\BiayaKapalDokumen::where('biaya_kapal_id', $legacy->id)->update(['lokasi' => 'jakarta']);
         $this->assertFalse($service->query('biaya_kapal')->whereKey($legacy->id)->exists());
+    }
+
+    public function test_claim_payment_uses_detail_location_instead_of_parent_default(): void
+    {
+        $service = app(PembayaranPranotaBatamService::class);
+        foreach ([null, 'batam'] as $location) {
+            $invoice = BiayaKapal::create(['nomor_invoice' => 'KLAIM-'.BiayaKapal::count(), 'lokasi' => 'jakarta', 'total_biaya' => 61500]);
+            \App\Models\BiayaKapalKlaim::create(['biaya_kapal_id' => $invoice->id, 'lokasi' => $location, 'total_biaya' => 61500]);
+            $this->assertTrue($service->query('biaya_kapal')->whereKey($invoice->id)->exists());
+            $data = array_replace($this->data(), [
+                'biaya_kapal_ids' => [$invoice->id], 'tagihan_ids' => [], 'stock_ids' => [],
+                'total_dokumen' => 61500, 'total_pembayaran' => 61500,
+                'akun_items' => [['akun_coa_id' => 2, 'nominal' => 61500]],
+            ]);
+            $payment = $service->pay($data);
+            $this->assertSame('paid', $invoice->fresh()->status_pembayaran);
+            $this->assertCount(1, $payment->items);
+            $this->assertFalse($service->query('biaya_kapal')->whereKey($invoice->id)->exists());
+        }
+        $invoice = BiayaKapal::create(['nomor_invoice' => 'KLAIM-JKT', 'lokasi' => 'batam', 'total_biaya' => 50]);
+        \App\Models\BiayaKapalKlaim::create(['biaya_kapal_id' => $invoice->id, 'lokasi' => 'jakarta']);
+        $this->assertFalse($service->query('biaya_kapal')->whereKey($invoice->id)->exists());
+        \App\Models\BiayaKapalKlaim::create(['biaya_kapal_id' => $invoice->id, 'lokasi' => 'batam']);
+        $this->assertFalse($service->query('biaya_kapal')->whereKey($invoice->id)->exists());
     }
 
     public function test_duplicate_payment_is_rejected(): void

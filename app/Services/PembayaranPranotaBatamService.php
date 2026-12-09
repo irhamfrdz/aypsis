@@ -31,12 +31,20 @@ class PembayaranPranotaBatamService
         $query = $model::query()->whereNotIn('id', PembayaranPranotaBatamItem::select($column)->whereNotNull($column));
         if ($type === 'biaya_kapal') {
             $query->where(function ($q) {
-                $q->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])
-                    ->orWhereNull('lokasi')->orWhereRaw("TRIM(lokasi) = ''")
-                    ->orWhereHas('dokumens', fn ($doc) => $doc->where('lokasi', 'batam'));
+                // Claim/document details own their location; parent defaults are not evidence.
+                $q->whereHas('klaimDetails')->orWhereHas('dokumens')
+                    ->orWhere(function ($other) {
+                        $other->whereDoesntHave('klaimDetails')->whereDoesntHave('dokumens')
+                            ->where(function ($location) {
+                                $location->whereRaw('LOWER(lokasi) LIKE ?', ['%batam%'])
+                                    ->orWhereNull('lokasi')->orWhereRaw("TRIM(lokasi) = ''");
+                            });
+                    });
             })
-                // A payment settles the whole invoice, so do not include Jakarta details.
+                // A payment settles the whole invoice; exclude any explicit non-Batam detail.
                 ->whereDoesntHave('dokumens', fn ($doc) => $doc->whereNotNull('lokasi')
+                    ->whereRaw("TRIM(lokasi) <> ''")->whereRaw('LOWER(TRIM(lokasi)) <> ?', ['batam']))
+                ->whereDoesntHave('klaimDetails', fn ($claim) => $claim->whereNotNull('lokasi')
                     ->whereRaw("TRIM(lokasi) <> ''")->whereRaw('LOWER(TRIM(lokasi)) <> ?', ['batam']))
                 ->where('status_pembayaran', 'pending')
                 ->whereDoesntHave('pembayarans', fn ($q) => $q->where('status_pembayaran', 'paid'));
