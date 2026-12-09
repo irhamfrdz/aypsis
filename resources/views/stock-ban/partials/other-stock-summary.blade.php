@@ -4,7 +4,7 @@
         $name = $item->namaStockBan->nama ?? '';
 
         return $name !== ''
-            && strtoupper(trim($name)) !== 'ACCU GS N200'
+            && !in_array(strtoupper(preg_replace('/\s+/u', ' ', trim($name))), ['ACCU GS N200', 'ACCU N150'], true)
             && stripos($name, 'cat') === false
             && stripos($name, 'majun') === false
             && stripos($name, 'thinner') === false;

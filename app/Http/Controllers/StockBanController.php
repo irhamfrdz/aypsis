@@ -146,7 +146,7 @@ class StockBanController extends Controller
         // First check if it's Ban Dalam or Ban Perut or Lock Kontainer
         $namaStockBan = NamaStockBan::find($request->nama_stock_ban_id);
         $usesMasterStock = $namaStockBan?->usesMasterStockDefaults() ?? false;
-        $isAccuGs = $namaStockBan && in_array(strtoupper(preg_replace('/\s+/u', ' ', trim($namaStockBan->nama))), ['ACCU GS N-70', 'ACCU GS N200'], true);
+        $isAccuGs = $namaStockBan && in_array(strtoupper(preg_replace('/\s+/u', ' ', trim($namaStockBan->nama))), ['ACCU GS N-70', 'ACCU GS N200', 'ACCU N150'], true);
         $isLockKontainer = $namaStockBan && stripos($namaStockBan->nama, 'lock kontainer') !== false;
         if ($isAccuGs) {
             $request->merge(['type' => 'unit', 'ukuran' => null]);

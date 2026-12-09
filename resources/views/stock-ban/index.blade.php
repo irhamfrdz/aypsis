@@ -1584,6 +1584,10 @@
                     return strtoupper(trim($item->namaStockBan->nama ?? '')) === 'ACCU GS N200';
                 })->sum('qty');
 
+                $accuN150Qty = $stockLainLains->filter(function($item) {
+                    return strtoupper(preg_replace('/\s+/u', ' ', trim($item->namaStockBan->nama ?? ''))) === 'ACCU N150';
+                })->sum('qty');
+
                 $banDalamQty = $stockBanDalams->sum('qty');
                 $banPerutQty = $stockBanPeruts->sum('qty');
                 $lockKontainerQty = $stockLockKontainers->sum('qty');
@@ -1620,6 +1624,21 @@
                             <p class="text-[10px] font-bold text-gray-400 uppercase tracking-tight truncate">ACCU GS N200</p>
                             <div class="flex items-baseline gap-1 mt-1">
                                 <span class="text-xl font-black text-gray-800">{{ $accuGsN200Qty }}</span>
+                                <span class="text-[10px] font-medium text-gray-400 uppercase">UNIT</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4 transition-all hover:shadow-md cursor-pointer border-b-4 border-b-blue-500 hover:bg-blue-50/30"
+                     data-filter-name="ACCU N150" onclick="filterBarangLainnya(this.dataset.filterName, this)">
+                    <div class="flex items-center gap-3">
+                        <div class="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                            <i class="fas fa-gears text-lg"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="text-[10px] font-bold text-gray-400 uppercase tracking-tight truncate">ACCU N150</p>
+                            <div class="flex items-baseline gap-1 mt-1">
+                                <span class="text-xl font-black text-gray-800">{{ $accuN150Qty }}</span>
                                 <span class="text-[10px] font-medium text-gray-400 uppercase">UNIT</span>
                             </div>
                         </div>

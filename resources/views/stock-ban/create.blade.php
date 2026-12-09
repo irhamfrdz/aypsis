@@ -1016,7 +1016,7 @@
                 const isCat = selectedText.includes('cat');
                 const isMajun = selectedText.includes('majun');
                 const isThinner = selectedText.includes('thinner');
-                const isAccuGs = ['accu gs n-70', 'accu gs n200'].includes(selectedText.trim().replace(/\s+/g, ' '));
+                const isAccuGs = ['accu gs n-70', 'accu gs n200', 'accu n150'].includes(selectedText.trim().replace(/\s+/g, ' '));
                 const isBulk = usesMasterStock || isBanDalam || isBanPerut || isLockKontainer || isRingVelg || isVelg || isCat || isMajun || isThinner || isAccuGs;
                 const isBanLuar = selectedText.includes('ban luar');
                 const isBanLuarValmet = selectedText.includes('ban luar valmet');
