@@ -33,15 +33,9 @@ class ProspekController extends Controller
                 abort(403, 'Tidak memiliki akses ke halaman prospek');
             }
 
-            // Auto sync active prospeks that have manifests, BLs, or NaikKapal records
+            // A planned shipment or manifest alone does not confirm completed loading.
             Prospek::where('status', Prospek::STATUS_AKTIF)
-                ->where(function ($q) {
-                    $q->has('manifests')
-                        ->orWhereHas('bls')
-                        ->orWhereHas('naikKapal', function ($q2) {
-                            $q2->where('sudah_ob', true);
-                        });
-                })
+                ->withCompletedOb()
                 ->update(['status' => Prospek::STATUS_SUDAH_MUAT]);
 
             // Default to 'aktif' status if status parameter is not present in URL/request at all

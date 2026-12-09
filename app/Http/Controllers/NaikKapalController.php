@@ -376,13 +376,8 @@ class NaikKapalController extends Controller
 
             // Update prospek status if naik kapal is completed
             if ($request->status == 'selesai') {
-                $isObMuat = $naikKapal->sudah_ob;
-                $isInManifest = false;
-                if (! empty($naikKapal->nomor_kontainer) && $naikKapal->nomor_kontainer !== '-') {
-                    $isInManifest = \App\Models\Manifest::where('nomor_kontainer', $naikKapal->nomor_kontainer)->exists();
-                }
-
-                if ($isObMuat || $isInManifest) {
+                // Container history from another voyage is not proof of this OB.
+                if ($naikKapal->sudah_ob) {
                     $prospek->update(['status' => 'sudah_muat']);
                 }
             } elseif ($request->status == 'batal') {
@@ -799,13 +794,8 @@ class NaikKapalController extends Controller
 
             // Update prospek status if needed
             if ($prospek) {
-                $isObMuat = $naikKapal->sudah_ob;
-                $isInManifest = false;
-                if (! empty($naikKapal->nomor_kontainer) && $naikKapal->nomor_kontainer !== '-') {
-                    $isInManifest = \App\Models\Manifest::where('nomor_kontainer', $naikKapal->nomor_kontainer)->exists();
-                }
-
-                if ($isObMuat || $isInManifest) {
+                // Container history from another voyage is not proof of this OB.
+                if ($naikKapal->sudah_ob) {
                     $prospek->update([
                         'status' => 'sudah_muat',
                     ]);

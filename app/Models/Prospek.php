@@ -177,6 +177,14 @@ class Prospek extends Model
     }
 
     // Scopes
+    public function scopeWithCompletedOb($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereHas('naikKapal', fn ($ob) => $ob->where('sudah_ob', true))
+                ->orWhereHas('bls', fn ($ob) => $ob->where('sudah_ob', true));
+        });
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', self::STATUS_AKTIF);
