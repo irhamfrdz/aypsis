@@ -4,24 +4,65 @@
 @section('page_title', 'Tagihan LOLO Batam')
 
 @section('content')
-<div class="container mx-auto px-4 py-6 max-w-7xl">
+<style>
+    .lolo-page { width: 100%; min-width: 0; }
+    .lolo-page .lolo-actions > a { min-height: 40px; justify-content: center; white-space: nowrap; }
+    .lolo-page .lolo-stat { gap: 12px; }
+    .lolo-page .lolo-stat > div:first-child { min-width: 0; }
+    .lolo-page .lolo-stat > div:last-child { flex-shrink: 0; width: 40px; height: 40px; }
+    .lolo-page .lolo-filters input,
+    .lolo-page .lolo-filters select { min-height: 42px; background-color: #fff; }
+    .lolo-page .lolo-filters input:focus,
+    .lolo-page .lolo-filters select:focus { outline: 2px solid #a5b4fc; outline-offset: 1px; border-color: #6366f1; }
+    .lolo-page .lolo-table-scroll { max-height: 72vh; overflow: auto; }
+    .lolo-page .lolo-table { width: 100%; min-width: 1480px; border-collapse: separate; border-spacing: 0; }
+    .lolo-page .lolo-table thead th { position: sticky; top: 0; z-index: 10; background: #f8fafc; padding: 14px 16px; border-bottom: 1px solid #e2e8f0; font-size: 10px; letter-spacing: .04em; white-space: nowrap; }
+    .lolo-page .lolo-table tbody td { padding: 14px 16px; vertical-align: top; border-bottom: 1px solid #f1f5f9; }
+    .lolo-page .lolo-table tbody tr:last-child td { border-bottom: 0; }
+    .lolo-page .lolo-table tbody tr:hover { background-color: #f8faff; }
+    .lolo-page .lolo-operator { width: 260px; min-width: 260px; white-space: normal; }
+    .lolo-page .lolo-operator select,
+    .lolo-page .lolo-operator input[type="text"] { min-height: 36px; border: 1px solid #d1d5db; }
+    .lolo-page .operator-save-status { display: block; white-space: normal; line-height: 1.5; }
+    .lolo-page .lolo-status { min-width: 190px; max-width: 240px; white-space: normal; }
+    .lolo-page .lolo-status a,
+    .lolo-page .lolo-status > span { line-height: 1.5; text-align: left; }
+    .lolo-page .lolo-modal-card { max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
+    .lolo-page #modalPranotaForm { display: flex; flex-direction: column; min-height: 0; }
+    .lolo-page .lolo-modal-body { min-height: 0; overflow-y: auto; }
+    .lolo-page .lolo-modal-header,
+    .lolo-page .lolo-modal-footer { flex-shrink: 0; }
+    @media (max-width: 639px) {
+        .lolo-page .lolo-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+        .lolo-page .lolo-actions > a { white-space: normal; padding: 10px; font-size: 12px; text-align: center; }
+        .lolo-page .lolo-stat { padding: 16px; }
+        .lolo-page .lolo-modal-header,
+        .lolo-page .lolo-modal-body,
+        .lolo-page .lolo-modal-footer { padding: 16px; }
+    }
+</style>
+<div class="lolo-page mx-auto px-4 py-6 max-w-7xl">
     {{-- Header Section --}}
-    <div class="flex flex-col md:flex-row md:items-center justify-between mb-6 gap-4">
-        <div>
-            <h1 class="text-2xl font-bold text-gray-800">Tagihan LOLO Batam</h1>
-            <p class="text-gray-500 text-sm mt-1">Kelola dan pantau seluruh kontainer berstatus LOLO serta penerbitan faktur tagihan di Batam.</p>
+    <div class="flex flex-col xl:flex-row xl:items-start justify-between mb-6 gap-5 bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+        <div class="min-w-0">
+            <p class="text-xs font-semibold text-indigo-600 uppercase tracking-wider mb-2">Operasional Batam</p>
+            <h1 class="text-2xl font-bold text-gray-900">Tagihan LOLO Batam</h1>
+            <p class="text-gray-500 text-sm mt-2 leading-relaxed">Pantau kontainer LOLO dan kelola penerbitan pranota tagihan.</p>
+            @if($startDate && $endDate)
+                <p class="inline-flex items-center gap-2 text-xs font-medium text-gray-600 mt-3"><i class="fas fa-calendar-alt text-indigo-500" aria-hidden="true"></i>{{ \Carbon\Carbon::parse($startDate)->format('d/m/Y') }} &ndash; {{ \Carbon\Carbon::parse($endDate)->format('d/m/Y') }}</p>
+            @endif
         </div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="lolo-actions flex flex-wrap items-center gap-2 xl:max-w-xl xl:justify-end">
             <a href="{{ route('tagihan-lolo-batam.index') }}" class="inline-flex items-center rounded-lg border border-indigo-200 bg-white px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Ganti Periode</a>
             @if(Route::has('pranota-lolo-batam.index'))
             <a href="{{ route('pranota-lolo-batam.index') }}" class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all duration-150">
                 <i class="fas fa-file-invoice mr-2"></i>
-                Daftar Pranota LOLO Batam
+                Daftar Pranota
             </a>
             @endif
             <a href="{{ route('master.pricelist-lolo-batam.index') }}" class="inline-flex items-center px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all duration-150">
                 <i class="fas fa-tags mr-2"></i>
-                Master Tarif LOLO Batam
+                Master Tarif
             </a>
             @can('tagihan-lolo-batam-export')
             <a href="{{ route('tagihan-lolo-batam.export', request()->query()) }}" class="inline-flex items-center px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-all duration-150">
@@ -50,8 +91,8 @@
         {{-- ================= KONTAINER LOLO (BONGKARAN & LANGSIR) ================= --}}
         
         {{-- Statistics Cards for Containers --}}
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-            <div class="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+            <div class="lolo-stat bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Kontainer LOLO</p>
                     <h3 class="text-2xl font-bold text-gray-900 mt-1">{{ number_format($totalKontainerLoloCount, 0, ',', '.') }}</h3>
@@ -62,7 +103,7 @@
                 </div>
             </div>
 
-            <div class="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
+            <div class="lolo-stat bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Belum Masuk Pranota</p>
                     <h3 class="text-2xl font-bold text-amber-600 mt-1">{{ number_format($countBelumDitagihKontainer, 0, ',', '.') }}</h3>
@@ -73,7 +114,7 @@
                 </div>
             </div>
 
-            <div class="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
+            <div class="lolo-stat bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Sudah Masuk Pranota</p>
                     <h3 class="text-2xl font-bold text-emerald-600 mt-1">{{ number_format($countSudahDitagihKontainer, 0, ',', '.') }}</h3>
@@ -84,7 +125,7 @@
                 </div>
             </div>
 
-            <div class="bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex items-center justify-between">
+            <div class="lolo-stat bg-white p-5 rounded-xl border border-gray-200 shadow-sm flex items-center justify-between">
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Faktur Diterbitkan</p>
                     <h3 class="text-2xl font-bold text-indigo-700 mt-1">{{ number_format($totalTagihanCount, 0, ',', '.') }}</h3>
@@ -97,9 +138,13 @@
         </div>
 
         {{-- Search & Filter Section for Containers --}}
-        <div class="mb-6 bg-white p-5 rounded-xl border border-gray-100 shadow-sm">
-            <form method="GET" action="{{ route('tagihan-lolo-batam.index') }}" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-3">
-                <div class="md:col-span-2">
+        <div class="mb-6 bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
+            <div class="mb-4 border-b border-gray-100 pb-3">
+                <h2 class="text-sm font-bold text-gray-800"><i class="fas fa-filter text-indigo-500 mr-2" aria-hidden="true"></i>Filter Kontainer</h2>
+                <p class="text-xs text-gray-500 mt-1">Sesuaikan periode, sumber dokumen, dan status pranota.</p>
+            </div>
+            <form method="GET" action="{{ route('tagihan-lolo-batam.index') }}" class="lolo-filters grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div class="sm:col-span-2 lg:col-span-2">
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Cari Kontainer / No. SJ / Kapal</label>
                     <input type="text" name="search" value="{{ $search ?? '' }}" placeholder="Nomor kontainer, surat jalan, kapal, supir..." class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
                 </div>
@@ -150,12 +195,12 @@
                     <input type="date" name="end_date" required value="{{ $endDate ?? '' }}" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm">
                 </div>
 
-                <div class="flex items-end gap-2">
-                    <button type="submit" class="w-full py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition-colors flex items-center justify-center shadow-sm">
+                <div class="flex items-end gap-2 sm:col-span-2 lg:col-span-3 border-t border-gray-100 pt-4">
+                    <button type="submit" class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold transition-colors flex items-center justify-center shadow-sm">
                         <i class="fas fa-search mr-1.5"></i> Filter
                     </button>
-                    <a href="{{ route('tagihan-lolo-batam.index') }}" class="p-2 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg text-sm transition-colors" title="Reset Filter">
-                        <i class="fas fa-undo"></i>
+                    <a href="{{ route('tagihan-lolo-batam.index') }}" class="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg text-sm transition-colors" title="Reset Filter">
+                        <i class="fas fa-undo mr-1.5" aria-hidden="true"></i> Reset
                     </a>
                 </div>
             </form>
@@ -183,9 +228,13 @@
             </div>
 
             {{-- Pending Containers Table Card --}}
-            <div class="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden mb-6">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
+            <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden mb-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-5 py-4 border-b border-gray-200">
+                    <div><h2 class="text-sm font-bold text-gray-800">Daftar Kontainer LOLO</h2><p class="text-xs text-gray-500 mt-1">Pilih kontainer yang belum masuk pranota untuk membuat tagihan.</p></div>
+                    <span class="text-xs text-gray-500 whitespace-nowrap">{{ number_format($pendingContainers->total(), 0, ',', '.') }} data sesuai filter</span>
+                </div>
+                <div class="lolo-table-scroll" tabindex="0" role="region" aria-label="Daftar kontainer LOLO, gulir untuk melihat seluruh kolom">
+                    <table class="lolo-table min-w-full divide-y divide-gray-200">
                         <thead class="bg-gray-50/75">
                             <tr>
                                 <th class="px-4 py-3.5 text-center w-10">
@@ -256,7 +305,7 @@
                                 <td class="px-4 py-4 whitespace-nowrap text-right font-semibold text-emerald-700 text-sm">
                                     {{ $c->formatted_total_tarif }}
                                 </td>
-                                <td class="px-4 py-4 whitespace-nowrap text-sm">
+                                <td class="lolo-operator px-4 py-4 text-sm">
                                     @if($c->is_billed)
                                         @if($c->tipe_operator === 'AYP')
                                             <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
@@ -320,7 +369,7 @@
                                         </div>
                                     @endif
                                 </td>
-                                <td class="px-4 py-4 whitespace-nowrap text-center">
+                                <td class="lolo-status px-4 py-4 text-center">
                                     @if($c->is_billed)
                                         @if($c->tagihan_id)
                                         <a href="{{ route('pranota-lolo-batam.show', $c->tagihan_id) }}" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300 transition-colors" title="Klik untuk lihat pranota/faktur">
@@ -368,7 +417,7 @@
                 <div class="fixed inset-0 z-0 bg-gray-900/60 backdrop-blur-sm transition-opacity" onclick="closeCreatePranotaModal()"></div>
 
                 {{-- Modal Dialog Card --}}
-                <div class="relative z-10 my-4 w-full max-w-7xl bg-white rounded-2xl text-left overflow-hidden shadow-2xl border border-gray-100">
+                <div class="lolo-modal-card relative z-10 my-4 w-full max-w-7xl bg-white rounded-2xl text-left overflow-hidden shadow-2xl border border-gray-100">
                     <form action="{{ route('tagihan-lolo-batam.store') }}" method="POST" id="modalPranotaForm">
                         @csrf
                         {{-- Hidden Form Fields --}}
@@ -383,13 +432,13 @@
                         <input type="hidden" name="operator" id="modal_operator" value="">
 
                         {{-- Modal Header --}}
-                        <div class="bg-indigo-600 px-6 py-4 flex items-center justify-between text-white shadow-sm">
+                        <div class="lolo-modal-header bg-indigo-600 px-6 py-4 flex items-center justify-between gap-3 text-white shadow-sm">
                             <div class="flex items-center gap-3">
                                 <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-lg border border-white/20">
                                     <i class="fas fa-file-invoice"></i>
                                 </div>
                                 <div>
-                                    <h3 class="text-base font-bold text-white leading-tight">Buat Pranota Tagihan LOLO Batam</h3>
+                                    <h3 id="modal-title" class="text-base font-bold text-white leading-tight">Buat Pranota Tagihan LOLO Batam</h3>
                                     <p class="text-xs text-indigo-100 mt-0.5">Penerbitan pranota tagihan dari kontainer yang dipilih</p>
                                 </div>
                             </div>
@@ -399,7 +448,7 @@
                         </div>
 
                         {{-- Modal Body --}}
-                        <div class="p-6 max-h-[75vh] overflow-y-auto space-y-4">
+                        <div class="lolo-modal-body p-6 space-y-4">
                             {{-- Pranota Metadata Section (Nomor & Tanggal Pranota) --}}
                             <div class="bg-gray-50 border border-gray-200/80 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 shadow-sm">
                                 <div>
@@ -467,7 +516,7 @@
                         </div>
 
                         {{-- Modal Footer --}}
-                        <div class="bg-gray-50 px-6 py-4 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="lolo-modal-footer bg-gray-50 px-6 py-4 border-t border-gray-200 flex flex-col sm:flex-row items-center justify-between gap-3">
                             <div class="text-xs text-gray-500">
                                 Pastikan seluruh data kontainer dan operator telah sesuai sebelum menerbitkan pranota.
                             </div>
