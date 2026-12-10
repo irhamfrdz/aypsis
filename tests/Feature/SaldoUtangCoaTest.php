@@ -68,7 +68,7 @@ class SaldoUtangCoaTest extends TestCase
         $this->assertSame([100000.25, 49999.75], array_column($entry->rincian_coa, 'nominal'));
         $this->assertSame('150000.00', $entry->nominal);
         $this->assertEquals(150000, SaldoUtangKaryawan::firstOrFail()->saldo);
-        $source = str_replace("@extends('layouts.app')", '', file_get_contents(resource_path('views/saldo-utang-supir/show.blade.php')));
+        $source = str_replace("@extends('layouts.app')", '', file_get_contents(resource_path('views/saldo-utang-karyawan/show.blade.php')));
         $html = Blade::render($source."\n@yield('content')", $controller->show(1)->getData());
         foreach (['Bank Uji', 'Piutang Karyawan', 'Memo pertama', 'Memo kedua', 'BCA Karyawan', '0012345678'] as $text) {
             $this->assertStringContainsString($text, $html);
@@ -121,7 +121,7 @@ class SaldoUtangCoaTest extends TestCase
         $data = (new SaldoUtangSupirController)->create()->getData();
         $data['errors'] = new \Illuminate\Support\ViewErrorBag;
         $this->assertSame([1], $data['bankAccounts']->pluck('id')->values()->all());
-        $source = str_replace("@extends('layouts.app')", '', file_get_contents(resource_path('views/saldo-utang-supir/create.blade.php')));
+        $source = str_replace("@extends('layouts.app')", '', file_get_contents(resource_path('views/saldo-utang-karyawan/create.blade.php')));
         $html = Blade::render($source."\n@yield('content')", $data);
         foreach (['bank_coa_id', 'rincian_coa[0][coa_id]', 'rincian_coa[0][nominal]', 'rincian_coa[0][memo]', 'Grand Total (Rupiah)', 'coa-row-template', 'Tambah Akun', 'Piutang Karyawan'] as $text) {
             $this->assertStringContainsString($text, $html);

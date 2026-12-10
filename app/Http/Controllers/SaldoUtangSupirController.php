@@ -30,7 +30,7 @@ class SaldoUtangSupirController extends Controller
 
         $karyawans = $query->orderBy('nama_lengkap', 'asc')->paginate(20);
 
-        return view('saldo-utang-supir.index', compact('karyawans'));
+        return view('saldo-utang-karyawan.index', compact('karyawans'));
     }
 
     /**
@@ -42,7 +42,7 @@ class SaldoUtangSupirController extends Controller
         $accounts = Coa::orderBy('nomor_akun')->get();
         $bankAccounts = $accounts->filter(fn ($account) => preg_match('/kas|bank/i', $account->tipe_akun ?? ''));
 
-        return view('saldo-utang-supir.create', compact('karyawans', 'accounts', 'bankAccounts'));
+        return view('saldo-utang-karyawan.create', compact('karyawans', 'accounts', 'bankAccounts'));
     }
 
     /**
@@ -128,7 +128,7 @@ class SaldoUtangSupirController extends Controller
             ->orderBy('created_at', 'desc')
             ->paginate(30);
 
-        return view('saldo-utang-supir.show', compact('karyawan', 'riwayat'));
+        return view('saldo-utang-karyawan.show', compact('karyawan', 'riwayat'));
     }
 
     public function print(Karyawan $karyawan, $transaksi)
@@ -136,7 +136,7 @@ class SaldoUtangSupirController extends Controller
         $item = RiwayatUtangKaryawan::with('bankCoa')
             ->where('karyawan_id', $karyawan->id)->findOrFail($transaksi);
 
-        return view('saldo-utang-supir.print', compact('karyawan', 'item'));
+        return view('saldo-utang-karyawan.print', compact('karyawan', 'item'));
     }
 
     /**
@@ -144,7 +144,7 @@ class SaldoUtangSupirController extends Controller
      */
     public function showImportForm()
     {
-        return view('saldo-utang-supir.import');
+        return view('saldo-utang-karyawan.import');
     }
 
     /**

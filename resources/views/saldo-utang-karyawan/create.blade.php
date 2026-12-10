@@ -141,10 +141,10 @@
                     </div>
                     <div id="coa-rows" class="space-y-3">
                         @foreach(old('rincian_coa', [['coa_id' => '', 'memo' => '']]) as $index => $row)
-                            @include('saldo-utang-supir.partials.coa-row')
+                            @include('saldo-utang-karyawan.partials.coa-row')
                         @endforeach
                     </div>
-                    <template id="coa-row-template">@include('saldo-utang-supir.partials.coa-row', ['index' => '__INDEX__', 'row' => []])</template>
+                    <template id="coa-row-template">@include('saldo-utang-karyawan.partials.coa-row', ['index' => '__INDEX__', 'row' => []])</template>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
