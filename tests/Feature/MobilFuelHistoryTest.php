@@ -26,6 +26,8 @@ class MobilFuelHistoryTest extends TestCase
             $table->integer('master_nama_barang_amprahan_id')->nullable();
             foreach (['nama_barang', 'type_barang', 'satuan', 'nomor_bukti'] as $field) $table->string($field)->nullable();
             $table->decimal('harga_satuan', 15, 2)->nullable();
+            $table->string('jenis_transaksi')->default('PEMBELIAN BARANG');
+            $table->string('kategori_utama')->default('Ban, Velg & Roda');
         });
         Schema::create('stock_amprahan_usages', function (Blueprint $table) {
             $table->id();
@@ -77,7 +79,7 @@ class MobilFuelHistoryTest extends TestCase
         $this->assertEquals(1, $data['amprahanSummary']->total_transaksi);
         $this->assertEquals(6000000, $data['amprahanSummary']->total_biaya);
         $this->assertCount(1, $data['amprahanItems']);
-        $this->assertEquals(6000000, $data['amprahanGroups']['ban-velg']->total_biaya);
+        $this->assertEquals(6000000, $data['amprahanGroups']['PEMBELIAN BARANG']->total_biaya);
         $this->assertEquals(110, $data['bbmSummary']->total_liter);
         $this->assertEquals(1100000, $data['bbmSummary']->total_biaya);
         $this->assertEquals(2, $data['tireSummary']->total_transaksi);
@@ -124,29 +126,45 @@ class MobilFuelHistoryTest extends TestCase
             $this->assertSame($count, $filtered['tireItems']->total(), $component);
         }
         DB::table('stock_amprahan_usages')->insert(['stock_amprahan_id' => null, 'kendaraan_id' => 1, 'jumlah' => 1, 'tanggal_pengambilan' => '2026-12-01']);
-        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'belum-dikelompokkan']));
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'PEMBELIAN BARANG']));
         $grouped = app(MobilController::class)->show(1)->getData();
         $this->assertEquals(1, $grouped['amprahanSummary']->total_transaksi);
-        $this->assertEquals(6000000, $grouped['amprahanGroups']['ban-velg']->total_biaya);
-        $this->assertSame('belum-dikelompokkan', $grouped['amprahanItems']->first()->kategori);
+        $this->assertEquals(6000000, $grouped['amprahanGroups']['PEMBELIAN BARANG']->total_biaya);
+        $this->assertSame('PEMBELIAN BARANG', $grouped['amprahanItems']->first()->kategori);
         $this->app->instance('request', Request::create('/', 'GET', ['amprahan_start_date' => '2026-12-01']));
         $dated = app(MobilController::class)->show(1)->getData();
-        $this->assertFalse($dated['amprahanGroups']->has('ban-velg'));
+        $this->assertFalse($dated['amprahanGroups']->has('PEMBELIAN BARANG'));
         $this->assertEquals(1, $dated['amprahanSummary']->total_transaksi);
         $this->assertStringContainsString('Kelompok Pemakaian', view('master-mobil._amprahan', array_merge($dated, ['errors' => new \Illuminate\Support\ViewErrorBag]))->render());
         DB::table('master_nama_barang_amprahans')->insert(['id' => 2, 'kategori' => 'ban-velg', 'nama_barang' => 'Master Velg']);
-        DB::table('stock_amprahans')->insert(['id' => 3, 'master_nama_barang_amprahan_id' => 2, 'nama_barang' => 'Velg Uji', 'harga_satuan' => 10000]);
+        DB::table('stock_amprahans')->insert(['id' => 3, 'master_nama_barang_amprahan_id' => 2, 'nama_barang' => 'Velg Uji', 'harga_satuan' => 10000, 'kategori_utama' => 'Mesin & Peralatan']);
         DB::table('stock_amprahan_usages')->insert(['stock_amprahan_id' => 3, 'kendaraan_id' => 1, 'jumlah' => 1, 'tanggal_pengambilan' => '2026-11-02']);
-        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'ban-velg', 'amprahan_type' => '1', 'amprahan_start_date' => '2026-11-01', 'amprahan_end_date' => '2026-11-30']));
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'PEMBELIAN BARANG', 'amprahan_main_category' => 'Ban, Velg & Roda', 'amprahan_start_date' => '2026-11-01', 'amprahan_end_date' => '2026-11-30']));
         $typed = app(MobilController::class)->show(1)->getData();
-        $this->assertCount(2, $typed['amprahanTypes']);
+        $this->assertCount(2, $typed['amprahanMainCategories']);
         $this->assertEquals(1, $typed['amprahanSummary']->total_transaksi);
-        $this->assertEquals('Master Ban', $typed['amprahanItems']->first()->nama_master);
-        $this->assertEquals(10000, $typed['amprahanTypes']->firstWhere('id', 2)->total_biaya);
+        $this->assertEquals('Ban, Velg & Roda', $typed['amprahanItems']->first()->kategori_utama);
+        $this->assertEquals(10000, $typed['amprahanMainCategories']->firstWhere('kategori_utama', 'Mesin & Peralatan')->total_biaya);
         $html = view('master-mobil._amprahan', array_merge($typed, ['errors' => new \Illuminate\Support\ViewErrorBag]))->render();
-        $this->assertStringContainsString('Master Velg', $html);
+        $this->assertStringContainsString('Mesin &amp; Peralatan', $html);
         $this->assertStringNotContainsString('Velg Uji', $html);
-        $this->assertStringContainsString('amprahan_type=2', $html);
-        $this->assertStringContainsString('name="amprahan_type" value="1"', $html);
+        $this->assertStringContainsString('amprahan_main_category=', $html);
+        $this->assertStringContainsString('name="amprahan_main_category" value="Ban, Velg &amp; Roda"', $html);
+        $this->assertStringNotContainsString('Master/Type', $html);
+        $this->assertSame(['OPERASIONAL', 'PEMBELIAN BARANG', 'JASA PERBAIKAN'], array_keys($typed['amprahanCategories']));
+        DB::table('stock_amprahans')->where('id', 3)->update(['jenis_transaksi' => 'Perbaikan/Jasa']);
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'JASA PERBAIKAN']));
+        $repairs = app(MobilController::class)->show(1)->getData();
+        $this->assertEquals(10000, $repairs['amprahanSummary']->total_biaya);
+        $this->assertSame('Velg Uji', $repairs['amprahanItems']->first()->nama_barang);
+        $this->assertCount(1, $repairs['amprahanItems']);
+        $this->assertCount(0, $repairs['amprahanMainCategories']);
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'PEMBELIAN BARANG']));
+        $purchases = app(MobilController::class)->show(1)->getData();
+        $this->assertCount(1, $purchases['amprahanMainCategories']);
+        $this->assertEquals(6000000, $purchases['amprahanSummary']->total_biaya);
+        DB::table('stock_amprahans')->where('id', 3)->update(['jenis_transaksi' => 'OPERASIONAL']);
+        $this->app->instance('request', Request::create('/', 'GET', ['amprahan_category' => 'OPERASIONAL', 'amprahan_start_date' => '2026-11-03']));
+        $this->assertEquals(0, app(MobilController::class)->show(1)->getData()['amprahanSummary']->total_transaksi);
     }
 }

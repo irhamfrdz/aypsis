@@ -8,7 +8,7 @@
         <div class="kapal-fuel-filter-heading"><span>Periode Pemakaian</span><span>Kosongkan tanggal untuk seluruh periode</span></div>
         <form action="{{ route('master-kapal.show', $masterKapal->id) }}" method="GET" class="kapal-fuel-filters">
             <input type="hidden" name="tab" value="amprahan">
-            @if(request()->filled('amprahan_type'))<input type="hidden" name="amprahan_type" value="{{ request('amprahan_type') }}">@endif
+            @if(request('amprahan_category') === 'PEMBELIAN BARANG' && request()->filled('amprahan_main_category'))<input type="hidden" name="amprahan_main_category" value="{{ request('amprahan_main_category') }}">@endif
             @if(request('amprahan_category'))<input type="hidden" name="amprahan_category" value="{{ request('amprahan_category') }}">@endif
             <div><label for="amprahan-start" class="mb-1 block text-xs text-gray-600">Tanggal Mulai</label><input type="date" id="amprahan-start" name="amprahan_start_date" value="{{ request('amprahan_start_date') }}" class="rounded-lg px-3 py-2"></div>
             <div><label for="amprahan-end" class="mb-1 block text-xs text-gray-600">Tanggal Akhir</label><input type="date" id="amprahan-end" name="amprahan_end_date" value="{{ request('amprahan_end_date') }}" class="rounded-lg px-3 py-2"></div>
@@ -17,12 +17,12 @@
         </form>
     </div>
     <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
-        <div><h4 class="text-sm font-semibold text-gray-900">Kelompok Pemakaian</h4><p class="mt-1 text-xs text-gray-500">Klik kelompok untuk melihat rincian. Ringkasan mengikuti rentang tanggal.</p></div>
+        <div><h4 class="text-sm font-semibold text-gray-900">Kelompok Pemakaian</h4><p class="mt-1 text-xs text-gray-500">Dikelompokkan berdasarkan Jenis Transaksi Stock Amprahan. Klik kelompok untuk melihat rincian sesuai periode.</p></div>
         <a href="{{ route('master-kapal.show', array_merge(['master_kapal' => $masterKapal->id, 'tab' => 'amprahan'], request()->only(['amprahan_start_date', 'amprahan_end_date']))) }}" class="text-xs font-semibold text-blue-700">Tampilkan Semua Kelompok</a>
     </div>
     @include('components.amprahan-slider-controls', ['sliderId' => 'amprahan-group-slider', 'sliderLabel' => 'grup barang'])
     <div id="amprahan-group-slider" class="amprahan-category-grid" tabindex="0" role="region" aria-label="Grup barang Amprahan, geser ke samping">
-        @foreach(config('amprahan_categories') as $key => $category)
+        @foreach($amprahanCategories as $key => $category)
             @php($group = $amprahanGroups->get($key))
             <a href="{{ route('master-kapal.show', array_merge(['master_kapal' => $masterKapal->id, 'tab' => 'amprahan', 'amprahan_category' => $key], request()->only(['amprahan_start_date', 'amprahan_end_date']))) }}" class="amprahan-category-card {{ request('amprahan_category') === $key ? 'is-selected' : '' }}" @if(request('amprahan_category') === $key) aria-current="true" @endif>
                 <div class="amprahan-category-label"><i class="fas {{ $category['icon'] }}" aria-hidden="true"></i><span>{{ $category['label'] }}</span></div>
@@ -31,13 +31,13 @@
             </a>
         @endforeach
     </div>
-    @include('components.amprahan-types', ['amprahanRoute' => 'master-kapal.show', 'amprahanRouteParameters' => ['master_kapal' => $masterKapal->id]])
+    @include('master-kapal._amprahan-main-categories')
     <dl class="kapal-fuel-summary">
         <div class="kapal-fuel-stat"><dt>Catatan Pemakaian</dt><dd>{{ number_format($amprahanSummary->total_transaksi, 0, ',', '.') }}</dd><p>Jumlah baris pemakaian sesuai periode</p></div>
         <div class="kapal-fuel-stat kapal-fuel-stat-cost"><dt>Total Biaya Pemakaian</dt><dd>Rp {{ number_format($amprahanSummary->total_biaya, 0, ',', '.') }}</dd><p>Jumlah pakai × harga satuan stok yang tersedia</p></div>
     </dl>
     <div class="kapal-fuel-ledger">
-        <div class="kapal-fuel-ledger-heading"><div><h4>Rincian Pemakaian — {{ config('amprahan_categories')[request('amprahan_category')]['label'] ?? 'Semua Kelompok' }}</h4><p>Terbaru lebih dahulu · Harga mengacu pada data Stock Amprahan saat ini</p></div></div>
+        <div class="kapal-fuel-ledger-heading"><div><h4>Rincian Pemakaian — {{ $amprahanCategories[request('amprahan_category')]['label'] ?? 'Semua Kelompok' }}</h4><p>Terbaru lebih dahulu · Harga mengacu pada data Stock Amprahan saat ini</p></div></div>
         <div class="overflow-x-auto"><table class="min-w-full text-left text-sm">
             <thead><tr>@foreach(['No.', 'Tanggal Pakai', 'No. Bukti', 'Barang', 'Voyage', 'Jumlah', 'Harga Satuan', 'Subtotal', 'Keterangan'] as $label)<th scope="col" class="whitespace-nowrap">{{ $label }}</th>@endforeach</tr></thead>
             <tbody>
@@ -46,7 +46,7 @@
                         <td>{{ $amprahanItems->firstItem() + $loop->index }}</td>
                         <td class="whitespace-nowrap">{{ $item->tanggal_pengambilan ? \Carbon\Carbon::parse($item->tanggal_pengambilan)->format('d/m/Y') : '-' }}</td>
                         <td class="font-semibold text-blue-700">{{ $item->nomor_bukti ?: '-' }}</td>
-                        <td>{{ $item->nama_barang ?: '-' }}<p class="mt-1 text-xs font-semibold text-gray-600">Master/Type: {{ $item->nama_master ?: 'Tanpa Master/Type' }}</p><p class="mt-1 text-xs text-gray-500">{{ config('amprahan_categories')[$item->kategori]['label'] ?? 'Belum Dikelompokkan' }}</p></td>
+                        <td>{{ $item->nama_barang ?: '-' }}<p class="mt-1 text-xs font-semibold text-gray-600">Kategori Utama: {{ $item->kategori_utama ?: 'Tanpa Kategori Utama' }}</p><p class="mt-1 text-xs text-gray-500">{{ $amprahanCategories[$item->kategori]['label'] ?? 'Belum Dikelompokkan' }}</p></td>
                         <td>{{ $item->nomor_voyage ?: '-' }}</td>
                         <td class="whitespace-nowrap">{{ number_format($item->jumlah, 2, ',', '.') }} {{ $item->satuan }}</td>
                         <td class="whitespace-nowrap text-right">{{ $item->harga_satuan !== null ? 'Rp '.number_format($item->harga_satuan, 0, ',', '.') : '—' }}</td>

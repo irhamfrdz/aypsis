@@ -249,8 +249,14 @@ class MobilController extends Controller
             }
         }
 
+        $amprahanCategories = [
+            'OPERASIONAL' => ['label' => 'OPERASIONAL', 'icon' => 'fa-truck'],
+            'PEMBELIAN BARANG' => ['label' => 'PEMBELIAN BARANG', 'icon' => 'fa-shopping-cart'],
+            'JASA PERBAIKAN' => ['label' => 'JASA PERBAIKAN', 'icon' => 'fa-tools'],
+        ];
         request()->validate([
-            'amprahan_category' => ['nullable', Rule::in(array_keys(config('amprahan_categories')))],
+            'amprahan_category' => ['nullable', Rule::in(array_keys($amprahanCategories))],
+            'amprahan_main_category' => ['nullable', 'string', 'max:255'],
             'amprahan_start_date' => 'nullable|date_format:Y-m-d',
             'amprahan_end_date' => ['nullable', 'date_format:Y-m-d', ...(request()->filled('amprahan_start_date') ? ['after_or_equal:amprahan_start_date'] : [])],
             'tire_component' => 'nullable|in:ban_all,ban,ban_dalam,ban_perut,velg_all,ring_velg,velg_8,velg_10',
@@ -323,31 +329,30 @@ class MobilController extends Controller
         if (request()->filled('amprahan_end_date')) {
             $amprahanQuery->whereDate('usage.tanggal_pengambilan', '<=', request('amprahan_end_date'));
         }
-        $categoryExpression = "COALESCE(NULLIF(master.kategori, ''), 'belum-dikelompokkan')";
+        $categoryExpression = "CASE WHEN UPPER(TRIM(stock.jenis_transaksi)) = 'PERBAIKAN/JASA' THEN 'JASA PERBAIKAN' ELSE COALESCE(NULLIF(UPPER(TRIM(stock.jenis_transaksi)), ''), 'belum-dikelompokkan') END";
         $amprahanGroups = (clone $amprahanQuery)->selectRaw("{$categoryExpression} as kategori, COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya")
             ->groupByRaw($categoryExpression)->get()->keyBy('kategori');
         if (request()->filled('amprahan_category')) {
             $amprahanQuery->whereRaw("{$categoryExpression} = ?", [request('amprahan_category')]);
         }
-        $amprahanTypes = (clone $amprahanQuery)
-            ->selectRaw("COALESCE(master.id, 0) as id, COALESCE(master.nama_barang, 'Tanpa Master/Type') as nama_master, COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya")
-            ->groupBy('master.id', 'master.nama_barang')
-            ->orderBy('master.nama_barang')->get();
-        if (request()->filled('amprahan_type')) {
-            if ((string) request('amprahan_type') === '0') {
-                $amprahanQuery->whereNull('master.id');
-            } else {
-                $amprahanQuery->where('master.id', request('amprahan_type'));
+        $mainCategoryExpression = "COALESCE(NULLIF(TRIM(stock.kategori_utama), ''), 'Tanpa Kategori Utama')";
+        $amprahanMainCategories = collect();
+        if (request('amprahan_category') === 'PEMBELIAN BARANG') {
+            $amprahanMainCategories = (clone $amprahanQuery)
+                ->selectRaw("{$mainCategoryExpression} as kategori_utama, COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya")
+                ->groupByRaw($mainCategoryExpression)->orderBy('kategori_utama')->get();
+            if (request()->filled('amprahan_main_category')) {
+                $amprahanQuery->whereRaw("{$mainCategoryExpression} = ?", [request('amprahan_main_category')]);
             }
         }
         $amprahanSummary = (clone $amprahanQuery)->selectRaw('COUNT(*) as total_transaksi, COALESCE(SUM(usage.jumlah * stock.harga_satuan), 0) as total_biaya')->first();
-        $amprahanItems = $amprahanQuery->select('usage.*', 'stock.nama_barang', 'stock.type_barang', 'stock.satuan', 'stock.harga_satuan', 'stock.nomor_bukti', 'master.nama_barang as nama_master')
+        $amprahanItems = $amprahanQuery->select('usage.*', 'stock.nama_barang', 'stock.type_barang', 'stock.satuan', 'stock.harga_satuan', 'stock.nomor_bukti', 'stock.kategori_utama')
             ->selectRaw("{$categoryExpression} as kategori")
             ->orderByDesc('usage.tanggal_pengambilan')->orderByDesc('usage.id')
             ->paginate(20, ['*'], 'amprahan_page')
-            ->appends(array_merge(request()->only(['amprahan_start_date', 'amprahan_end_date', 'amprahan_category', 'amprahan_type']), ['tab' => 'amprahan']));
+            ->appends(array_merge(request()->only(['amprahan_start_date', 'amprahan_end_date', 'amprahan_category', 'amprahan_main_category']), ['tab' => 'amprahan']));
 
-        return view('master-mobil.show', compact('mobil', 'bbmSummary', 'bbmItems', 'tireSummary', 'tireItems', 'amprahanSummary', 'amprahanItems', 'amprahanGroups', 'amprahanTypes'));
+        return view('master-mobil.show', compact('mobil', 'bbmSummary', 'bbmItems', 'tireSummary', 'tireItems', 'amprahanSummary', 'amprahanItems', 'amprahanGroups', 'amprahanMainCategories', 'amprahanCategories'));
     }
 
     /**

@@ -2,7 +2,7 @@
     <section class="mt-5" aria-label="Master/Type Barang">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-                <h4 class="text-sm font-semibold text-gray-900">Master/Type Barang - {{ config('amprahan_categories')[request('amprahan_category')]['label'] ?? 'Kelompok Dipilih' }}</h4>
+                <h4 class="text-sm font-semibold text-gray-900">Master/Type Barang - {{ ($amprahanCategories ?? config('amprahan_categories'))[request('amprahan_category')]['label'] ?? 'Kelompok Dipilih' }}</h4>
                 <p class="mt-1 text-xs text-gray-500">Pilih master/type untuk melihat rincian pemakaiannya pada periode ini.</p>
             </div>
             <a href="{{ route($amprahanRoute, array_merge($amprahanRouteParameters, ['tab' => 'amprahan'], request()->only(['amprahan_category', 'amprahan_start_date', 'amprahan_end_date']))) }}" class="text-xs font-semibold text-blue-700">Semua Master/Type dalam Grup</a>
