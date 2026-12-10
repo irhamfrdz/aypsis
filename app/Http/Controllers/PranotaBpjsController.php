@@ -22,6 +22,88 @@ class PranotaBpjsController extends Controller
         $this->middleware('permission:pranota-bpjs-update')->only(['edit', 'update', 'refreshData', 'storeRefresh']);
         $this->middleware('permission:pranota-bpjs-delete')->only(['destroy']);
         $this->middleware('permission:pranota-bpjs-view')->only(['employeeChanges']);
+        $this->middleware('permission:pranota-bpjs-create')->only(['merge', 'mergeSelection']);
+        $this->middleware('permission:pranota-bpjs-update')->only(['merge', 'mergeSelection']);
+    }
+
+    public function mergeSelection()
+    {
+        $pranotas = PranotaBpjsHeader::whereIn('status', ['draft', 'unpaid'])
+            ->whereHas('details')
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('pembayaran_pranota_bpjs_items')
+                ->whereColumn('pranota_bpjs_header_id', 'pranota_bpjs_headers.id'))
+            ->whereNotExists(fn ($query) => $query->selectRaw('1')->from('pembayaran_pranota_bpjs_parts')
+                ->whereColumn('pranota_bpjs_header_id', 'pranota_bpjs_headers.id'))
+            ->orderByDesc('tanggal_pranota')->orderByDesc('id')->get();
+
+        return view('pranota-bpjs.merge', compact('pranotas'));
+    }
+
+    public function merge(Request $request)
+    {
+        $data = $request->validate([
+            'pranota_ids' => 'required|array|min:2|max:100',
+            'pranota_ids.*' => 'required|integer|distinct',
+        ]);
+
+        $merged = DB::transaction(function () use ($data) {
+            $headers = PranotaBpjsHeader::whereIn('id', $data['pranota_ids'])
+                ->orderBy('id')->lockForUpdate()->get();
+            $reject = function (string $message) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['pranota_ids' => $message]);
+            };
+            if ($headers->count() !== count($data['pranota_ids'])) {
+                $reject('Ada pranota yang tidak tersedia atau sudah digabung. Muat ulang daftar pranota.');
+            }
+            if ($headers->contains(fn ($header) => ! in_array($header->status, ['draft', 'unpaid'], true))
+                || DB::table('pembayaran_pranota_bpjs_items')->whereIn('pranota_bpjs_header_id', $headers->modelKeys())->exists()
+                || DB::table('pembayaran_pranota_bpjs_parts')->whereIn('pranota_bpjs_header_id', $headers->modelKeys())->exists()) {
+                $reject('Hanya pranota Draft atau Unpaid yang belum memiliki pembayaran yang dapat digabung.');
+            }
+            if ($headers->map(fn ($header) => $header->periode_tahun.'-'.$header->periode_bulan)->unique()->count() !== 1) {
+                $reject('Pranota yang digabung harus memiliki bulan dan tahun periode yang sama.');
+            }
+            $details = PranotaBpjsDetail::whereIn('pranota_bpjs_header_id', $headers->modelKeys())
+                ->orderBy('id')->lockForUpdate()->get();
+            if ($headers->contains(fn ($header) => ! $details->contains('pranota_bpjs_header_id', $header->id))) {
+                $reject('Pranota kosong tidak dapat digabung.');
+            }
+            if ($details->map(fn ($detail) => $detail->tipe_karyawan.'_'.$detail->karyawan_id)->unique()->count() !== $details->count()) {
+                $reject('Ada karyawan yang sama pada pranota terpilih. Periksa rincian agar tagihan tidak ganda.');
+            }
+            $first = $headers->first();
+            $merged = PranotaBpjsHeader::create([
+                'nomor_pranota' => $this->generateNomorPranota(),
+                'tanggal_pranota' => now()->toDateString(),
+                'periode_bulan' => $first->periode_bulan,
+                'periode_tahun' => $first->periode_tahun,
+                'status' => 'draft',
+                'created_by' => auth()->id(),
+                'snapshot_rumus' => $first->snapshot_rumus,
+                'total_karyawan' => $details->count(),
+                'total_bpjs_kesehatan' => $details->sum('bpjs_kesehatan'),
+                'total_bpjs_ketenagakerjaan' => $details->sum('bpjs_ketenagakerjaan'),
+                'grand_total' => $details->sum('total'),
+                'keterangan' => 'Gabungan pranota: '.$headers->pluck('nomor_pranota')->implode(', ')
+                    .$headers->filter(fn ($header) => filled($header->keterangan))
+                        ->map(fn ($header) => "\n".$header->nomor_pranota.': '.$header->keterangan)->implode(''),
+            ]);
+            foreach ($details as $detail) {
+                $copy = $detail->replicate();
+                $copy->pranota_bpjs_header_id = $merged->id;
+                $copy->save();
+            }
+            // Keep source snapshots for audit while removing their payable headers from active lists.
+            foreach ($headers as $header) {
+                $header->update(['updated_by' => auth()->id(), 'keterangan' => trim($header->keterangan."\nDigabung ke ".$merged->nomor_pranota)]);
+                $header->delete();
+            }
+
+            return $merged;
+        });
+
+        return redirect()->route('pranota-bpjs.show', $merged)
+            ->with('success', 'Pranota berhasil digabung menjadi '.$merged->nomor_pranota.'.');
     }
 
     public function employeeChanges(Request $request)

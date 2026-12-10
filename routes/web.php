@@ -370,6 +370,8 @@ Route::middleware([
     Route::get('pranota-bpjs/{pranota_bpj}/export-excel', [PranotaBpjsController::class, 'exportExcel'])->name('pranota-bpjs.export-excel');
     Route::get('pranota-bpjs-perubahan-karyawan', [PranotaBpjsController::class, 'employeeChanges'])->name('pranota-bpjs.employee-changes');
     Route::get('pranota-bpjs/{pranota_bpj}/print', [PranotaBpjsController::class, 'print'])->name('pranota-bpjs.print');
+    Route::get('pranota-bpjs/gabung', [PranotaBpjsController::class, 'mergeSelection'])->name('pranota-bpjs.merge-selection');
+    Route::post('pranota-bpjs/gabung', [PranotaBpjsController::class, 'merge'])->name('pranota-bpjs.merge');
     Route::resource('pranota-bpjs', PranotaBpjsController::class);
     Route::get('pembayaran-pranota-bpjs/{pembayaran_pranota_bpj}/print', [\App\Http\Controllers\PembayaranPranotaBpjsController::class, 'print'])->name('pembayaran-pranota-bpjs.print')->middleware('can:pembayaran-pranota-bpjs-view');
     Route::post('pembayaran-pranota-bpjs/{pembayaran_pranota_bpj}/sync-coa', [\App\Http\Controllers\PembayaranPranotaBpjsController::class, 'syncCoa'])->name('pembayaran-pranota-bpjs.sync-coa')->middleware('can:pembayaran-pranota-bpjs-create');

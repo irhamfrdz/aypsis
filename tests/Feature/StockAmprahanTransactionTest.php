@@ -171,7 +171,7 @@ class StockAmprahanTransactionTest extends TestCase
         $this->assertSame(2, DB::table('stock_amprahans')->where('jenis_transaksi', 'PEMBELIAN BARANG')->count());
     }
 
-    public function test_blank_and_dash_proofs_match_only_stocks_without_proof(): void
+    public function test_blank_and_dash_proofs_do_not_restrict_matching(): void
     {
         DB::table('stock_amprahans')->insert(['nama_barang' => 'Oli Mesin', 'nomor_bukti' => '', 'tanggal_beli' => '2026-12-09']);
         $this->upload([
@@ -182,6 +182,22 @@ class StockAmprahanTransactionTest extends TestCase
         $this->assertSame('PEMBELIAN BARANG', DB::table('stock_amprahans')->where('id', 1)->value('jenis_transaksi'));
         $this->upload([['Oli Mesin', 'JASA PERBAIKAN', '', '', '2026-12-09']]);
         $this->assertSame('JASA PERBAIKAN', DB::table('stock_amprahans')->where('id', 3)->value('jenis_transaksi'));
+        $this->assertSame('JASA PERBAIKAN', DB::table('stock_amprahans')->where('id', 1)->value('jenis_transaksi'));
+        $this->assertSame('OPERASIONAL', DB::table('stock_amprahans')->where('id', 2)->value('jenis_transaksi'));
+    }
+
+    public function test_blank_proof_and_vendor_match_stock_with_existing_values(): void
+    {
+        DB::table('vendor_amprahans')->insert(['id' => 1, 'nama_toko' => 'Toko A']);
+        DB::table('stock_amprahans')->where('id', 1)->update(['vendor_amprahan_id' => 1]);
+        foreach (['', '-'] as $blank) {
+            $this->upload([['Oli Mesin', 'PEMBELIAN BARANG', 'Mesin & Peralatan', $blank, '2026-12-09', $blank]],
+                ['NAMA BARANG', 'JENIS TRANSAKSI', 'KATEGORI UTAMA', 'NO BUKTI', 'TANGGAL BELI', 'NAMA TOKO']);
+            $this->assertSame('PEMBELIAN BARANG', DB::table('stock_amprahans')->where('id', 1)->value('jenis_transaksi'));
+            $this->assertSame('Mesin & Peralatan', DB::table('stock_amprahans')->where('id', 1)->value('kategori_utama'));
+            $this->assertSame('B-001', DB::table('stock_amprahans')->where('id', 1)->value('nomor_bukti'));
+            DB::table('stock_amprahans')->where('id', 1)->update(['jenis_transaksi' => null]);
+        }
     }
 
     public function test_export_headers_and_repair_alias_are_supported(): void

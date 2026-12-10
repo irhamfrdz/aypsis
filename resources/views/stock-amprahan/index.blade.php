@@ -94,7 +94,7 @@
             </div>
         <div class="mt-3 space-y-2 text-sm text-slate-600">
             <p>Isi template kosong atau gunakan Export Excel Stock Amprahan. Pilih Jenis Transaksi dan/atau Kategori Utama; kolom tujuan kosong tidak mengubah nilai lama.</p>
-            <p>Pencocokan memakai Nama Barang, No Bukti, Tanggal Beli, dan Nama Toko. Huruf besar/kecil dan spasi berlebih diabaikan. No Bukti atau Nama Toko kosong / - hanya cocok dengan data tanpa nilai tersebut.</p>
+            <p>Pencocokan memakai Nama Barang dan Tanggal Beli. Huruf besar/kecil dan spasi berlebih diabaikan. No Bukti dan Nama Toko kosong / - tidak membatasi pencocokan; jika diisi harus sesuai data stok.</p>
             <p>Beberapa stok yang cocok akan diperbarui bersama menggunakan nilai terakhir dari baris Excel paling bawah jika nilainya berbeda. Gunakan kolom opsional Harga Satuan, Tipe, Lokasi, Satuan, atau ID Stok untuk membedakan transaksi. ID Stok tersedia pada export terbaru; kolom No adalah nomor urut.</p>
             <p>No Bukti panjang harus berupa Text. Jika Excel mengubahnya menjadi E+17, ubah format menjadi Text lalu ketik ulang nomor aslinya. Perbaikan/Jasa otomatis dibaca sebagai JASA PERBAIKAN.</p>
             <p>Tanggal menerima YYYY-MM-DD, DD/MM/YYYY, atau tanggal Excel. Perbedaan kategori/jenis transaksi diloloskan dengan memakai baris paling bawah. Kesalahan format atau data yang tidak ditemukan tetap membatalkan upload dan ditampilkan per baris.</p>

@@ -76,7 +76,7 @@ class StockAmprahanTransactionController extends Controller
             ['Isi NAMA BARANG sendiri sesuai nama stok, lalu pilih JENIS TRANSAKSI dan/atau KATEGORI UTAMA menggunakan dropdown.'],
             ['Dropdown tersedia untuk 1000 baris isian (baris 2 sampai 1001).'],
             ['Nama barang dan nomor bukti dicocokkan utuh, tanpa membedakan huruf besar/kecil dan spasi berlebih.'],
-            ['Isi TANGGAL BELI (YYYY-MM-DD atau DD/MM/YYYY). NO BUKTI boleh kosong atau - jika stok tidak memiliki nomor bukti. Pencocokan memakai nama barang + nomor bukti + tanggal beli + nama toko. Isi NAMA TOKO sesuai vendor stok; kosong atau - berarti stok tanpa nama toko.'],
+            ['Isi TANGGAL BELI (YYYY-MM-DD atau DD/MM/YYYY). Pencocokan memakai nama barang dan tanggal beli. NO BUKTI dan NAMA TOKO kosong atau - tidak membatasi pencocokan; jika diisi harus sesuai data stok.'],
             ['Kolom jenis transaksi atau kategori kosong tidak mengubah nilai lama. Kombinasi identitas tidak ditemukan atau data tidak valid membatalkan seluruh upload.'],
             ['ID STOK, HARGA SATUAN, TIPE, LOKASI, SATUAN opsional untuk membedakan transaksi. ID STOK bukan nomor urut No pada export.'],
             ['Beberapa stok yang cocok diperbarui bersama jika nilai tujuan sama. Jika nilai berbeda, baris paling bawah dipakai untuk stok yang cocok.'],
@@ -262,13 +262,16 @@ class StockAmprahanTransactionController extends Controller
         }
         $count = DB::transaction(function () use ($mapping, $sourceRows, $errors, $columnLetters, $numericProofRows, $fieldRows, &$conflicts) {
             $baseGroups = $this->stocks()->with('vendorAmprahan')->lockForUpdate()->get(['id', 'nama_barang', 'nomor_bukti', 'tanggal_beli', 'vendor_amprahan_id', 'jenis_transaksi', 'kategori_utama', 'created_at', 'harga_satuan', 'type_amprahan', 'lokasi', 'satuan'])
-                ->groupBy(fn ($stock) => json_encode([self::normalizeName($stock->nama_barang), self::normalizeProof($stock->nomor_bukti), ($stock->tanggal_beli ?? $stock->created_at)?->format('Y-m-d')], JSON_UNESCAPED_UNICODE));
+                ->groupBy(fn ($stock) => json_encode([self::normalizeName($stock->nama_barang), ($stock->tanggal_beli ?? $stock->created_at)?->format('Y-m-d')], JSON_UNESCAPED_UNICODE));
             $groups = collect();
             foreach ($mapping as $name => $values) {
                 [$itemName, $proof, $date, $vendor, $filters] = json_decode($name, true);
-                $baseKey = json_encode([$itemName, $proof, $date], JSON_UNESCAPED_UNICODE);
+                $baseKey = json_encode([$itemName, $date], JSON_UNESCAPED_UNICODE);
                 $candidates = $baseGroups->get($baseKey, collect());
-                if ($vendor !== null) {
+                if ($proof !== '') {
+                    $candidates = $candidates->filter(fn ($stock) => self::normalizeProof($stock->nomor_bukti) === $proof);
+                }
+                if ($vendor !== null && $vendor !== '') {
                     $candidates = $candidates->filter(fn ($stock) => self::normalizeProof($stock->vendorAmprahan?->nama_toko) === $vendor);
                 }
                 foreach ($filters as $field => $filter) {
