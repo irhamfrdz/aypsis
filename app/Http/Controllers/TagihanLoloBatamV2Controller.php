@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\TagihanLoloBatamV2;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+class TagihanLoloBatamV2Controller extends Controller
+{
+    public function index(Request $request)
+    {
+        $filters = $request->validate([
+            'search' => 'nullable|string|max:255',
+            'tanggal_dari' => 'nullable|date',
+            'tanggal_sampai' => ['nullable', 'date', ...($request->filled('tanggal_dari') ? ['after_or_equal:tanggal_dari'] : [])],
+        ]);
+        $query = TagihanLoloBatamV2::query();
+        if (! empty($filters['search'])) {
+            $query->where(function ($q) use ($filters) {
+                foreach (['nomor_tagihan', 'vendor', 'kapal', 'voyage'] as $column) {
+                    $q->orWhere($column, 'like', '%'.$filters['search'].'%');
+                }
+            });
+        }
+        if (! empty($filters['tanggal_dari'])) {
+            $query->whereDate('tanggal_tagihan', '>=', $filters['tanggal_dari']);
+        }
+        if (! empty($filters['tanggal_sampai'])) {
+            $query->whereDate('tanggal_tagihan', '<=', $filters['tanggal_sampai']);
+        }
+        $tagihans = $query->latest('tanggal_tagihan')->latest('id')->paginate(20)->withQueryString();
+
+        return view('tagihan-lolo-batam-v2.index', compact('tagihans'));
+    }
+
+    public function create()
+    {
+        return view('tagihan-lolo-batam-v2.form', ['tagihan' => new TagihanLoloBatamV2]);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $this->validated($request);
+        $tagihan = DB::transaction(function () use ($data, $request) {
+            $items = $data['items'];
+            unset($data['items']);
+            $tagihan = TagihanLoloBatamV2::create($data + ['created_by' => $request->user()->id, 'updated_by' => $request->user()->id]);
+            $tagihan->items()->createMany($items);
+
+            return $tagihan;
+        });
+
+        return redirect()->route('tagihan-lolo-batam-v2.show', $tagihan)->with('success', 'Tagihan berhasil dibuat.');
+    }
+
+    public function show(TagihanLoloBatamV2 $tagihan)
+    {
+        return view('tagihan-lolo-batam-v2.show', ['tagihan' => $tagihan->load('items')]);
+    }
+
+    public function edit(TagihanLoloBatamV2 $tagihan)
+    {
+        return view('tagihan-lolo-batam-v2.form', ['tagihan' => $tagihan->load('items')]);
+    }
+
+    public function update(Request $request, TagihanLoloBatamV2 $tagihan)
+    {
+        $data = $this->validated($request, $tagihan);
+        DB::transaction(function () use ($data, $request, $tagihan) {
+            $items = $data['items'];
+            unset($data['items']);
+            $tagihan->update($data + ['updated_by' => $request->user()->id]);
+            $tagihan->items()->delete();
+            $tagihan->items()->createMany($items);
+        });
+
+        return redirect()->route('tagihan-lolo-batam-v2.show', $tagihan)->with('success', 'Tagihan berhasil diperbarui.');
+    }
+
+    public function destroy(TagihanLoloBatamV2 $tagihan)
+    {
+        DB::transaction(function () use ($tagihan) {
+            $tagihan->items()->delete();
+            $tagihan->delete();
+        });
+
+        return redirect()->route('tagihan-lolo-batam-v2.index')->with('success', 'Tagihan berhasil dihapus.');
+    }
+
+    public function print(TagihanLoloBatamV2 $tagihan)
+    {
+        return view('tagihan-lolo-batam-v2.print', ['tagihan' => $tagihan->load('items')]);
+    }
+
+    private function validated(Request $request, ?TagihanLoloBatamV2 $tagihan = null): array
+    {
+        $data = $request->validate([
+            'nomor_tagihan' => ['required', 'string', 'max:100', Rule::unique('tagihan_lolo_batam_v2')->ignore($tagihan?->id)],
+            'tanggal_tagihan' => 'required|date',
+            'vendor' => 'required|string|max:255',
+            'kapal' => 'nullable|string|max:255', 'voyage' => 'nullable|string|max:255',
+            'keterangan' => 'nullable|string|max:10000',
+            'items' => 'required|array|min:1|max:100',
+            'items.*.nomor_kontainer' => 'required|string|max:100',
+            'items.*.size' => 'nullable|in:20,40,45',
+            'items.*.tanggal_lolo' => 'required|date',
+            'items.*.kegiatan' => 'required|string|max:255',
+            'items.*.tarif' => 'required|numeric|min:0|max:999999999|decimal:0,2',
+            'items.*.jumlah' => 'required|integer|min:1|max:1000',
+        ]);
+        $totalCents = 0;
+        $data['items'] = array_map(function ($item) use (&$totalCents) {
+            $item = array_intersect_key($item, array_flip(['nomor_kontainer', 'size', 'tanggal_lolo', 'kegiatan', 'tarif', 'jumlah']));
+            $cents = (int) round((float) $item['tarif'] * 100) * (int) $item['jumlah'];
+            $totalCents += $cents;
+            $item['nomor_kontainer'] = strtoupper(trim($item['nomor_kontainer']));
+            $item['total'] = $cents / 100;
+
+            return $item;
+        }, $data['items']);
+        if ($totalCents > 999999999999999) {
+            throw ValidationException::withMessages(['items' => 'Total tagihan melebihi batas nominal.']);
+        }
+        $data['total_tagihan'] = $totalCents / 100;
+
+        return $data;
+    }
+}

@@ -261,6 +261,18 @@ return [
                 'tagihan-pelindo-delete' => 'Hapus Tagihan',
             ],
         ],
+        'tagihan-lolo-batam-v2' => [
+            'name' => 'Tagihan LOLO Batam Ver2',
+            'description' => 'Input manual tagihan LOLO Batam Ver2',
+            'required' => true,
+            'sub_modules' => [
+                'tagihan-lolo-batam-v2-view' => 'Lihat Tagihan LOLO Batam Ver2',
+                'tagihan-lolo-batam-v2-create' => 'Tambah Tagihan LOLO Batam Ver2',
+                'tagihan-lolo-batam-v2-update' => 'Edit Tagihan LOLO Batam Ver2',
+                'tagihan-lolo-batam-v2-delete' => 'Hapus Tagihan LOLO Batam Ver2',
+                'tagihan-lolo-batam-v2-print' => 'Cetak Tagihan LOLO Batam Ver2',
+            ],
+        ],
         'tagihan-lolo-batam' => [
             'name' => 'Tagihan LOLO Batam',
             'description' => 'Menu tagihan LOLO Batam',
@@ -517,6 +529,7 @@ return [
 
         // Tagihan LOLO Batam - butuh tagihan-lolo-batam-view
         'tagihan-lolo-batam' => ['tagihan-lolo-batam-view'],
+        'tagihan-lolo-batam-v2' => ['tagihan-lolo-batam-v2-view'],
 
         // Tagihan Lain Lain Batam
         'tagihan-service-kendaraan-batam' => ['tagihan-service-kendaraan-batam-view'],

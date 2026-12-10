@@ -769,6 +769,7 @@ class UserController extends Controller
                 'order-batam' => 'order-batam',
                 'langsir-batam' => 'langsir-batam',
                 'tagihan-lolo-batam' => 'tagihan-lolo-batam',
+                'tagihan-lolo-batam-v2' => 'tagihan-lolo-batam-v2',
                 'tagihan-service-kendaraan-batam' => 'tagihan-service-kendaraan-batam',
                 'pranota-tagihan-lain-lain-batam' => 'pranota-tagihan-lain-lain-batam',
                 'master-pricelist-lolo-batam' => 'master-pricelist-lolo-batam',
@@ -4642,6 +4643,14 @@ class UserController extends Controller
                                 $permissionIds[] = $directPermission->id;
                                 $found = true;
                             }
+                        }
+                    }
+
+                    if ($module === 'tagihan-lolo-batam-v2' && in_array($action, ['view', 'create', 'update', 'delete', 'print'], true)) {
+                        $permission = Permission::where('name', $module.'-'.$action)->first();
+                        if ($permission) {
+                            $permissionIds[] = $permission->id;
+                            $found = true;
                         }
                     }
 

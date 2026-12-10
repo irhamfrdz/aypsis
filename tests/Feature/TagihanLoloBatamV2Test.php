@@ -1,0 +1,117 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\TagihanLoloBatamV2Controller;
+use App\Models\TagihanLoloBatamV2;
+use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class TagihanLoloBatamV2Test extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        DB::purge('sqlite');
+        Schema::create('permissions', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->unique();
+            $table->string('description');
+            $table->timestamps();
+        });
+        (require database_path('migrations/2026_12_10_000001_create_tagihan_lolo_batam_v2_tables.php'))->up();
+    }
+
+    private function payload(): array
+    {
+        return [
+            'nomor_tagihan' => 'MANUAL-001', 'tanggal_tagihan' => '2026-12-10', 'vendor' => 'Vendor Batam',
+            'items' => [[
+                'nomor_kontainer' => 'abcd1234567', 'size' => '20', 'tanggal_lolo' => '2026-12-09',
+                'kegiatan' => 'Lift On', 'tarif' => '125000.25', 'jumlah' => 3,
+                'total' => 1, 'tagihan_id' => 999,
+            ]],
+            'total_tagihan' => 1,
+        ];
+    }
+
+    private function request(array $data): Request
+    {
+        $request = Request::create('/', 'POST', $data);
+        $user = new User;
+        $user->id = 7;
+        $request->setUserResolver(fn () => $user);
+
+        return $request;
+    }
+
+    public function test_manual_bill_lifecycle_uses_server_totals_and_separate_tables(): void
+    {
+        $controller = app(TagihanLoloBatamV2Controller::class);
+        $controller->store($this->request($this->payload()));
+        $tagihan = TagihanLoloBatamV2::firstOrFail();
+        $this->assertSame('375000.75', $tagihan->total_tagihan);
+        $this->assertSame('ABCD1234567', $tagihan->items->first()->nomor_kontainer);
+        $this->assertSame($tagihan->id, $tagihan->items->first()->tagihan_id);
+        $this->assertSame(7, $tagihan->created_by);
+        $this->assertFalse(Schema::hasTable('tagihan_lolo_batams'));
+
+        $data = $this->payload();
+        $data['items'][0]['tarif'] = '0.10';
+        $data['items'][0]['jumlah'] = 7;
+        $controller->update($this->request($data), $tagihan);
+        $this->assertSame('0.70', $tagihan->fresh()->total_tagihan);
+        $this->assertSame(1, $tagihan->items()->count());
+        $this->assertSame('tagihan-lolo-batam-v2.print', $controller->print($tagihan)->name());
+        $html = $controller->print($tagihan)->render();
+        $this->assertStringContainsString('MANUAL-001', $html);
+        $this->assertStringContainsString('0,70', $html);
+        $controller->destroy($tagihan);
+        $this->assertDatabaseCount('tagihan_lolo_batam_v2', 0);
+        $this->assertDatabaseCount('tagihan_lolo_batam_v2_items', 0);
+    }
+
+    public function test_negative_rates_and_empty_details_are_rejected(): void
+    {
+        $controller = app(TagihanLoloBatamV2Controller::class);
+        foreach (['negative', 'empty'] as $case) {
+            $data = $this->payload();
+            if ($case === 'negative') {
+                $data['items'][0]['tarif'] = -1;
+            } else {
+                $data['items'] = [];
+            }
+            try {
+                $controller->store($this->request($data));
+                $this->fail('Invalid input was accepted');
+            } catch (ValidationException $e) {
+                $this->assertArrayHasKey($case === 'negative' ? 'items.0.tarif' : 'items', $e->errors());
+            }
+        }
+        $this->assertDatabaseCount('tagihan_lolo_batam_v2', 0);
+    }
+
+    public function test_duplicate_bill_numbers_are_rejected(): void
+    {
+        $controller = app(TagihanLoloBatamV2Controller::class);
+        $controller->store($this->request($this->payload()));
+        $this->expectException(ValidationException::class);
+        $controller->store($this->request($this->payload()));
+    }
+
+    public function test_every_route_has_its_own_permission(): void
+    {
+        foreach (['index' => 'view', 'show' => 'view', 'create' => 'create', 'store' => 'create', 'edit' => 'update', 'update' => 'update', 'destroy' => 'delete', 'print' => 'print'] as $route => $permission) {
+            $registered = app('router')->getRoutes()->getByName('tagihan-lolo-batam-v2.'.$route);
+            $this->assertNotNull($registered);
+            $this->assertContains('can:tagihan-lolo-batam-v2-'.$permission, $registered->gatherMiddleware());
+        }
+        $this->assertDatabaseHas('permissions', ['name' => 'tagihan-lolo-batam-v2-create']);
+    }
+}

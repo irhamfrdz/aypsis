@@ -261,6 +261,12 @@
             $totalMaterai = 0;
             $totalAdmin = 0;
             $totalGrandTotal = 0;
+            $grandTotalLolo = $meratusDetails
+                ->filter(fn ($detail) => preg_match('/\bLOLO\b/i', (string) $detail->jenis_biaya))
+                ->sum('sub_total');
+            $grandTotalThc = $meratusDetails
+                ->filter(fn ($detail) => preg_match('/\bTHC\b/i', (string) $detail->jenis_biaya))
+                ->sum('sub_total');
             
             foreach($meratusDetails as $detail) {
                 $totalSubtotal += $detail->sub_total;
@@ -350,6 +356,14 @@
                     <td colspan="4" class="text-center">Tidak ada data detail.</td>
                 </tr>
                 @endforelse
+                <tr>
+                    <td colspan="3" class="text-right">GRAND TOTAL LOLO</td>
+                    <td class="text-right">Rp {{ number_format($grandTotalLolo, 0, ',', '.') }}</td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-right">GRAND TOTAL THC</td>
+                    <td class="text-right">Rp {{ number_format($grandTotalThc, 0, ',', '.') }}</td>
+                </tr>
                 <tr>
                     <td colspan="3" class="text-right">DPP (SEBELUM DP)</td>
                     <td class="text-right">Rp {{ number_format($totalSubtotal, 0, ',', '.') }}</td>
