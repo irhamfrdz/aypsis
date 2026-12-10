@@ -34,6 +34,17 @@ class RecalculateGajiSupirBatamBensinTest extends TestCase
         Schema::create('pranota_gaji_supir_batam_items', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('gaji_supir_batam_id');
+            $table->unsignedBigInteger('pranota_id')->nullable();
+            $table->decimal('total_gaji', 15, 2)->default(0);
+            $table->decimal('pph', 15, 2)->default(0);
+            $table->decimal('bpjs', 15, 2)->default(0);
+            $table->timestamps();
+        });
+        Schema::create('pranota_gaji_supir_batams', function (Blueprint $table) {
+            $table->id();
+            $table->string('nomor_pranota');
+            $table->decimal('total_gaji', 15, 2)->default(0);
+            $table->timestamps();
         });
         Schema::create('biaya_bensin', function (Blueprint $table) {
             $table->id();
@@ -82,6 +93,48 @@ class RecalculateGajiSupirBatamBensinTest extends TestCase
         DB::table('gaji_supir_batams')->where('id', 61)->update(['status_pembayaran' => 'PENDING']);
         DB::table('pranota_gaji_supir_batam_items')->insert(['gaji_supir_batam_id' => 61]);
         $this->artisan('gaji-supir-batam:recalculate-bensin', ['gaji_id' => 61, '--apply' => true])->assertFailed();
+        $this->assertSame('4331820.00', GajiSupirBatam::find(61)->biaya_bensin);
+    }
+
+    private function attachPranota(): void
+    {
+        DB::table('pranota_gaji_supir_batams')->insert(['id' => 1, 'nomor_pranota' => 'PGSB-001', 'total_gaji' => 5844180]);
+        DB::table('pranota_gaji_supir_batam_items')->insert([
+            'gaji_supir_batam_id' => 61, 'pranota_id' => 1, 'total_gaji' => 5844180, 'pph' => 100000, 'bpjs' => 50000,
+        ]);
+    }
+
+    public function test_sync_updates_unpaid_pranota_preserving_pph_and_bpjs_and_is_repeatable(): void
+    {
+        $this->attachPranota();
+        $this->artisan('gaji-supir-batam:recalculate-bensin', ['gaji_id' => 61, '--sync-pranota' => true])->assertSuccessful();
+        $this->assertSame('4331820.00', GajiSupirBatam::find(61)->biaya_bensin);
+        GajiSupirBatam::withoutEvents(function () {
+            for ($run = 0; $run < 2; $run++) {
+                $this->artisan('gaji-supir-batam:recalculate-bensin', ['gaji_id' => 61, '--apply' => true, '--sync-pranota' => true])->assertSuccessful();
+                $this->assertSame('4756458.00', GajiSupirBatam::find(61)->total_gaji);
+                $this->assertDatabaseHas('pranota_gaji_supir_batam_items', ['gaji_supir_batam_id' => 61, 'total_gaji' => 4606458, 'pph' => 100000, 'bpjs' => 50000]);
+                $this->assertDatabaseHas('pranota_gaji_supir_batams', ['id' => 1, 'total_gaji' => 4606458]);
+            }
+        });
+    }
+
+    public function test_sync_does_not_bypass_paid_salary_or_insufficient_pranota_net_total(): void
+    {
+        $this->attachPranota();
+        DB::table('gaji_supir_batams')->where('id', 61)->update(['status_pembayaran' => 'PAID']);
+        $this->artisan('gaji-supir-batam:recalculate-bensin', ['gaji_id' => 61, '--apply' => true, '--sync-pranota' => true])->assertFailed();
+        DB::table('gaji_supir_batams')->where('id', 61)->update(['status_pembayaran' => 'PENDING']);
+        DB::table('pranota_gaji_supir_batam_items')->update(['pph' => 5000000]);
+        $this->artisan('gaji-supir-batam:recalculate-bensin', ['gaji_id' => 61, '--apply' => true, '--sync-pranota' => true])->assertFailed();
+        $this->assertSame('4331820.00', GajiSupirBatam::find(61)->biaya_bensin);
+        $this->assertDatabaseHas('pranota_gaji_supir_batams', ['id' => 1, 'total_gaji' => 5844180]);
+    }
+
+    public function test_paid_salary_allows_preview_without_changes(): void
+    {
+        DB::table('gaji_supir_batams')->where('id', 61)->update(['status_pembayaran' => 'PAID']);
+        $this->artisan('gaji-supir-batam:recalculate-bensin', ['gaji_id' => 61])->assertSuccessful();
         $this->assertSame('4331820.00', GajiSupirBatam::find(61)->biaya_bensin);
     }
 }
