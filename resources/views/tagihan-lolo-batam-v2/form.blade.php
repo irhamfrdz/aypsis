@@ -77,9 +77,7 @@
         <div class="lf-fields">
             <label>Nomor Tagihan <span class="text-red-600">*</span><input required maxlength="100" name="nomor_tagihan" value="{{ old('nomor_tagihan', $tagihan->nomor_tagihan) }}" class="block border rounded p-2 w-full"></label>
             <label>Tanggal Tagihan <span class="text-red-600">*</span><input required type="date" name="tanggal_tagihan" value="{{ old('tanggal_tagihan', $tagihan->tanggal_tagihan?->format('Y-m-d') ?? now()->format('Y-m-d')) }}" class="block border rounded p-2 w-full"></label>
-            @foreach(['vendor' => 'Vendor / Penerima Tagihan', 'kapal' => 'Kapal', 'voyage' => 'Voyage'] as $field => $label)
-                <label>{{ $label }} {{ $field === 'vendor' ? '*' : '' }}<input {{ $field === 'vendor' ? 'required' : '' }} maxlength="255" name="{{ $field }}" value="{{ old($field, $tagihan->$field) }}" class="block border rounded p-2 w-full"></label>
-            @endforeach
+            <label>Vendor / Penerima Tagihan <span class="lf-required">*</span><input required maxlength="255" name="vendor" value="{{ old('vendor', $tagihan->vendor) }}" class="block border rounded p-2 w-full"></label>
             <label>Keterangan<textarea name="keterangan" maxlength="10000" class="block border rounded p-2 w-full">{{ old('keterangan', $tagihan->keterangan) }}</textarea></label>
         </div>
         </section>

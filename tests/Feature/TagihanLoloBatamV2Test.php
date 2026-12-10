@@ -26,6 +26,7 @@ class TagihanLoloBatamV2Test extends TestCase
             $table->timestamps();
         });
         (require database_path('migrations/2026_12_10_000001_create_tagihan_lolo_batam_v2_tables.php'))->up();
+        (require database_path('migrations/2026_12_10_000002_remove_kapal_voyage_from_tagihan_lolo_batam_v2.php'))->up();
     }
 
     private function payload(): array
@@ -38,6 +39,7 @@ class TagihanLoloBatamV2Test extends TestCase
                 'total' => 1, 'tagihan_id' => 999,
             ]],
             'total_tagihan' => 1,
+            'kapal' => 'Ignored legacy ship', 'voyage' => 'Ignored legacy voyage',
         ];
     }
 
@@ -61,6 +63,10 @@ class TagihanLoloBatamV2Test extends TestCase
         $this->assertSame($tagihan->id, $tagihan->items->first()->tagihan_id);
         $this->assertSame(7, $tagihan->created_by);
         $this->assertFalse(Schema::hasTable('tagihan_lolo_batams'));
+        $this->assertFalse(Schema::hasColumn('tagihan_lolo_batam_v2', 'kapal'));
+        $this->assertFalse(Schema::hasColumn('tagihan_lolo_batam_v2', 'voyage'));
+        $list = $controller->index(Request::create('/', 'GET', ['search' => 'Vendor Batam']));
+        $this->assertSame(1, $list->getData()['tagihans']->total());
 
         $data = $this->payload();
         $data['items'][0]['tarif'] = '0.10';

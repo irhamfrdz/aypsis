@@ -1,6 +1,6 @@
 <table class="w-full mb-5 text-sm">
     <tr><td class="p-2">Nomor Tagihan</td><td class="p-2">{{ $tagihan->nomor_tagihan }}</td><td class="p-2">Tanggal</td><td class="p-2">{{ $tagihan->tanggal_tagihan->format('d/m/Y') }}</td></tr>
-    <tr><td class="p-2">Vendor / Penerima</td><td class="p-2">{{ $tagihan->vendor }}</td><td class="p-2">Kapal / Voyage</td><td class="p-2">{{ $tagihan->kapal ?: '-' }} / {{ $tagihan->voyage ?: '-' }}</td></tr>
+    <tr><td class="p-2">Vendor / Penerima</td><td colspan="3" class="p-2">{{ $tagihan->vendor }}</td></tr>
 </table>
 <div class="overflow-x-auto"><table class="w-full text-sm border-collapse" border="1" cellpadding="8">
     <thead class="bg-gray-100"><tr><th>No</th><th>Kontainer</th><th>Size</th><th>Tanggal LOLO</th><th>Kegiatan</th><th>Tarif (Rp)</th><th>Jumlah</th><th>Total (Rp)</th></tr></thead>

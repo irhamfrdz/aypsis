@@ -20,7 +20,7 @@ class TagihanLoloBatamV2Controller extends Controller
         $query = TagihanLoloBatamV2::query();
         if (! empty($filters['search'])) {
             $query->where(function ($q) use ($filters) {
-                foreach (['nomor_tagihan', 'vendor', 'kapal', 'voyage'] as $column) {
+                foreach (['nomor_tagihan', 'vendor'] as $column) {
                     $q->orWhere($column, 'like', '%'.$filters['search'].'%');
                 }
             });
@@ -101,7 +101,6 @@ class TagihanLoloBatamV2Controller extends Controller
             'nomor_tagihan' => ['required', 'string', 'max:100', Rule::unique('tagihan_lolo_batam_v2')->ignore($tagihan?->id)],
             'tanggal_tagihan' => 'required|date',
             'vendor' => 'required|string|max:255',
-            'kapal' => 'nullable|string|max:255', 'voyage' => 'nullable|string|max:255',
             'keterangan' => 'nullable|string|max:10000',
             'items' => 'required|array|min:1|max:100',
             'items.*.nomor_kontainer' => 'required|string|max:100',

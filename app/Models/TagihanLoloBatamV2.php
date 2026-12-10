@@ -9,7 +9,7 @@ class TagihanLoloBatamV2 extends Model
 {
     protected $table = 'tagihan_lolo_batam_v2';
 
-    protected $fillable = ['nomor_tagihan', 'tanggal_tagihan', 'vendor', 'kapal', 'voyage', 'keterangan', 'total_tagihan', 'created_by', 'updated_by'];
+    protected $fillable = ['nomor_tagihan', 'tanggal_tagihan', 'vendor', 'keterangan', 'total_tagihan', 'created_by', 'updated_by'];
 
     protected $casts = ['tanggal_tagihan' => 'date', 'total_tagihan' => 'decimal:2'];
 
