@@ -150,6 +150,20 @@ class KasTruckController extends Controller
             $rincianAkunPranotaObMap = [];
             $rincianAkunPalMap = [];
             $arahPembayaranPalMap = [];
+            $rincianUtangKaryawanMap = [];
+
+            if (Schema::hasTable('riwayat_utang_karyawans')) {
+                $utangIds = $transactions->where('jenis_transaksi', 'Transaksi Utang Karyawan')
+                    ->pluck('nomor_referensi')->filter(fn ($ref) => preg_match('/^UTG-\d+$/', (string) $ref))
+                    ->map(fn ($ref) => (int) substr($ref, 4));
+                foreach (DB::table('riwayat_utang_karyawans')->whereIn('id', $utangIds)->get() as $history) {
+                    $rincianUtangKaryawanMap['UTG-'.str_pad((string) $history->id, 6, '0', STR_PAD_LEFT)] = array_map(fn ($detail) => [
+                        'nama_akun' => $detail['nama_akun'], 'nomor_akun' => $detail['nomor_akun'],
+                        'nominal' => $detail['nominal'], 'memo' => $detail['memo'] ?? null,
+                        'debit_kredit' => $history->tipe === 'pengurangan' ? 'kredit' : 'debit',
+                    ], json_decode($history->rincian_coa ?? '[]', true) ?: []);
+                }
+            }
 
             if (! empty($referensiList)) {
                 // Tabel yang menggunakan kolom 'nomor' sebagai primary key referensi
@@ -498,6 +512,8 @@ class KasTruckController extends Controller
                         'nominal' => max((float) $t->debit, (float) $t->kredit),
                         'memo' => $t->memo,
                     ]];
+                } elseif ($t->jenis_transaksi === 'Transaksi Utang Karyawan' && ! empty($rincianUtangKaryawanMap[$t->nomor_referensi])) {
+                    $t->rincian_akun_pembayaran = $rincianUtangKaryawanMap[$t->nomor_referensi];
                 } elseif ($t->jenis_transaksi === 'Pembayaran Aktivitas Lain' && ! empty($rincianAkunPalMap[$t->nomor_referensi])) {
                     $arahPembayaran = $arahPembayaranPalMap[$t->nomor_referensi] ?? null;
                     $t->rincian_akun_pembayaran = array_map(function ($detail) use ($akunModels, $arahPembayaran) {

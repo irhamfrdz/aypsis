@@ -6,6 +6,7 @@ use App\Models\Karyawan;
 use App\Models\Coa;
 use App\Models\RiwayatUtangKaryawan;
 use App\Models\SaldoUtangKaryawan;
+use App\Services\CoaTransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -62,7 +63,7 @@ class SaldoUtangSupirController extends Controller
             'no_rekening_karyawan' => 'nullable|required_with:nama_bank_karyawan|string|max:100',
             'bank_coa_id' => ['required', 'integer', \Illuminate\Validation\Rule::exists('akun_coa', 'id')->where(fn ($q) => $q->where(fn ($bank) => $bank->where('tipe_akun', 'like', '%kas%')->orWhere('tipe_akun', 'like', '%bank%')))],
             'rincian_coa' => 'required|array|min:1|max:100',
-            'rincian_coa.*.coa_id' => 'required|integer|exists:akun_coa,id',
+            'rincian_coa.*.coa_id' => ['required', 'integer', 'exists:akun_coa,id', 'different:bank_coa_id'],
             'rincian_coa.*.nominal' => 'required|numeric|decimal:0,2|min:0.01|max:9999999999999.99',
             'rincian_coa.*.memo' => 'nullable|string|max:1000',
         ]);
@@ -75,7 +76,8 @@ class SaldoUtangSupirController extends Controller
 
         DB::beginTransaction();
         try {
-            $accounts = Coa::whereIn('id', collect($request->rincian_coa)->pluck('coa_id'))->get()->keyBy('id');
+            $accounts = Coa::whereIn('id', collect($request->rincian_coa)->pluck('coa_id')->push($request->bank_coa_id))
+                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $rincianCoa = collect($request->rincian_coa)->map(function ($row) use ($accounts) {
                 $account = $accounts->get($row['coa_id']);
 
@@ -93,7 +95,7 @@ class SaldoUtangSupirController extends Controller
                 $saldoUtang->decrement('saldo', $grandTotal);
             }
 
-            RiwayatUtangKaryawan::create([
+            $riwayat = RiwayatUtangKaryawan::create([
                 'karyawan_id' => $request->karyawan_id,
                 'tanggal' => $request->tanggal,
                 'tipe' => $request->tipe,
@@ -106,6 +108,32 @@ class SaldoUtangSupirController extends Controller
                 'no_rekening_karyawan' => $request->no_rekening_karyawan,
                 'rincian_coa' => $rincianCoa,
             ]);
+
+            $bank = $accounts->get($riwayat->bank_coa_id);
+            $journal = app(CoaTransactionService::class);
+            $cashIn = $riwayat->tipe === 'pengurangan';
+            $reference = 'UTG-'.str_pad((string) $riwayat->id, 6, '0', STR_PAD_LEFT);
+            $description = ($cashIn ? 'Pembayaran Utang Karyawan' : 'Utang Baru Karyawan')
+                .' - '.Karyawan::findOrFail($riwayat->karyawan_id)->nama_lengkap.' | '.$riwayat->referensi;
+            $entry = $journal->recordTransaction(
+                $bank->nama_akun, $cashIn ? $grandTotal : 0, $cashIn ? 0 : $grandTotal,
+                $riwayat->tanggal->toDateString(), $reference, 'Transaksi Utang Karyawan', $description, $bank->id
+            );
+            if (! $entry) {
+                throw new \RuntimeException('Jurnal bank/kas gagal dicatat.');
+            }
+            $entry->update(['nomor_accurate' => $riwayat->nomor_accurate, 'memo' => $riwayat->keterangan]);
+            foreach ($rincianCoa as $detail) {
+                $account = $accounts->get($detail['coa_id']);
+                $entry = $journal->recordTransaction(
+                    $account->nama_akun, $cashIn ? 0 : $detail['nominal'], $cashIn ? $detail['nominal'] : 0,
+                    $riwayat->tanggal->toDateString(), $reference, 'Transaksi Utang Karyawan', $description, $account->id
+                );
+                if (! $entry) {
+                    throw new \RuntimeException('Jurnal akun lawan gagal dicatat.');
+                }
+                $entry->update(['nomor_accurate' => $riwayat->nomor_accurate, 'akun_coa_id' => $bank->id, 'memo' => $detail['memo']]);
+            }
 
             DB::commit();
 

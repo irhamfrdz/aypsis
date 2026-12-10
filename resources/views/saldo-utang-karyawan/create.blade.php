@@ -97,8 +97,8 @@
                 <div>
                     <label for="tipe" class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Tipe Transaksi</label>
                     <select name="tipe" id="tipe" class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('tipe') border-rose-300 @enderror">
-                        <option value="penambahan" {{ old('tipe') == 'penambahan' ? 'selected' : '' }}>Penambahan (Pinjaman Baru / Kasbon)</option>
-                        <option value="pengurangan" {{ old('tipe') == 'pengurangan' ? 'selected' : '' }}>Pengurangan (Pembayaran Manual / Pemotongan)</option>
+                        <option value="pengurangan" {{ old('tipe', 'penambahan') == 'pengurangan' ? 'selected' : '' }}>Debit (Pembayaran Utang Karyawan)</option>
+                        <option value="penambahan" {{ old('tipe', 'penambahan') == 'penambahan' ? 'selected' : '' }}>Kredit (Utang Baru Karyawan)</option>
                     </select>
                     @error('tipe')
                         <span class="text-rose-500 text-[10px] font-bold mt-1 block">{{ $message }}</span>

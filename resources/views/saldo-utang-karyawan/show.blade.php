@@ -64,11 +64,11 @@
                             <td class="px-6 py-4">
                                 @if($item->tipe === 'penambahan')
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-100 uppercase tracking-wider">
-                                        Pinjaman / Kasbon
+                                        Kredit (Utang Baru Karyawan)
                                     </span>
                                 @else
                                     <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-100 uppercase tracking-wider">
-                                        Pembayaran / Potongan
+                                        Debit (Pembayaran Utang Karyawan)
                                     </span>
                                 @endif
                             </td>

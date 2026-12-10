@@ -32,6 +32,34 @@ class SaldoUtangCoaTest extends TestCase
             $table->string('nomor_akun');
             $table->string('nama_akun');
             $table->string('tipe_akun');
+            $table->decimal('saldo', 15, 2)->default(0);
+            $table->timestamps();
+        });
+        Schema::create('coa_transactions', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('coa_id');
+            $table->date('tanggal_transaksi');
+            $table->string('nomor_referensi');
+            $table->string('nomor_accurate')->nullable();
+            $table->unsignedBigInteger('akun_coa_id')->nullable();
+            $table->text('memo')->nullable();
+            $table->string('jenis_transaksi');
+            $table->text('keterangan')->nullable();
+            foreach (['debit', 'kredit', 'saldo'] as $column) {
+                $table->decimal($column, 15, 2)->default(0);
+            }
+            $table->unsignedBigInteger('created_by')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('audit_logs', function (Blueprint $table) {
+            $table->id();
+            foreach (['user_id', 'auditable_id'] as $column) {
+                $table->unsignedBigInteger($column)->nullable();
+            }
+            foreach (['user_name', 'auditable_type', 'action', 'module', 'description', 'old_values', 'new_values', 'ip_address', 'user_agent', 'url'] as $column) {
+                $table->text($column)->nullable();
+            }
+            $table->timestamps();
         });
         (require database_path('migrations/2026_06_27_090052_create_saldo_utang_supirs_tables.php'))->up();
         Schema::rename('saldo_utang_supirs', 'saldo_utang_karyawans');
@@ -41,7 +69,7 @@ class SaldoUtangCoaTest extends TestCase
         (require database_path('migrations/2026_12_10_000004_add_nomor_accurate_to_riwayat_utang_karyawans.php'))->up();
         DB::table('karyawans')->insert(['id' => 1, 'nama_lengkap' => 'Karyawan Uji', 'nik' => '001', 'nama_bank' => 'Bank Master', 'akun_bank' => '00012345']);
         DB::table('akun_coa')->insert([
-            ['id' => 1, 'nomor_akun' => '1001', 'nama_akun' => 'Bank Uji', 'tipe_akun' => 'Kas/Bank'],
+            ['id' => 1, 'nomor_akun' => '1102.017', 'nama_akun' => 'Bank Uji', 'tipe_akun' => 'Kas/Bank'],
             ['id' => 2, 'nomor_akun' => '1101', 'nama_akun' => 'Piutang Karyawan', 'tipe_akun' => 'Aset'],
             ['id' => 3, 'nomor_akun' => '1102', 'nama_akun' => 'Piutang Lain', 'tipe_akun' => 'Aset'],
         ]);
@@ -158,5 +186,74 @@ class SaldoUtangCoaTest extends TestCase
         $this->assertSame(1, $data['karyawans']->first()->id);
         $data = $controller->index(Request::create('/', 'GET', ['search' => 'NONEXISTENT']))->getData();
         $this->assertSame(0, $data['karyawans']->total());
+    }
+
+    public function test_bank_journal_and_kas_batam_report_follow_debt_direction(): void
+    {
+        Schema::create('pembayaran_aktivitas_lains', function (Blueprint $table) {
+            $table->id();
+            $table->string('nomor');
+            $table->unsignedBigInteger('akun_bank_id')->nullable();
+            $table->decimal('grand_total', 15, 2)->default(0);
+            $table->decimal('pph_nominal', 15, 2)->default(0);
+            $table->softDeletes();
+        });
+        $controller = new SaldoUtangSupirController;
+        foreach (['penambahan', 'pengurangan'] as $type) {
+            $data = $this->payload();
+            $data['tipe'] = $type;
+            $controller->store(Request::create('/', 'POST', $data));
+            $this->assertFalse(session()->has('error'), (string) session('error'));
+            $entry = RiwayatUtangKaryawan::latest('id')->firstOrFail();
+            $ref = 'UTG-'.str_pad((string) $entry->id, 6, '0', STR_PAD_LEFT);
+            $this->assertDatabaseHas('coa_transactions', [
+                'coa_id' => 1, 'nomor_referensi' => $ref, 'nomor_accurate' => 'ACC-UTG-001',
+                'debit' => $type === 'pengurangan' ? 150000 : 0,
+                'kredit' => $type === 'penambahan' ? 150000 : 0,
+            ]);
+            $journals = DB::table('coa_transactions')->where('nomor_referensi', $ref)->get();
+            $this->assertCount(3, $journals);
+            $this->assertEquals($journals->sum('debit'), $journals->sum('kredit'));
+        }
+        $this->assertEquals(0, \App\Models\Coa::find(1)->saldo);
+        $report = app(\App\Http\Controllers\Report\KasBatamController::class)->view(Request::create('/kas-batam/view'))->getData();
+        $this->assertCount(2, $report['transactions']);
+        $this->assertSame(['Piutang Karyawan', 'Piutang Lain'], array_column($report['transactions']->first()->rincian_akun_pembayaran, 'nama_akun'));
+        $this->assertSame('Memo pertama', $report['transactions']->first()->rincian_akun_pembayaran[0]['memo']);
+    }
+
+    public function test_bank_cannot_be_its_own_counter_account(): void
+    {
+        $data = $this->payload();
+        $data['rincian_coa'] = [['coa_id' => 1, 'nominal' => 100]];
+        $this->expectException(ValidationException::class);
+        (new SaldoUtangSupirController)->store(Request::create('/', 'POST', $data));
+    }
+
+    public function test_journal_uses_selected_bank_instead_of_default_kas_batam(): void
+    {
+        DB::table('akun_coa')->insert(['id' => 4, 'nomor_akun' => '1102.018', 'nama_akun' => 'Bank Lain', 'tipe_akun' => 'Kas/Bank']);
+        $data = $this->payload();
+        $data['bank_coa_id'] = 4;
+        (new SaldoUtangSupirController)->store(Request::create('/', 'POST', $data));
+        $this->assertFalse(session()->has('error'), (string) session('error'));
+        $this->assertDatabaseHas('coa_transactions', ['coa_id' => 4, 'debit' => 0, 'kredit' => 150000]);
+        $this->assertSame(0, DB::table('coa_transactions')->where('coa_id', 1)->count());
+        $this->assertEquals(-150000, \App\Models\Coa::find(4)->saldo);
+        $this->assertEquals(0, \App\Models\Coa::find(1)->saldo);
+    }
+
+    public function test_failed_journal_rolls_back_employee_and_bank_balances(): void
+    {
+        $journal = \Mockery::mock(\App\Services\CoaTransactionService::class)->makePartial();
+        $journal->shouldReceive('recordTransaction')->once()->passthru();
+        $journal->shouldReceive('recordTransaction')->once()->andReturnNull();
+        $this->app->instance(\App\Services\CoaTransactionService::class, $journal);
+        (new SaldoUtangSupirController)->store(Request::create('/', 'POST', $this->payload()));
+        $this->assertTrue(session()->has('error'));
+        $this->assertDatabaseCount('riwayat_utang_karyawans', 0);
+        $this->assertDatabaseCount('saldo_utang_karyawans', 0);
+        $this->assertDatabaseCount('coa_transactions', 0);
+        $this->assertEquals(0, \App\Models\Coa::find(1)->saldo);
     }
 }

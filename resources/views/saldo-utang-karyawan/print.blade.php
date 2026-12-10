@@ -39,7 +39,7 @@
     <main class="sheet">
         <header>
             <div><div class="brand">AYPSIS</div><strong>PT. Alexindo YakinPrima Shipping</strong><div class="muted">Administrasi Utang Karyawan</div></div>
-            <div class="document"><h1>Pranota Utang Karyawan</h1><strong>UTG-{{ str_pad($item->id, 6, '0', STR_PAD_LEFT) }}</strong><div class="muted">{{ $item->tipe === 'penambahan' ? 'Pinjaman / Kasbon' : 'Pembayaran / Potongan' }}</div></div>
+            <div class="document"><h1>Pranota Utang Karyawan</h1><strong>UTG-{{ str_pad($item->id, 6, '0', STR_PAD_LEFT) }}</strong><div class="muted">{{ $item->tipe === 'penambahan' ? 'Kredit (Utang Baru Karyawan)' : 'Debit (Pembayaran Utang Karyawan)' }}</div></div>
         </header>
         <div class="meta">
             <div><span class="label">Nama Karyawan</span><div class="value">{{ $karyawan->nama_lengkap }}</div></div>
