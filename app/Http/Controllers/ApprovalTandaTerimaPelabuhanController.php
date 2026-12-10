@@ -4,8 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Models\Gudang;
 use App\Models\HistoryKontainer;
-use App\Models\Kontainer;
-use App\Models\StockKontainer;
 use App\Models\TandaTerima;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +48,10 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
             fn (Gudang $gudang) => strcasecmp(trim($gudang->nama_gudang), 'CY SUNKEL') === 0
         )?->id;
 
+        $approvalWarehouses = HistoryKontainer::whereIn('keterangan', $tandaTerimas->map(fn ($receipt) => 'Masuk via Tanda Terima: '.$receipt->no_surat_jalan))
+            ->orderBy('id')->get()->keyBy('keterangan');
         foreach ($tandaTerimas as $tandaTerima) {
+            $tandaTerima->approval_gudang_id = $approvalWarehouses->get('Masuk via Tanda Terima: '.$tandaTerima->no_surat_jalan)?->gudang_id;
             $details = $tandaTerima->dimensi_details ?: $tandaTerima->dimensi_items ?: [];
             if ($details === []) {
                 $details = array_map(fn ($name) => ['nama_barang' => $name], $tandaTerima->nama_barang ?: []);
@@ -160,72 +161,11 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
             }
 
             if (! empty($validated['gudang_id'])) {
-                $tanggalGudang = $tandaTerima->tanggal_gudang_tujuan?->toDateString() ?: $validated['tanggal'];
-                $this->updateGudangTujuan($tandaTerima, (int) $validated['gudang_id'], $tanggalGudang, $request->user()->id);
+                app(\App\Services\ApprovalPelabuhanHistoryService::class)->sync($tandaTerima, (int) $validated['gudang_id'], $validated['tanggal'], $request->user()->id);
             }
         });
 
         return redirect()->route('approval-tanda-terima-pelabuhan.index', $request->only('status', 'search'))
             ->with('success', 'Tanda terima pelabuhan berhasil disetujui.');
-    }
-
-    private function nomorKontainers(TandaTerima $tandaTerima): array
-    {
-        $nomor = $tandaTerima->no_kontainer ?: $tandaTerima->suratJalan?->no_kontainer;
-
-        return array_values(array_unique(array_filter(array_map('trim', explode(',', (string) $nomor)))));
-    }
-
-    private function updateGudangTujuan(TandaTerima $tandaTerima, int $gudangId, string $tanggal, int $userId): void
-    {
-        $nomorKontainers = $this->nomorKontainers($tandaTerima);
-        if ($nomorKontainers === []) {
-            return;
-        }
-
-        $logged = [];
-        $getAsalGudang = function (string $nomor, ?int $gudangSaatIni): ?int {
-            return $gudangSaatIni ?? HistoryKontainer::where('nomor_kontainer', $nomor)
-                ->whereNotNull('gudang_id')
-                ->latest('id')
-                ->value('gudang_id');
-        };
-        $logMasuk = function (string $nomor, string $tipe, ?int $asalGudangId) use ($tandaTerima, $gudangId, $tanggal, $userId): void {
-            HistoryKontainer::create([
-                'nomor_kontainer' => $nomor,
-                'tipe_kontainer' => $tipe,
-                'jenis_kegiatan' => 'Masuk',
-                'tanggal_kegiatan' => $tanggal,
-                'asal_gudang_id' => $asalGudangId,
-                'gudang_id' => $gudangId,
-                'keterangan' => 'Masuk via Tanda Terima: '.$tandaTerima->no_surat_jalan,
-                'created_by' => $userId,
-            ]);
-        };
-
-        foreach (Kontainer::whereIn('nomor_seri_gabungan', $nomorKontainers)->where('status', '!=', 'inactive')->lockForUpdate()->get() as $kontainer) {
-            $nomor = $kontainer->nomor_seri_gabungan;
-            $logged[$nomor] = true;
-            if ((int) $kontainer->gudangs_id === $gudangId) {
-                continue;
-            }
-
-            $asalGudangId = $getAsalGudang($nomor, $kontainer->gudangs_id);
-            $kontainer->update(['gudangs_id' => $gudangId]);
-            $logMasuk($nomor, $kontainer->tipe_kontainer ?? 'kontainer', $asalGudangId);
-        }
-
-        foreach (StockKontainer::whereIn('nomor_seri_gabungan', $nomorKontainers)->lockForUpdate()->get() as $stockKontainer) {
-            $nomor = $stockKontainer->nomor_seri_gabungan;
-            if ((int) $stockKontainer->gudangs_id === $gudangId) {
-                continue;
-            }
-
-            $asalGudangId = $getAsalGudang($nomor, $stockKontainer->gudangs_id);
-            $stockKontainer->update(['gudangs_id' => $gudangId]);
-            if (! isset($logged[$nomor])) {
-                $logMasuk($nomor, $stockKontainer->tipe_kontainer ?? 'stock', $asalGudangId);
-            }
-        }
     }
 }

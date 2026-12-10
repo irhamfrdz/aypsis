@@ -66,6 +66,7 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
             $table->string('no_surat_jalan');
             $table->date('tanggal')->nullable();
             $table->date('tanggal_checkpoint_supir')->nullable();
+            $table->date('tanggal_gudang_tujuan')->nullable();
             $table->string('no_kontainer')->nullable();
             $table->boolean('lembur')->nullable();
             $table->boolean('nginap')->nullable();
@@ -264,6 +265,49 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
         );
 
         $this->assertSame(['SJ-APPROVED'], $approvedView->getData()['tandaTerimas']->pluck('no_surat_jalan')->all());
+    }
+
+    public function test_same_warehouse_still_records_receipt_and_reapproval_updates_one_history(): void
+    {
+        $warehouseId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'CY SUNKEL', 'status' => 'aktif']);
+        DB::table('kontainers')->insert(['nomor_seri_gabungan' => 'PONU0942390', 'gudangs_id' => $warehouseId, 'status' => 'active']);
+        $id = DB::table('tanda_terimas')->insertGetId(['no_surat_jalan' => 'JB10036953', 'no_kontainer' => 'PONU0942390', 'tanggal_gudang_tujuan' => '2026-12-07']);
+        $controller = new ApprovalTandaTerimaPelabuhanController;
+        foreach (['2026-12-08', '2026-12-08', '2026-12-09'] as $date) {
+            $request = Request::create('/', 'PATCH', ['tanggal' => $date, 'tanggal_checkpoint_supir' => $date, 'tidak_lembur_nginap' => 1, 'gudang_id' => $warehouseId]);
+            $request->setUserResolver(fn () => (object) ['id' => 7]);
+            $controller->approve($request, TandaTerima::findOrFail($id));
+            $this->assertDatabaseCount('history_kontainers', 1);
+            $this->assertDatabaseHas('history_kontainers', ['nomor_kontainer' => 'PONU0942390', 'gudang_id' => $warehouseId]);
+            $this->assertSame($date, \App\Models\HistoryKontainer::firstOrFail()->tanggal_kegiatan->toDateString());
+        }
+        $list = $controller->index(Request::create('/', 'GET', ['status' => 'approved']))->getData();
+        $this->assertSame($warehouseId, $list['tandaTerimas']->first()->approval_gudang_id);
+    }
+
+    public function test_backdated_approval_does_not_overwrite_a_later_location_and_edit_resynchronizes_both_masters(): void
+    {
+        $sunkel = DB::table('gudangs')->insertGetId(['nama_gudang' => 'CY SUNKEL', 'status' => 'aktif']);
+        $later = DB::table('gudangs')->insertGetId(['nama_gudang' => 'Gudang Bayangan', 'status' => 'aktif']);
+        foreach (['kontainers', 'stock_kontainers'] as $table) {
+            DB::table($table)->insert(['nomor_seri_gabungan' => 'PONU0942390', 'gudangs_id' => $later, 'status' => 'active']);
+        }
+        DB::table('history_kontainers')->insert(['nomor_kontainer' => 'PONU0942390', 'jenis_kegiatan' => 'Masuk', 'tanggal_kegiatan' => '2026-12-10', 'gudang_id' => $later]);
+        $id = DB::table('tanda_terimas')->insertGetId(['no_surat_jalan' => 'JB10036953', 'no_kontainer' => 'PONU0942390']);
+        $service = app(\App\Services\ApprovalPelabuhanHistoryService::class);
+        $service->sync(TandaTerima::findOrFail($id), $sunkel, '2026-12-08', 7);
+        foreach (['kontainers', 'stock_kontainers'] as $table) {
+            $this->assertDatabaseHas($table, ['nomor_seri_gabungan' => 'PONU0942390', 'gudangs_id' => $later]);
+        }
+        $service->sync(TandaTerima::findOrFail($id), $sunkel, '2026-12-11', 7);
+        foreach (['kontainers', 'stock_kontainers'] as $table) {
+            $this->assertDatabaseHas($table, ['nomor_seri_gabungan' => 'PONU0942390', 'gudangs_id' => $sunkel]);
+        }
+        $this->assertDatabaseCount('history_kontainers', 2);
+        $service->sync(TandaTerima::findOrFail($id), $sunkel, '2026-12-08', 7);
+        foreach (['kontainers', 'stock_kontainers'] as $table) {
+            $this->assertDatabaseHas($table, ['nomor_seri_gabungan' => 'PONU0942390', 'gudangs_id' => $later]);
+        }
     }
 
     public function test_existing_receipts_with_both_dates_are_marked_approved(): void

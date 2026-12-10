@@ -82,7 +82,7 @@
                                         data-lembur="{{ ($tandaTerima->approval_pelabuhan_status === 'pending' ? $tandaTerima->suratJalan?->lembur : $tandaTerima->lembur) ? '1' : '0' }}"
                                         data-nginap="{{ ($tandaTerima->approval_pelabuhan_status === 'pending' ? $tandaTerima->suratJalan?->nginap : $tandaTerima->nginap) ? '1' : '0' }}"
                                         data-tidak-lembur-nginap="{{ ($tandaTerima->approval_pelabuhan_status === 'pending' ? $tandaTerima->suratJalan?->tidak_lembur_nginap : $tandaTerima->tidak_lembur_nginap) ? '1' : '0' }}"
-                                        data-gudang-id="{{ $defaultGudangTujuanId }}"
+                                        data-gudang-id="{{ $tandaTerima->approval_gudang_id ?? $defaultGudangTujuanId }}"
                                         data-requires-gudang="{{ strtolower((string) ($tandaTerima->suratJalan?->tipe_kontainer ?? $tandaTerima->tipe_kontainer)) === 'cargo' ? '0' : '1' }}"
                                         data-approved="{{ $tandaTerima->approval_pelabuhan_status === 'approved' ? '1' : '0' }}">{{ $tandaTerima->approval_pelabuhan_status === 'approved' ? 'Ubah persetujuan' : 'Setujui' }}</button>
                                 @else
