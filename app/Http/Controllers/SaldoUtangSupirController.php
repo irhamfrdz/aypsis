@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Karyawan;
 use App\Models\Coa;
+use App\Models\CoaTransaction;
 use App\Models\RiwayatUtangKaryawan;
 use App\Models\SaldoUtangKaryawan;
 use App\Services\CoaTransactionService;
@@ -52,6 +53,29 @@ class SaldoUtangSupirController extends Controller
      */
     public function store(Request $request)
     {
+        return $this->saveTransaction($request);
+    }
+
+    public function editTransaction(Karyawan $karyawan, $transaksi)
+    {
+        $item = RiwayatUtangKaryawan::where('karyawan_id', $karyawan->id)->findOrFail($transaksi);
+        $data = $this->create()->getData();
+        $data['karyawans'] = collect([$karyawan]);
+        $data['transaksi'] = $item;
+
+        return view('saldo-utang-karyawan.create', $data);
+    }
+
+    public function updateTransaction(Request $request, Karyawan $karyawan, $transaksi)
+    {
+        $item = RiwayatUtangKaryawan::where('karyawan_id', $karyawan->id)->findOrFail($transaksi);
+        $request->validate(['karyawan_id' => ['required', \Illuminate\Validation\Rule::in([$karyawan->id])]]);
+
+        return $this->saveTransaction($request, $item);
+    }
+
+    private function saveTransaction(Request $request, ?RiwayatUtangKaryawan $existing = null)
+    {
         $request->validate([
             'karyawan_id' => 'required|exists:karyawans,id',
             'tanggal' => 'required|date',
@@ -76,8 +100,24 @@ class SaldoUtangSupirController extends Controller
 
         DB::beginTransaction();
         try {
-            $accounts = Coa::whereIn('id', collect($request->rincian_coa)->pluck('coa_id')->push($request->bank_coa_id))
+            Karyawan::whereKey($request->karyawan_id)->lockForUpdate()->firstOrFail();
+            $oldJournals = collect();
+            if ($existing) {
+                $existing = RiwayatUtangKaryawan::whereKey($existing->id)->lockForUpdate()->firstOrFail();
+                $oldJournals = CoaTransaction::where('nomor_referensi', 'UTG-'.str_pad((string) $existing->id, 6, '0', STR_PAD_LEFT))
+                    ->where('jenis_transaksi', 'Transaksi Utang Karyawan')->orderBy('id')->lockForUpdate()->get();
+            }
+            $accounts = Coa::whereIn('id', collect($request->rincian_coa)->pluck('coa_id')->push($request->bank_coa_id)->merge($oldJournals->pluck('coa_id')))
                 ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            foreach ($oldJournals as $oldJournal) {
+                $account = $accounts->get($oldJournal->coa_id);
+                if (! $account) {
+                    throw new \RuntimeException('Akun jurnal lama tidak ditemukan.');
+                }
+                $account->saldo = ((int) round((float) $account->saldo * 100) - (int) round((float) $oldJournal->debit * 100) + (int) round((float) $oldJournal->kredit * 100)) / 100;
+                $account->save();
+                $oldJournal->delete();
+            }
             $rincianCoa = collect($request->rincian_coa)->map(function ($row) use ($accounts) {
                 $account = $accounts->get($row['coa_id']);
 
@@ -89,13 +129,19 @@ class SaldoUtangSupirController extends Controller
                 ['saldo' => 0.00]
             );
 
+            if ($existing) {
+                $oldAmount = $existing->tipe === 'penambahan' ? (float) $existing->nominal : -(float) $existing->nominal;
+                $saldoUtang->decrement('saldo', $oldAmount);
+            }
+
             if ($request->tipe === 'penambahan') {
                 $saldoUtang->increment('saldo', $grandTotal);
             } else {
                 $saldoUtang->decrement('saldo', $grandTotal);
             }
 
-            $riwayat = RiwayatUtangKaryawan::create([
+            $riwayat = $existing ?? new RiwayatUtangKaryawan;
+            $riwayat->fill([
                 'karyawan_id' => $request->karyawan_id,
                 'tanggal' => $request->tanggal,
                 'tipe' => $request->tipe,
@@ -108,6 +154,7 @@ class SaldoUtangSupirController extends Controller
                 'no_rekening_karyawan' => $request->no_rekening_karyawan,
                 'rincian_coa' => $rincianCoa,
             ]);
+            $riwayat->save();
 
             $bank = $accounts->get($riwayat->bank_coa_id);
             $journal = app(CoaTransactionService::class);
@@ -137,8 +184,10 @@ class SaldoUtangSupirController extends Controller
 
             DB::commit();
 
-            return redirect()->route('saldo-utang-karyawan.index')
-                ->with('success', 'Transaksi utang karyawan berhasil disimpan.');
+            return ($existing
+                ? redirect()->route('saldo-utang-karyawan.show', $riwayat->karyawan_id)
+                : redirect()->route('saldo-utang-karyawan.index'))
+                ->with('success', 'Transaksi utang karyawan berhasil '.($existing ? 'diperbarui.' : 'disimpan.'));
         } catch (\Exception $e) {
             DB::rollBack();
 

@@ -5134,6 +5134,10 @@ Route::middleware([
             ->middleware('can:pranota-uang-rit-view');
 
         // Saldo Utang Karyawan Management routes
+        Route::get('saldo-utang-karyawan/{karyawan}/transaksi/{transaksi}/edit', [\App\Http\Controllers\SaldoUtangSupirController::class, 'editTransaction'])
+            ->name('saldo-utang-karyawan.transaksi.edit')->middleware('can:saldo-utang-karyawan-create');
+        Route::put('saldo-utang-karyawan/{karyawan}/transaksi/{transaksi}', [\App\Http\Controllers\SaldoUtangSupirController::class, 'updateTransaction'])
+            ->name('saldo-utang-karyawan.transaksi.update')->middleware('can:saldo-utang-karyawan-create');
         Route::get('saldo-utang-karyawan/{karyawan}/transaksi/{transaksi}/print', [\App\Http\Controllers\SaldoUtangSupirController::class, 'print'])
             ->name('saldo-utang-karyawan.print');
         Route::get('saldo-utang-karyawan/import', [\App\Http\Controllers\SaldoUtangSupirController::class, 'showImportForm'])

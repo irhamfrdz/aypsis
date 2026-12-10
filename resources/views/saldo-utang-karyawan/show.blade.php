@@ -98,6 +98,9 @@
                                 @endforeach
                             </td>
                             <td class="px-6 py-4">
+                                @can('saldo-utang-karyawan-create')
+                                    <a href="{{ route('saldo-utang-karyawan.transaksi.edit', ['karyawan' => $karyawan->id, 'transaksi' => $item->id]) }}" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-amber-50 px-3 py-2 mb-2 text-xs font-semibold text-amber-700 hover:bg-amber-100" aria-label="Edit transaksi {{ $item->referensi }}"><i class="fas fa-pen" aria-hidden="true"></i>Edit</a>
+                                @endcan
                                 <a href="{{ route('saldo-utang-karyawan.print', ['karyawan' => $karyawan->id, 'transaksi' => $item->id]) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100" aria-label="Cetak pranota {{ $item->referensi }}">
                                     <i class="fas fa-print" aria-hidden="true"></i>Cetak Pranota
                                 </a>

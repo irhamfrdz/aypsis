@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Tambah Transaksi Utang Karyawan - AYPSIS')
+@section('title', (isset($transaksi) ? 'Edit' : 'Tambah').' Transaksi Utang Karyawan - AYPSIS')
 
 @push('styles')
 <style>
@@ -38,7 +38,7 @@
             <i class="fas fa-arrow-left text-xs"></i>
         </a>
         <div>
-            <h1 class="text-xl font-black text-gray-900 tracking-tight">Tambah Transaksi Utang</h1>
+            <h1 class="text-xl font-black text-gray-900 tracking-tight">{{ isset($transaksi) ? 'Edit' : 'Tambah' }} Transaksi Utang</h1>
             <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-0.5">Catat pinjaman baru atau pelunasan manual untuk karyawan</p>
         </div>
     </div>
@@ -60,8 +60,9 @@
         </div>
     @endif
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden p-8">
-        <form action="{{ route('saldo-utang-karyawan.store') }}" method="POST" class="account-picker">
+        <form action="{{ isset($transaksi) ? route('saldo-utang-karyawan.transaksi.update', ['karyawan' => $transaksi->karyawan_id, 'transaksi' => $transaksi->id]) : route('saldo-utang-karyawan.store') }}" method="POST" class="account-picker">
             @csrf
+            @isset($transaksi) @method('PUT') @endisset
             
             <div class="space-y-6">
                 <!-- Employee Selector -->
@@ -70,7 +71,7 @@
                     <select name="karyawan_id" id="karyawan_id" class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('karyawan_id') border-rose-300 @enderror">
                         <option value="">-- Pilih Karyawan --</option>
                         @foreach($karyawans as $karyawan)
-                            <option value="{{ $karyawan->id }}" data-nama-bank="{{ $karyawan->nama_bank ?? '' }}" data-no-rekening="{{ $karyawan->akun_bank ?? '' }}" {{ old('karyawan_id') == $karyawan->id ? 'selected' : '' }}>
+                            <option value="{{ $karyawan->id }}" data-nama-bank="{{ $karyawan->nama_bank ?? '' }}" data-no-rekening="{{ $karyawan->akun_bank ?? '' }}" {{ old('karyawan_id', $transaksi->karyawan_id ?? null) == $karyawan->id ? 'selected' : '' }}>
                                 {{ strtoupper($karyawan->nama_lengkap) }} ({{ $karyawan->nik ?? 'TANPA NIK' }})
                             </option>
                         @endforeach
@@ -86,7 +87,7 @@
                     <input type="date" 
                            name="tanggal" 
                            id="tanggal" 
-                           value="{{ old('tanggal', date('Y-m-d')) }}"
+                           value="{{ old('tanggal', isset($transaksi) ? $transaksi->tanggal->format('Y-m-d') : date('Y-m-d')) }}"
                            class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('tanggal') border-rose-300 @enderror">
                     @error('tanggal')
                         <span class="text-rose-500 text-[10px] font-bold mt-1 block">{{ $message }}</span>
@@ -97,8 +98,8 @@
                 <div>
                     <label for="tipe" class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Tipe Transaksi</label>
                     <select name="tipe" id="tipe" class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('tipe') border-rose-300 @enderror">
-                        <option value="pengurangan" {{ old('tipe', 'penambahan') == 'pengurangan' ? 'selected' : '' }}>Debit (Pembayaran Utang Karyawan)</option>
-                        <option value="penambahan" {{ old('tipe', 'penambahan') == 'penambahan' ? 'selected' : '' }}>Kredit (Utang Baru Karyawan)</option>
+                        <option value="pengurangan" {{ old('tipe', $transaksi->tipe ?? 'penambahan') == 'pengurangan' ? 'selected' : '' }}>Debit (Pembayaran Utang Karyawan)</option>
+                        <option value="penambahan" {{ old('tipe', $transaksi->tipe ?? 'penambahan') == 'penambahan' ? 'selected' : '' }}>Kredit (Utang Baru Karyawan)</option>
                     </select>
                     @error('tipe')
                         <span class="text-rose-500 text-[10px] font-bold mt-1 block">{{ $message }}</span>
@@ -129,7 +130,7 @@
                     <select id="bank_coa_id" name="bank_coa_id" required class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500">
                         <option value="">-- Pilih Akun Bank / Kas --</option>
                         @foreach($bankAccounts as $account)
-                            <option value="{{ $account->id }}" @selected(old('bank_coa_id') == $account->id)>{{ $account->nomor_akun }} — {{ $account->nama_akun }}</option>
+                            <option value="{{ $account->id }}" @selected(old('bank_coa_id', $transaksi->bank_coa_id ?? null) == $account->id)>{{ $account->nomor_akun }} — {{ $account->nama_akun }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -140,7 +141,7 @@
                         <button id="add-coa" type="button" class="rounded-xl bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition-colors duration-200"><i class="fas fa-plus mr-1" aria-hidden="true"></i>Tambah Akun</button>
                     </div>
                     <div id="coa-rows" class="space-y-3">
-                        @foreach(old('rincian_coa', [['coa_id' => '', 'memo' => '']]) as $index => $row)
+                        @foreach(old('rincian_coa', !empty($transaksi?->rincian_coa ?? []) ? $transaksi->rincian_coa : [['coa_id' => '', 'memo' => '']]) as $index => $row)
                             @include('saldo-utang-karyawan.partials.coa-row')
                         @endforeach
                     </div>
@@ -150,12 +151,12 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label for="nama_bank_karyawan" class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Nama Bank Karyawan</label>
-                        <input type="text" id="nama_bank_karyawan" name="nama_bank_karyawan" value="{{ old('nama_bank_karyawan') }}" maxlength="255" placeholder="Contoh: BCA, BRI, Mandiri" class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('nama_bank_karyawan') border-rose-300 @enderror">
+                        <input type="text" id="nama_bank_karyawan" name="nama_bank_karyawan" value="{{ old('nama_bank_karyawan', $transaksi->nama_bank_karyawan ?? null) }}" maxlength="255" placeholder="Contoh: BCA, BRI, Mandiri" class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('nama_bank_karyawan') border-rose-300 @enderror">
                         @error('nama_bank_karyawan')<span class="text-rose-500 text-[10px] font-bold mt-1 block">{{ $message }}</span>@enderror
                     </div>
                     <div>
                         <label for="no_rekening_karyawan" class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">No. Rekening Karyawan</label>
-                        <input type="text" inputmode="numeric" id="no_rekening_karyawan" name="no_rekening_karyawan" value="{{ old('no_rekening_karyawan') }}" maxlength="100" placeholder="Masukkan nomor rekening" class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('no_rekening_karyawan') border-rose-300 @enderror">
+                        <input type="text" inputmode="numeric" id="no_rekening_karyawan" name="no_rekening_karyawan" value="{{ old('no_rekening_karyawan', $transaksi->no_rekening_karyawan ?? null) }}" maxlength="100" placeholder="Masukkan nomor rekening" class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('no_rekening_karyawan') border-rose-300 @enderror">
                         @error('no_rekening_karyawan')<span class="text-rose-500 text-[10px] font-bold mt-1 block">{{ $message }}</span>@enderror
                     </div>
                 </div>
@@ -163,7 +164,7 @@
                 <!-- Reference -->
                 <div>
                     <label for="nomor_accurate" class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Nomor Accurate <span class="text-rose-500">*</span></label>
-                    <input type="text" name="nomor_accurate" id="nomor_accurate" value="{{ old('nomor_accurate') }}" required maxlength="255" placeholder="Masukkan nomor Accurate"
+                    <input type="text" name="nomor_accurate" id="nomor_accurate" value="{{ old('nomor_accurate', $transaksi->nomor_accurate ?? null) }}" required maxlength="255" placeholder="Masukkan nomor Accurate"
                            class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('nomor_accurate') border-rose-300 @enderror">
                     @error('nomor_accurate')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
                 </div>
@@ -172,7 +173,7 @@
                     <input type="text" 
                            name="referensi" 
                            id="referensi" 
-                           value="{{ old('referensi') }}"
+                           value="{{ old('referensi', $transaksi->referensi ?? null) }}"
                            placeholder="Contoh: Pinjaman Baru, Bayar Cash, dll."
                            class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('referensi') border-rose-300 @enderror">
                     @error('referensi')
@@ -187,7 +188,7 @@
                               id="keterangan" 
                               rows="3" 
                               placeholder="Catatan pelengkap transaksi..."
-                              class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500">{{ old('keterangan') }}</textarea>
+                              class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500">{{ old('keterangan', $transaksi->keterangan ?? null) }}</textarea>
                 </div>
             </div>
 
@@ -197,7 +198,7 @@
                     Batal
                 </a>
                 <button type="submit" class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-100 transition-all duration-200 text-xs uppercase tracking-wider">
-                    Simpan Transaksi
+                    {{ isset($transaksi) ? 'Simpan Perubahan' : 'Simpan Transaksi' }}
                 </button>
             </div>
         </form>
@@ -212,7 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('no_rekening_karyawan').value = selected?.dataset.noRekening || '';
     }
     // Preserve submitted bank details when the form returns after validation errors.
-    if (!@json(session()->hasOldInput('nama_bank_karyawan') || session()->hasOldInput('no_rekening_karyawan'))) fillEmployeeBank();
+    if (!@json(isset($transaksi) || session()->hasOldInput('nama_bank_karyawan') || session()->hasOldInput('no_rekening_karyawan'))) fillEmployeeBank();
     if (typeof jQuery !== 'undefined') {
         jQuery(employeeSelect).on('change.employeeBank', fillEmployeeBank);
     } else {

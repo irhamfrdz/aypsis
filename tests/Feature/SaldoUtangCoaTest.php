@@ -256,4 +256,82 @@ class SaldoUtangCoaTest extends TestCase
         $this->assertDatabaseCount('coa_transactions', 0);
         $this->assertEquals(0, \App\Models\Coa::find(1)->saldo);
     }
+
+    public function test_edit_replaces_journals_and_updates_debt_direction_and_selected_bank(): void
+    {
+        $controller = new SaldoUtangSupirController;
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $entry = RiwayatUtangKaryawan::firstOrFail();
+        $employee = \App\Models\Karyawan::findOrFail(1);
+        $edit = $controller->editTransaction($employee, $entry->id)->getData();
+        $edit['errors'] = new \Illuminate\Support\ViewErrorBag;
+        $source = str_replace("@extends('layouts.app')", '', file_get_contents(resource_path('views/saldo-utang-karyawan/create.blade.php')));
+        $html = Blade::render($source."\n@yield('content')", $edit);
+        foreach (['Simpan Perubahan', 'ACC-UTG-001', 'Memo pertama', 'BCA Karyawan', '0012345678', 'value="PUT"'] as $text) {
+            $this->assertStringContainsString($text, $html);
+        }
+        $unrelated = app(\App\Services\CoaTransactionService::class)->recordTransaction('Bank Uji', 777, 0, '2026-11-14', 'UTG-000001', 'Other Journal', 'Unrelated', 1);
+        DB::table('akun_coa')->insert(['id' => 4, 'nomor_akun' => '1102.018', 'nama_akun' => 'Bank Baru', 'tipe_akun' => 'Kas/Bank']);
+        $data = $this->payload();
+        $data['tipe'] = 'pengurangan';
+        $data['bank_coa_id'] = 4;
+        $data['nomor_accurate'] = 'ACC-EDIT';
+        $data['rincian_coa'] = [['coa_id' => 3, 'nominal' => 50000, 'memo' => 'Edited memo']];
+        for ($run = 0; $run < 2; $run++) {
+            $controller->updateTransaction(Request::create('/', 'PUT', $data), $employee, $entry->id);
+            $this->assertFalse(session()->has('error'), (string) session('error'));
+            $this->assertDatabaseCount('riwayat_utang_karyawans', 1);
+            $this->assertDatabaseCount('coa_transactions', 3);
+            $this->assertDatabaseHas('coa_transactions', ['id' => $unrelated->id, 'jenis_transaksi' => 'Other Journal']);
+            $this->assertSame('ACC-EDIT', $entry->fresh()->nomor_accurate);
+            $this->assertEquals(-50000, SaldoUtangKaryawan::firstOrFail()->saldo);
+            $this->assertEquals(777, \App\Models\Coa::find(1)->saldo);
+            $this->assertEquals(50000, \App\Models\Coa::find(4)->saldo);
+            $this->assertEquals(0, \App\Models\Coa::find(2)->saldo);
+            $this->assertEquals(-50000, \App\Models\Coa::find(3)->saldo);
+        }
+    }
+
+    public function test_failed_edit_restores_old_history_balances_and_journals(): void
+    {
+        $controller = new SaldoUtangSupirController;
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $entry = RiwayatUtangKaryawan::firstOrFail();
+        $originalIds = DB::table('coa_transactions')->orderBy('id')->pluck('id')->all();
+        $journal = \Mockery::mock(\App\Services\CoaTransactionService::class);
+        $journal->shouldReceive('recordTransaction')->once()->andReturnNull();
+        $this->app->instance(\App\Services\CoaTransactionService::class, $journal);
+        $data = $this->payload();
+        $data['rincian_coa'] = [['coa_id' => 2, 'nominal' => 100]];
+        $controller->updateTransaction(Request::create('/', 'PUT', $data), \App\Models\Karyawan::findOrFail(1), $entry->id);
+        $this->assertTrue(session()->has('error'));
+        $this->assertSame($originalIds, DB::table('coa_transactions')->orderBy('id')->pluck('id')->all());
+        $this->assertSame('150000.00', $entry->fresh()->nominal);
+        $this->assertEquals(150000, SaldoUtangKaryawan::firstOrFail()->saldo);
+        $this->assertEquals(-150000, \App\Models\Coa::find(1)->saldo);
+    }
+
+    public function test_legacy_transaction_without_journals_can_be_corrected(): void
+    {
+        $entry = RiwayatUtangKaryawan::create(['karyawan_id' => 1, 'tanggal' => '2026-11-14', 'tipe' => 'penambahan', 'nominal' => 3000000, 'referensi' => 'Pinjaman Lama']);
+        SaldoUtangKaryawan::create(['karyawan_id' => 1, 'saldo' => 3000000]);
+        (new SaldoUtangSupirController)->updateTransaction(Request::create('/', 'PUT', $this->payload()), \App\Models\Karyawan::findOrFail(1), $entry->id);
+        $this->assertFalse(session()->has('error'), (string) session('error'));
+        $this->assertEquals(150000, SaldoUtangKaryawan::firstOrFail()->saldo);
+        $this->assertEquals(-150000, \App\Models\Coa::find(1)->saldo);
+        $this->assertDatabaseCount('coa_transactions', 3);
+    }
+
+    public function test_edit_is_scoped_to_employee_and_routes_require_transaction_permission(): void
+    {
+        foreach (['edit', 'update'] as $action) {
+            $route = app('router')->getRoutes()->getByName('saldo-utang-karyawan.transaksi.'.$action);
+            $this->assertContains('can:saldo-utang-karyawan-create', $route->gatherMiddleware());
+        }
+        (new SaldoUtangSupirController)->store(Request::create('/', 'POST', $this->payload()));
+        $entry = RiwayatUtangKaryawan::firstOrFail();
+        $entry->update(['karyawan_id' => 2]);
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        (new SaldoUtangSupirController)->editTransaction(\App\Models\Karyawan::findOrFail(1), $entry->id);
+    }
 }
