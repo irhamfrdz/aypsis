@@ -17,6 +17,7 @@ class RiwayatUtangKaryawan extends Model
         'tipe',
         'nominal',
         'referensi',
+        'nomor_accurate',
         'keterangan',
         'bank_coa_id',
         'nama_bank_karyawan',

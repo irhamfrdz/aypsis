@@ -59,6 +59,7 @@
                             </td>
                             <td class="px-6 py-4 text-xs font-semibold text-gray-950">
                                 {{ $item->referensi }}
+                                <div class="mt-1 text-xs font-medium text-indigo-600">No. Accurate: {{ $item->nomor_accurate ?: '-' }}</div>
                             </td>
                             <td class="px-6 py-4">
                                 @if($item->tipe === 'penambahan')

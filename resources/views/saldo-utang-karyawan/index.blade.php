@@ -87,7 +87,7 @@
                 <input type="text" 
                        name="search" 
                        value="{{ request('search') }}"
-                       placeholder="Cari karyawan berdasarkan nama atau NIK..."
+                       placeholder="Cari nama, NIK, atau nomor Accurate..."
                        class="block w-full pl-9 pr-4 py-2.5 text-xs text-gray-900 placeholder-gray-400 bg-gray-50 border border-gray-200 rounded-xl focus:ring-indigo-500 focus:border-indigo-500 transition-all duration-200">
             </div>
             <div class="flex gap-2">

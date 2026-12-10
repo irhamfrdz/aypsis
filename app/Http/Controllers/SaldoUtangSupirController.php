@@ -24,7 +24,8 @@ class SaldoUtangSupirController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('nama_lengkap', 'like', "%{$search}%")
                     ->orWhere('nama_panggilan', 'like', "%{$search}%")
-                    ->orWhere('nik', 'like', "%{$search}%");
+                    ->orWhere('nik', 'like', "%{$search}%")
+                    ->orWhereHas('riwayatUtang', fn ($history) => $history->where('nomor_accurate', 'like', "%{$search}%"));
             });
         }
 
@@ -55,6 +56,7 @@ class SaldoUtangSupirController extends Controller
             'tanggal' => 'required|date',
             'tipe' => 'required|in:penambahan,pengurangan',
             'referensi' => 'required|string|max:255',
+            'nomor_accurate' => 'required|string|max:255',
             'keterangan' => 'nullable|string',
             'nama_bank_karyawan' => 'nullable|required_with:no_rekening_karyawan|string|max:255',
             'no_rekening_karyawan' => 'nullable|required_with:nama_bank_karyawan|string|max:100',
@@ -97,6 +99,7 @@ class SaldoUtangSupirController extends Controller
                 'tipe' => $request->tipe,
                 'nominal' => $grandTotal,
                 'referensi' => $request->referensi,
+                'nomor_accurate' => $request->nomor_accurate,
                 'keterangan' => $request->keterangan,
                 'bank_coa_id' => $request->bank_coa_id,
                 'nama_bank_karyawan' => $request->nama_bank_karyawan,

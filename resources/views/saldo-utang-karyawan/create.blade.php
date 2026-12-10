@@ -162,6 +162,12 @@
 
                 <!-- Reference -->
                 <div>
+                    <label for="nomor_accurate" class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Nomor Accurate <span class="text-rose-500">*</span></label>
+                    <input type="text" name="nomor_accurate" id="nomor_accurate" value="{{ old('nomor_accurate') }}" required maxlength="255" placeholder="Masukkan nomor Accurate"
+                           class="block w-full text-xs bg-gray-50 border border-gray-200 rounded-xl py-2.5 px-3 focus:ring-indigo-500 focus:border-indigo-500 @error('nomor_accurate') border-rose-300 @enderror">
+                    @error('nomor_accurate')<p class="mt-1 text-xs text-rose-600">{{ $message }}</p>@enderror
+                </div>
+                <div>
                     <label for="referensi" class="block text-[10px] font-black text-gray-400 uppercase tracking-widest mb-2">Referensi / Judul</label>
                     <input type="text" 
                            name="referensi" 
