@@ -19,6 +19,16 @@ class GajiSupirBatamTarikKosongRingTest extends TestCase
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
 
+        Schema::create('pranota_gaji_supir_batam_items', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('gaji_supir_batam_id');
+            $table->decimal('bpjs', 15, 2)->nullable();
+            $table->string('bpjs_nomor_pranota')->nullable();
+        });
+        $this->mock(\App\Services\SupirBatamBpjsService::class, function ($mock) {
+            $mock->shouldReceive('latestForEmployees')->andReturn([1 => ['amount' => 80000, 'number' => 'BPJS-TEST', 'detail_id' => 1]]);
+        });
+
         Schema::create('karyawans', function (Blueprint $table) {
             $table->id();
             $table->string('nama_panggilan');
@@ -106,6 +116,34 @@ class GajiSupirBatamTarikKosongRingTest extends TestCase
         }
     }
 
+    public function test_print_displays_latest_bpjs_reference_before_pranota(): void
+    {
+        $data = (new GajiSupirBatamController)->print(1)->getData();
+        $html = view('gaji-supir-batam.partials.bpjs', $data)->render();
+        $this->assertStringContainsString('BPJS-TEST', $html);
+        $this->assertStringContainsString('Rp 80.000,00', $html);
+        $this->assertStringContainsString('potongan diterapkan saat pembuatan pranota gaji', $html);
+    }
+
+    public function test_print_uses_saved_bpjs_instead_of_latest_reference(): void
+    {
+        DB::table('pranota_gaji_supir_batam_items')->insert([
+            'gaji_supir_batam_id' => 1, 'bpjs' => 45000, 'bpjs_nomor_pranota' => 'BPJS-SAVED',
+        ]);
+        $html = view('gaji-supir-batam.partials.bpjs', (new GajiSupirBatamController)->print(1)->getData())->render();
+        $this->assertStringContainsString('BPJS-SAVED', $html);
+        $this->assertStringContainsString('Rp 45.000,00', $html);
+        $this->assertStringNotContainsString('BPJS-TEST', $html);
+    }
+
+    public function test_print_marks_legacy_pranota_without_bpjs(): void
+    {
+        DB::table('pranota_gaji_supir_batam_items')->insert(['gaji_supir_batam_id' => 1]);
+        $html = view('gaji-supir-batam.partials.bpjs', (new GajiSupirBatamController)->print(1)->getData())->render();
+        $this->assertStringContainsString('Potongan BPJS belum diterapkan', $html);
+        $this->assertStringNotContainsString('Rp 80.000,00', $html);
+    }
+
     public function test_calculation_uses_the_same_ring_mapping(): void
     {
         $response = (new GajiSupirBatamController)->calculate(Request::create('/calculate', 'GET', [
@@ -130,7 +168,7 @@ class GajiSupirBatamTarikKosongRingTest extends TestCase
 
         $sheet = IOFactory::load($response->getFile()->getPathname())->getActiveSheet();
         $this->assertSame('TK-1', $sheet->getCell('C8')->getValue());
-        $this->assertSame('3', (string) $sheet->getCell('F8')->getValue());
+        $this->assertSame('3', (string) $sheet->getCell('M8')->getValue());
     }
 
     public function test_filtered_excel_download_contains_one_slip_sheet_per_matching_salary(): void

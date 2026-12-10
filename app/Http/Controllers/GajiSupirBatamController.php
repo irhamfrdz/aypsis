@@ -311,7 +311,16 @@ class GajiSupirBatamController extends Controller
 
     public function print($id)
     {
-        return view('gaji-supir-batam.print', $this->salarySlipData($id));
+        $data = $this->salarySlipData($id);
+        $item = $data['gaji']->pranotaItem;
+        $bpjs = $item
+            ? ['amount' => $item->bpjs, 'number' => $item->bpjs_nomor_pranota, 'saved' => true]
+            : array_merge(
+                app(\App\Services\SupirBatamBpjsService::class)->latestForEmployees(collect([$data['gaji']->karyawan]))[$data['gaji']->karyawan_id],
+                ['saved' => false]
+            );
+
+        return view('gaji-supir-batam.print', array_merge($data, compact('bpjs')));
     }
 
     public function export($id)

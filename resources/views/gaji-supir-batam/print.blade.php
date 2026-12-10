@@ -186,6 +186,8 @@
     </table>
     @endif
 
+    @include('gaji-supir-batam.partials.bpjs')
+
     <div style="font-weight: bold; margin-bottom: 5px;">Rincian Gaji :</div>
     <table class="rincian-table">
         <tr>
