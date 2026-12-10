@@ -147,4 +147,39 @@ class TagihanLoloBatamV2Test extends TestCase
         }
         $this->assertDatabaseHas('permissions', ['name' => 'tagihan-lolo-batam-v2-create']);
     }
+
+    public function test_container_search_combines_both_masters_and_removes_duplicate_numbers(): void
+    {
+        foreach (['kontainers', 'stock_kontainers'] as $tableName) {
+            Schema::create($tableName, function (Blueprint $table) {
+                $table->id();
+                $table->string('nomor_seri_gabungan')->nullable();
+                $table->string('ukuran')->nullable();
+            });
+        }
+        DB::table('kontainers')->insert([
+            ['nomor_seri_gabungan' => 'ABCD1234567', 'ukuran' => '20'],
+            ['nomor_seri_gabungan' => '', 'ukuran' => null],
+        ]);
+        DB::table('stock_kontainers')->insert([
+            ['nomor_seri_gabungan' => 'ABCD1234567', 'ukuran' => '20'],
+            ['nomor_seri_gabungan' => 'STOK7654321', 'ukuran' => '40ft'],
+        ]);
+        $controller = app(TagihanLoloBatamV2Controller::class);
+        $all = $controller->searchKontainers(Request::create('/', 'GET'))->getData(true);
+        $this->assertSame(['ABCD1234567', 'STOK7654321'], array_column($all['results'], 'id'));
+        $this->assertFalse($all['pagination']['more']);
+        $filtered = $controller->searchKontainers(Request::create('/', 'GET', ['q' => '7654']))->getData(true);
+        $this->assertCount(1, $filtered['results']);
+        $this->assertSame('STOK7654321', $filtered['results'][0]['id']);
+        $this->assertSame('40ft', $filtered['results'][0]['ukuran']);
+        for ($i = 1; $i <= 35; $i++) {
+            DB::table('kontainers')->insert(['nomor_seri_gabungan' => 'PAGE'.str_pad((string) $i, 7, '0', STR_PAD_LEFT), 'ukuran' => '20']);
+        }
+        $page = $controller->searchKontainers(Request::create('/', 'GET'))->getData(true);
+        $this->assertCount(30, $page['results']);
+        $this->assertTrue($page['pagination']['more']);
+        $route = app('router')->getRoutes()->getByName('tagihan-lolo-batam-v2.kontainers');
+        $this->assertContains('can:tagihan-lolo-batam-v2-view', $route->gatherMiddleware());
+    }
 }

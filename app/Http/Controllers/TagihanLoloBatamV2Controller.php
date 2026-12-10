@@ -9,6 +9,30 @@ use Illuminate\Validation\ValidationException;
 
 class TagihanLoloBatamV2Controller extends Controller
 {
+    public function searchKontainers(Request $request)
+    {
+        $data = $request->validate(['q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1']);
+        $masters = DB::table('kontainers')->select('nomor_seri_gabungan', 'ukuran')
+            ->union(DB::table('stock_kontainers')->select('nomor_seri_gabungan', 'ukuran'));
+        $query = DB::query()->fromSub($masters, 'master_kontainers')
+            ->whereNotNull('nomor_seri_gabungan')->where('nomor_seri_gabungan', '!=', '')
+            ->selectRaw('nomor_seri_gabungan, MIN(ukuran) as ukuran')
+            ->groupBy('nomor_seri_gabungan')->orderBy('nomor_seri_gabungan');
+        if (! empty($data['q'])) {
+            $query->where('nomor_seri_gabungan', 'like', '%'.trim($data['q']).'%');
+        }
+        $kontainers = $query->simplePaginate(30);
+
+        return response()->json([
+            'results' => $kontainers->map(fn ($kontainer) => [
+                'id' => $kontainer->nomor_seri_gabungan,
+                'text' => $kontainer->nomor_seri_gabungan.($kontainer->ukuran ? ' — '.$kontainer->ukuran : ''),
+                'ukuran' => $kontainer->ukuran,
+            ])->values(),
+            'pagination' => ['more' => $kontainers->hasMorePages()],
+        ]);
+    }
+
     public function index(Request $request)
     {
         $filters = $request->validate([

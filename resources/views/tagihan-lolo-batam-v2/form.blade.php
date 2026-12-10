@@ -38,6 +38,11 @@
     .lolo-v2-form [data-field="tarif"] { width: 140px; text-align: right; }
     .lolo-v2-form [data-field="jumlah"] { width: 80px; text-align: center; }
     .lolo-v2-form [data-field="nomor_kontainer"] { text-transform: uppercase; }
+    .lolo-v2-form .select2-container { min-width: 210px; }
+    .lolo-v2-form .select2-container--default .select2-selection--single { height: 42px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; }
+    .lolo-v2-form .select2-container--default .select2-selection--single .select2-selection__rendered { padding: 6px 32px 6px 12px; color: #334155; font-size: 13px; line-height: 28px; }
+    .lolo-v2-form .select2-container--default .select2-selection--single .select2-selection__arrow { height: 40px; right: 6px; }
+    .lolo-v2-form .select2-container--focus .select2-selection--single { border-color: #818cf8; outline: 3px solid #e0e7ff; }
     .lolo-v2-form .row-total { min-width: 130px; text-align: right; color: #4338ca; font-weight: 700; font-variant-numeric: tabular-nums; }
     .lolo-v2-form .remove-item { display: inline-flex; align-items: center; justify-content: center; min-height: 38px; padding: 8px 10px; border: 1px solid #fecdd3; border-radius: 8px; background: #fff1f2; color: #be123c; font-size: 12px; }
     .lolo-v2-form .remove-item:hover { background: #ffe4e6; }
@@ -92,7 +97,7 @@
 </div>
 <template id="item-template">
     <tr class="lolo-row">
-        <td class="p-1"><input data-field="nomor_kontainer" required maxlength="100" aria-label="Nomor kontainer" class="border rounded p-2 w-40"></td>
+        <td class="p-1"><select data-field="nomor_kontainer" required aria-label="Nomor kontainer" style="width: 230px;"><option value="">Pilih kontainer...</option></select></td>
         <td class="p-1"><select data-field="size" aria-label="Size kontainer" class="border rounded p-2"><option value="">-</option><option>20</option><option>40</option><option>45</option></select></td>
         <td class="p-1"><input data-field="tanggal_lolo" type="date" required aria-label="Tanggal LOLO" class="border rounded p-2"></td>
         <td class="p-1"><input data-field="kegiatan" required maxlength="255" aria-label="Kegiatan" class="border rounded p-2 w-40"></td>
@@ -123,13 +128,44 @@ document.addEventListener('DOMContentLoaded', () => {
             input.name = `items[${nextIndex}][${input.dataset.field}]`;
             let value = data[input.dataset.field] ?? (input.dataset.field === 'jumlah' ? 1 : '');
             if (input.dataset.field === 'tanggal_lolo') value = String(value).slice(0, 10);
-            input.value = value;
+            if (input.dataset.field === 'nomor_kontainer' && value) {
+                input.add(new Option(value, value, true, true));
+            } else {
+                input.value = value;
+            }
         });
         nextIndex++;
         row.querySelector('.remove-item').addEventListener('click', () => {
-            if (body.children.length > 1) { row.remove(); calculate(); }
+            if (body.children.length > 1) {
+                window.jQuery(row.querySelector('[data-field="nomor_kontainer"]')).select2('destroy');
+                row.remove(); calculate();
+            }
         });
         body.appendChild(row);
+        const select = window.jQuery(row.querySelector('[data-field="nomor_kontainer"]'));
+        select.select2({
+            placeholder: 'Cari nomor kontainer...',
+            allowClear: true,
+            width: '230px',
+            tags: false,
+            ajax: {
+                url: {{ Illuminate\Support\Js::from(route('tagihan-lolo-batam-v2.kontainers', [], false)) }},
+                dataType: 'json',
+                delay: 250,
+                data: params => ({q: params.term || '', page: params.page || 1}),
+                processResults: data => data,
+            },
+            language: {
+                searching: () => 'Mencari kontainer...',
+                noResults: () => 'Kontainer tidak ditemukan.',
+                errorLoading: () => 'Gagal memuat kontainer. Silakan coba lagi.',
+                loadingMore: () => 'Memuat kontainer lainnya...',
+            },
+        });
+        select.on('select2:select', event => {
+            const size = String(event.params.data.ukuran || '').replace(/\D/g, '');
+            if (['20', '40', '45'].includes(size)) row.querySelector('[data-field="size"]').value = size;
+        });
         calculate();
     }
     Object.values(initial).forEach(add);
