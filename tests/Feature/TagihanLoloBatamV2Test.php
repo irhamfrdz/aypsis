@@ -27,6 +27,7 @@ class TagihanLoloBatamV2Test extends TestCase
         });
         (require database_path('migrations/2026_12_10_000001_create_tagihan_lolo_batam_v2_tables.php'))->up();
         (require database_path('migrations/2026_12_10_000002_remove_kapal_voyage_from_tagihan_lolo_batam_v2.php'))->up();
+        (require database_path('migrations/2026_12_10_000003_automate_tagihan_lolo_batam_v2_numbering.php'))->up();
     }
 
     private function payload(): array
@@ -65,7 +66,9 @@ class TagihanLoloBatamV2Test extends TestCase
         $this->assertFalse(Schema::hasTable('tagihan_lolo_batams'));
         $this->assertFalse(Schema::hasColumn('tagihan_lolo_batam_v2', 'kapal'));
         $this->assertFalse(Schema::hasColumn('tagihan_lolo_batam_v2', 'voyage'));
-        $list = $controller->index(Request::create('/', 'GET', ['search' => 'Vendor Batam']));
+        $this->assertFalse(Schema::hasColumn('tagihan_lolo_batam_v2', 'vendor'));
+        $this->assertSame('LB2-202612-000001', $tagihan->nomor_tagihan);
+        $list = $controller->index(Request::create('/', 'GET', ['search' => $tagihan->nomor_tagihan]));
         $this->assertSame(1, $list->getData()['tagihans']->total());
 
         $data = $this->payload();
@@ -73,10 +76,11 @@ class TagihanLoloBatamV2Test extends TestCase
         $data['items'][0]['jumlah'] = 7;
         $controller->update($this->request($data), $tagihan);
         $this->assertSame('0.70', $tagihan->fresh()->total_tagihan);
+        $this->assertSame('LB2-202612-000001', $tagihan->fresh()->nomor_tagihan);
         $this->assertSame(1, $tagihan->items()->count());
         $this->assertSame('tagihan-lolo-batam-v2.print', $controller->print($tagihan)->name());
         $html = $controller->print($tagihan)->render();
-        $this->assertStringContainsString('MANUAL-001', $html);
+        $this->assertStringContainsString('LB2-202612-000001', $html);
         $this->assertStringContainsString('0,70', $html);
         $controller->destroy($tagihan);
         $this->assertDatabaseCount('tagihan_lolo_batam_v2', 0);
@@ -103,12 +107,35 @@ class TagihanLoloBatamV2Test extends TestCase
         $this->assertDatabaseCount('tagihan_lolo_batam_v2', 0);
     }
 
-    public function test_duplicate_bill_numbers_are_rejected(): void
+    public function test_numbers_are_automatic_increment_monthly_and_are_not_reused_after_deletion(): void
     {
         $controller = app(TagihanLoloBatamV2Controller::class);
-        $controller->store($this->request($this->payload()));
-        $this->expectException(ValidationException::class);
-        $controller->store($this->request($this->payload()));
+        $data = $this->payload();
+        unset($data['nomor_tagihan'], $data['vendor']);
+        $controller->store($this->request($data));
+        $first = TagihanLoloBatamV2::firstOrFail();
+        $controller->store($this->request($data));
+        $second = TagihanLoloBatamV2::latest('id')->firstOrFail();
+        $this->assertSame('LB2-202612-000001', $first->nomor_tagihan);
+        $this->assertSame('LB2-202612-000002', $second->nomor_tagihan);
+        $controller->destroy($second);
+        $controller->store($this->request($data));
+        $this->assertSame('LB2-202612-000003', TagihanLoloBatamV2::latest('id')->firstOrFail()->nomor_tagihan);
+        $data['tanggal_tagihan'] = '2027-01-01';
+        $controller->store($this->request($data));
+        $this->assertSame('LB2-202701-000001', TagihanLoloBatamV2::latest('id')->firstOrFail()->nomor_tagihan);
+        $controller->update($this->request($data + ['nomor_tagihan' => 'FORGED']), $first);
+        $this->assertSame('LB2-202612-000001', $first->fresh()->nomor_tagihan);
+    }
+
+    public function test_numbering_skips_existing_numbers_and_preserves_legacy_bills(): void
+    {
+        $legacy = TagihanLoloBatamV2::create([
+            'nomor_tagihan' => 'LB2-202612-000001', 'tanggal_tagihan' => '2026-12-10', 'total_tagihan' => 0,
+        ]);
+        app(TagihanLoloBatamV2Controller::class)->store($this->request($this->payload()));
+        $this->assertSame('LB2-202612-000002', TagihanLoloBatamV2::latest('id')->firstOrFail()->nomor_tagihan);
+        $this->assertSame('LB2-202612-000001', $legacy->fresh()->nomor_tagihan);
     }
 
     public function test_every_route_has_its_own_permission(): void

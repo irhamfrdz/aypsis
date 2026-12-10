@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\TagihanLoloBatamV2;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class TagihanLoloBatamV2Controller extends Controller
@@ -19,11 +18,7 @@ class TagihanLoloBatamV2Controller extends Controller
         ]);
         $query = TagihanLoloBatamV2::query();
         if (! empty($filters['search'])) {
-            $query->where(function ($q) use ($filters) {
-                foreach (['nomor_tagihan', 'vendor'] as $column) {
-                    $q->orWhere($column, 'like', '%'.$filters['search'].'%');
-                }
-            });
+            $query->where('nomor_tagihan', 'like', '%'.$filters['search'].'%');
         }
         if (! empty($filters['tanggal_dari'])) {
             $query->whereDate('tanggal_tagihan', '>=', $filters['tanggal_dari']);
@@ -47,11 +42,12 @@ class TagihanLoloBatamV2Controller extends Controller
         $tagihan = DB::transaction(function () use ($data, $request) {
             $items = $data['items'];
             unset($data['items']);
+            $data['nomor_tagihan'] = $this->nextNomorTagihan($data['tanggal_tagihan']);
             $tagihan = TagihanLoloBatamV2::create($data + ['created_by' => $request->user()->id, 'updated_by' => $request->user()->id]);
             $tagihan->items()->createMany($items);
 
             return $tagihan;
-        });
+        }, 3);
 
         return redirect()->route('tagihan-lolo-batam-v2.show', $tagihan)->with('success', 'Tagihan berhasil dibuat.');
     }
@@ -68,7 +64,7 @@ class TagihanLoloBatamV2Controller extends Controller
 
     public function update(Request $request, TagihanLoloBatamV2 $tagihan)
     {
-        $data = $this->validated($request, $tagihan);
+        $data = $this->validated($request);
         DB::transaction(function () use ($data, $request, $tagihan) {
             $items = $data['items'];
             unset($data['items']);
@@ -95,12 +91,30 @@ class TagihanLoloBatamV2Controller extends Controller
         return view('tagihan-lolo-batam-v2.print', ['tagihan' => $tagihan->load('items')]);
     }
 
-    private function validated(Request $request, ?TagihanLoloBatamV2 $tagihan = null): array
+    private function nextNomorTagihan(string $tanggal): string
+    {
+        $period = \Carbon\Carbon::parse($tanggal)->format('Ym');
+        $prefix = 'LB2-'.$period.'-';
+        DB::table('tagihan_lolo_batam_v2_sequences')->insertOrIgnore([
+            'periode' => $period, 'nomor_terakhir' => 0,
+        ]);
+        $sequence = DB::table('tagihan_lolo_batam_v2_sequences')
+            ->where('periode', $period)->lockForUpdate()->first();
+        $number = (int) $sequence->nomor_terakhir;
+        do {
+            $number++;
+            $nomor = $prefix.str_pad((string) $number, 6, '0', STR_PAD_LEFT);
+        } while (TagihanLoloBatamV2::where('nomor_tagihan', $nomor)->exists());
+        DB::table('tagihan_lolo_batam_v2_sequences')->where('periode', $period)
+            ->update(['nomor_terakhir' => $number]);
+
+        return $nomor;
+    }
+
+    private function validated(Request $request): array
     {
         $data = $request->validate([
-            'nomor_tagihan' => ['required', 'string', 'max:100', Rule::unique('tagihan_lolo_batam_v2')->ignore($tagihan?->id)],
             'tanggal_tagihan' => 'required|date',
-            'vendor' => 'required|string|max:255',
             'keterangan' => 'nullable|string|max:10000',
             'items' => 'required|array|min:1|max:100',
             'items.*.nomor_kontainer' => 'required|string|max:100',

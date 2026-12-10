@@ -32,14 +32,13 @@
     .lolo-v2 .lv-table-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px; border-bottom: 1px solid #e2e8f0; }
     .lolo-v2 .lv-count { padding: 5px 10px; border: 1px solid #e0e7ff; border-radius: 20px; background: #eef2ff; color: #4338ca; font-size: 11px; font-weight: 600; white-space: nowrap; }
     .lolo-v2 .lv-table-scroll { overflow-x: auto; }
-    .lolo-v2 table { width: 100%; min-width: 720px; border-collapse: collapse; font-size: 13px; }
+    .lolo-v2 table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: 13px; }
     .lolo-v2 th { padding: 13px 20px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; color: #64748b; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-align: left; white-space: nowrap; }
     .lolo-v2 td { padding: 18px 20px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
     .lolo-v2 tbody tr:last-child td { border-bottom: 0; }
     .lolo-v2 tbody tr:hover { background: #fafbff; }
     .lolo-v2 .lv-number { color: #4338ca; font-weight: 700; overflow-wrap: anywhere; }
     .lolo-v2 .lv-number:hover { text-decoration: underline; }
-    .lolo-v2 .lv-vendor { max-width: 240px; font-weight: 500; overflow-wrap: anywhere; }
     .lolo-v2 .lv-amount { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .lolo-v2 .lv-center { text-align: center; }
     .lolo-v2 .lv-detail { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border: 1px solid #e0e7ff; border-radius: 8px; color: #4f46e5; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -88,7 +87,7 @@
         <div class="lv-filter-grid">
             <div class="lv-field lv-search">
                 <label for="lolo-search" class="lv-label">Pencarian</label>
-                <input id="lolo-search" name="search" value="{{ request('search') }}" placeholder="Nomor tagihan atau vendor" class="lv-input">
+                <input id="lolo-search" name="search" value="{{ request('search') }}" placeholder="Cari nomor tagihan" class="lv-input">
             </div>
             <div class="lv-field">
                 <label for="lolo-date-from" class="lv-label">Dari Tanggal</label>
@@ -113,14 +112,13 @@
             <div class="lv-table-scroll" tabindex="0" role="region" aria-label="Daftar tagihan LOLO Batam Ver2">
                 <table>
                     <thead>
-                        <tr><th scope="col">Nomor Tagihan</th><th scope="col">Tanggal</th><th scope="col">Vendor / Penerima</th><th scope="col" class="lv-amount">Total Tagihan</th><th scope="col" class="lv-center">Aksi</th></tr>
+                        <tr><th scope="col">Nomor Tagihan</th><th scope="col">Tanggal</th><th scope="col" class="lv-amount">Total Tagihan</th><th scope="col" class="lv-center">Aksi</th></tr>
                     </thead>
                     <tbody>
                         @foreach($tagihans as $tagihan)
                             <tr>
                                 <td><a class="lv-number" href="{{ route('tagihan-lolo-batam-v2.show', $tagihan) }}">{{ $tagihan->nomor_tagihan }}</a></td>
                                 <td style="white-space: nowrap; color: #64748b;">{{ $tagihan->tanggal_tagihan->format('d/m/Y') }}</td>
-                                <td class="lv-vendor">{{ $tagihan->vendor }}</td>
                                 <td class="lv-amount">Rp {{ number_format($tagihan->total_tagihan, 2, ',', '.') }}</td>
                                 <td class="lv-center"><a class="lv-detail" href="{{ route('tagihan-lolo-batam-v2.show', $tagihan) }}" aria-label="Detail tagihan {{ $tagihan->nomor_tagihan }}">Detail <i class="fas fa-arrow-right" aria-hidden="true"></i></a></td>
                             </tr>

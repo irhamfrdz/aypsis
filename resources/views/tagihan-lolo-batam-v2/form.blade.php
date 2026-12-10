@@ -24,6 +24,7 @@
     .lolo-v2-form select:focus,
     .lolo-v2-form textarea:focus { outline: 3px solid #e0e7ff; border-color: #818cf8; }
     .lolo-v2-form input::placeholder { color: #94a3b8; }
+    .lolo-v2-form input[readonly] { background: #f8fafc; color: #64748b; cursor: default; }
     .lolo-v2-form .lf-required { color: #e11d48; }
     .lolo-v2-form .lf-error { margin-bottom: 20px; padding: 16px 20px; border: 1px solid #fecdd3; border-radius: 12px; background: #fff1f2; color: #be123c; font-size: 13px; line-height: 1.7; }
     .lolo-v2-form .lf-error ul { margin-top: 6px; padding-left: 20px; list-style: disc; }
@@ -75,9 +76,8 @@
         <section class="lf-card" aria-labelledby="info-tagihan-title">
         <div class="lf-section-head"><span class="lf-section-icon"><i class="fas fa-file-invoice" aria-hidden="true"></i></span><div><h2 id="info-tagihan-title">Informasi Tagihan</h2><p class="lf-description">Kolom bertanda <span class="lf-required">*</span> wajib diisi.</p></div></div>
         <div class="lf-fields">
-            <label>Nomor Tagihan <span class="text-red-600">*</span><input required maxlength="100" name="nomor_tagihan" value="{{ old('nomor_tagihan', $tagihan->nomor_tagihan) }}" class="block border rounded p-2 w-full"></label>
+            <label>Nomor Tagihan<input readonly aria-readonly="true" value="{{ $tagihan->exists ? $tagihan->nomor_tagihan : 'Otomatis saat disimpan' }}" class="block border rounded p-2 w-full"><span class="lf-description" style="display: block;">{{ $tagihan->exists ? 'Nomor tagihan tetap saat data diperbarui.' : 'Format: LB2-YYYYMM-000001, sesuai bulan tanggal tagihan.' }}</span></label>
             <label>Tanggal Tagihan <span class="text-red-600">*</span><input required type="date" name="tanggal_tagihan" value="{{ old('tanggal_tagihan', $tagihan->tanggal_tagihan?->format('Y-m-d') ?? now()->format('Y-m-d')) }}" class="block border rounded p-2 w-full"></label>
-            <label>Vendor / Penerima Tagihan <span class="lf-required">*</span><input required maxlength="255" name="vendor" value="{{ old('vendor', $tagihan->vendor) }}" class="block border rounded p-2 w-full"></label>
             <label>Keterangan<textarea name="keterangan" maxlength="10000" class="block border rounded p-2 w-full">{{ old('keterangan', $tagihan->keterangan) }}</textarea></label>
         </div>
         </section>
