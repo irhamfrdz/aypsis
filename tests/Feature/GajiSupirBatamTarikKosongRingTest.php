@@ -23,6 +23,7 @@ class GajiSupirBatamTarikKosongRingTest extends TestCase
             $table->id();
             $table->unsignedBigInteger('gaji_supir_batam_id');
             $table->decimal('bpjs', 15, 2)->nullable();
+            $table->decimal('pph', 15, 2)->default(0);
             $table->string('bpjs_nomor_pranota')->nullable();
         });
         $this->mock(\App\Services\SupirBatamBpjsService::class, function ($mock) {
@@ -39,6 +40,7 @@ class GajiSupirBatamTarikKosongRingTest extends TestCase
             $table->unsignedBigInteger('karyawan_id');
             $table->date('tanggal_mulai');
             $table->date('tanggal_selesai');
+            $table->decimal('total_gaji', 15, 2)->default(200000);
         });
         Schema::create('surat_jalan_tarik_kosong_batams', function (Blueprint $table) {
             $table->id();
@@ -122,18 +124,22 @@ class GajiSupirBatamTarikKosongRingTest extends TestCase
         $html = view('gaji-supir-batam.partials.bpjs', $data)->render();
         $this->assertStringContainsString('BPJS-TEST', $html);
         $this->assertStringContainsString('Rp 80.000,00', $html);
-        $this->assertStringContainsString('potongan diterapkan saat pembuatan pranota gaji', $html);
+        $this->assertStringContainsString('BPJS terbaru diperhitungkan dalam gaji bersih', $html);
+        $this->assertEquals(120000, $data['gajiBersih']);
+        $this->assertEquals(200000, DB::table('gaji_supir_batams')->where('id', 1)->value('total_gaji'));
     }
 
     public function test_print_uses_saved_bpjs_instead_of_latest_reference(): void
     {
         DB::table('pranota_gaji_supir_batam_items')->insert([
-            'gaji_supir_batam_id' => 1, 'bpjs' => 45000, 'bpjs_nomor_pranota' => 'BPJS-SAVED',
+            'gaji_supir_batam_id' => 1, 'bpjs' => 45000, 'pph' => 5000, 'bpjs_nomor_pranota' => 'BPJS-SAVED',
         ]);
         $html = view('gaji-supir-batam.partials.bpjs', (new GajiSupirBatamController)->print(1)->getData())->render();
         $this->assertStringContainsString('BPJS-SAVED', $html);
         $this->assertStringContainsString('Rp 45.000,00', $html);
         $this->assertStringNotContainsString('BPJS-TEST', $html);
+        $this->assertEquals(150000, (new GajiSupirBatamController)->print(1)->getData()['gajiBersih']);
+        $this->assertEquals(150000, (new GajiSupirBatamController)->show(1)->getData()['gajiBersih']);
     }
 
     public function test_print_marks_legacy_pranota_without_bpjs(): void
@@ -142,6 +148,7 @@ class GajiSupirBatamTarikKosongRingTest extends TestCase
         $html = view('gaji-supir-batam.partials.bpjs', (new GajiSupirBatamController)->print(1)->getData())->render();
         $this->assertStringContainsString('Potongan BPJS belum diterapkan', $html);
         $this->assertStringNotContainsString('Rp 80.000,00', $html);
+        $this->assertEquals(200000, (new GajiSupirBatamController)->print(1)->getData()['gajiBersih']);
     }
 
     public function test_calculation_uses_the_same_ring_mapping(): void

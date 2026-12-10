@@ -211,8 +211,18 @@
         </tr>
         @endif
         <tr>
+            <td>Potongan BPJS — JHT 2% (Hutang)</td>
+            <td class="text-right font-bold">Rp {{ number_format((float) ($bpjs['amount'] ?? 0), 2, ',', '.') }}</td>
+        </tr>
+        @if($pph > 0)
+        <tr>
+            <td>Potongan PPh</td>
+            <td class="text-right font-bold">Rp {{ number_format($pph, 2, ',', '.') }}</td>
+        </tr>
+        @endif
+        <tr>
             <td class="font-bold">Total Gaji Bersih</td>
-            <td class="text-right font-bold">Rp {{ number_format($gaji->total_gaji, 0, ',', '.') }}</td>
+            <td class="text-right font-bold">Rp {{ number_format($gajiBersih, 2, ',', '.') }}</td>
         </tr>
     </table>
 

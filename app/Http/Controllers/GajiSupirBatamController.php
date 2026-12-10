@@ -306,21 +306,32 @@ class GajiSupirBatamController extends Controller
             ];
         }
 
-        return view('gaji-supir-batam.show', compact('gaji', 'waybills'));
+        return view('gaji-supir-batam.show', array_merge(compact('gaji', 'waybills'), $this->salaryDeductionsData($gaji)));
     }
 
     public function print($id)
     {
         $data = $this->salarySlipData($id);
-        $item = $data['gaji']->pranotaItem;
+
+        return view('gaji-supir-batam.print', array_merge($data, $this->salaryDeductionsData($data['gaji'])));
+    }
+
+    private function salaryDeductionsData(GajiSupirBatam $gaji): array
+    {
+        $item = $gaji->pranotaItem;
         $bpjs = $item
             ? ['amount' => $item->bpjs, 'number' => $item->bpjs_nomor_pranota, 'saved' => true]
             : array_merge(
-                app(\App\Services\SupirBatamBpjsService::class)->latestForEmployees(collect([$data['gaji']->karyawan]))[$data['gaji']->karyawan_id],
+                app(\App\Services\SupirBatamBpjsService::class)->latestForEmployees(collect([$gaji->karyawan]))[$gaji->karyawan_id],
                 ['saved' => false]
             );
 
-        return view('gaji-supir-batam.print', array_merge($data, compact('bpjs')));
+        $pph = (float) ($item?->pph ?? 0);
+        // Stored salary is before BPJS/PPh; pranota applies these deductions once.
+        $gajiBersih = (round((float) $gaji->total_gaji * 100)
+            - round((float) ($bpjs['amount'] ?? 0) * 100) - round($pph * 100)) / 100;
+
+        return compact('bpjs', 'pph', 'gajiBersih');
     }
 
     public function export($id)

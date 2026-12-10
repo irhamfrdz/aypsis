@@ -106,10 +106,20 @@
                 <td class="py-2.5">Potongan Biaya Bensin</td>
                 <td class="py-2.5 text-right font-semibold">Rp {{ number_format($gaji->biaya_bensin ?? 0, 0, ',', '.') }}</td>
             </tr>
+            <tr class="text-red-600">
+                <td class="py-2.5">Potongan BPJS — JHT 2% (Hutang)</td>
+                <td class="py-2.5 text-right font-semibold">Rp {{ number_format((float) ($bpjs['amount'] ?? 0), 2, ',', '.') }}</td>
+            </tr>
+            @if($pph > 0)
+            <tr class="text-red-600">
+                <td class="py-2.5">Potongan PPh</td>
+                <td class="py-2.5 text-right font-semibold">Rp {{ number_format($pph, 2, ',', '.') }}</td>
+            </tr>
+            @endif
             <tr class="border-t border-gray-200 font-semibold bg-green-50/30">
                 <td class="py-3 text-green-800">Total Gaji Bersih</td>
                 <td class="py-3 text-right text-green-800 font-bold text-lg">
-                    Rp {{ number_format($gaji->total_gaji, 0, ',', '.') }}
+                    Rp {{ number_format($gajiBersih, 2, ',', '.') }}
                 </td>
             </tr>
         </table>
@@ -122,7 +132,7 @@
             <p class="text-[10px] text-gray-500">Diterima oleh supir yang bersangkutan</p>
         </div>
         <div class="text-right">
-            <span class="text-2xl font-extrabold text-green-400">Rp {{ number_format($gaji->total_gaji, 0, ',', '.') }}</span>
+            <span class="text-2xl font-extrabold text-green-400">Rp {{ number_format($gajiBersih, 2, ',', '.') }}</span>
         </div>
     </div>
 

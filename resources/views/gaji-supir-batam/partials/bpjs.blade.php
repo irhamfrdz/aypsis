@@ -20,7 +20,7 @@
         @if($bpjs['saved'])
             {{ $bpjs['amount'] === null ? 'Potongan BPJS belum diterapkan pada pranota gaji lama.' : 'Nominal BPJS yang diterapkan pada pranota gaji supir ini.' }}
         @else
-            {{ $bpjs['number'] ? 'Referensi BPJS terbaru; potongan diterapkan saat pembuatan pranota gaji.' : 'Belum ada data pranota BPJS untuk supir ini.' }}
+            {{ $bpjs['number'] ? 'BPJS terbaru diperhitungkan dalam gaji bersih slip ini; nominal final disimpan saat pembuatan pranota gaji.' : 'Belum ada data pranota BPJS untuk supir ini.' }}
         @endif
     </p>
 </div>
