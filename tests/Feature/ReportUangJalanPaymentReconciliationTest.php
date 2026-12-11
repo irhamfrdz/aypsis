@@ -78,6 +78,21 @@ class ReportUangJalanPaymentReconciliationTest extends TestCase
         $excelRow = collect($export->array())->first(fn ($row) => ($row[3] ?? null) === 'BTJ26 1100105');
         $this->assertEquals(350000, $excelRow[18]);
         $this->assertStringContainsString('historis', $excelRow[19]);
+        $xlsx = \Maatwebsite\Excel\Facades\Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX);
+        $path = tempnam(sys_get_temp_dir(), 'uj-report-');
+        try {
+            file_put_contents($path, $xlsx);
+            $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $workbook->getActiveSheet();
+            $this->assertEquals(55, $sheet->getColumnDimension('T')->getWidth());
+            $this->assertTrue($sheet->getStyle('T5')->getAlignment()->getWrapText());
+            $this->assertGreaterThan(30, $sheet->getRowDimension(5)->getRowHeight());
+            $this->assertEquals(350000, $sheet->getCell('S6')->getValue());
+            $this->assertSame('E5', $sheet->getFreezePane());
+            $workbook->disconnectWorksheets();
+        } finally {
+            unlink($path);
+        }
         $this->assertDatabaseCount('uang_jalans', 1);
     }
 

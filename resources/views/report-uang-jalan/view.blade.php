@@ -66,7 +66,12 @@
     {{-- Table Section --}}
     <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-gray-100">
+            <table class="uj-report-table min-w-full divide-y divide-gray-100">
+                <colgroup>
+                    @foreach([3, 11, 9, 10, 11, 9, 10, 4, 7, 6, 5, 8, 7] as $width)
+                        <col style="width: {{ $width }}%">
+                    @endforeach
+                </colgroup>
                 <thead>
                     <tr class="bg-gray-50">
                         <th class="px-4 py-4 text-left text-xs font-bold text-gray-400 uppercase tracking-widest">No</th>
@@ -134,9 +139,6 @@
                             </td>
                             <td class="px-4 py-4 whitespace-nowrap">
                                 <div class="text-sm text-gray-700">{{ $namaBarang }}</div>
-                                @if($uj->_report_note ?? null)
-                                    <div class="text-xs text-amber-700 whitespace-normal max-w-sm mt-1">{{ $uj->_report_note }}</div>
-                                @endif
                                 @if($uj->_report_kontainer ?? null)
                                     <div class="text-xs text-gray-500">{{ $uj->_report_kontainer }}</div>
                                 @endif
@@ -171,6 +173,14 @@
                                 <div class="text-xs font-medium text-gray-500">{{ $uj->createdBy->name ?? '-' }}</div>
                             </td>
                         </tr>
+
+                        @if($uj->_report_note ?? null)
+                        <tr class="bg-amber-50/60">
+                            <td colspan="13" class="px-4 py-3 text-xs text-amber-800">
+                                <strong>Keterangan rekonsiliasi:</strong> {{ $uj->_report_note }}
+                            </td>
+                        </tr>
+                        @endif
 
                         {{-- Adjustment Rows --}}
                         @if($ujAdjs->isNotEmpty())
@@ -257,7 +267,16 @@
 </div>
 
 <style>
+    .uj-report-table { width: 100%; table-layout: fixed; min-width: 1100px; }
+    .uj-report-table th, .uj-report-table td { padding: 12px 6px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+    .uj-report-table th { font-size: 10px; letter-spacing: .025em; }
+    .uj-report-table td, .uj-report-table td .text-sm { font-size: 11px; }
+    .uj-report-table td.text-right, .uj-report-table tfoot th.text-right { white-space: nowrap; font-size: 11px; }
+    .uj-report-table td span { max-width: 100%; white-space: normal; }
     @media print {
+        @page { size: A3 landscape; margin: 10mm; }
+        .uj-report-table { min-width: 0; }
+        .overflow-x-auto { overflow: visible !important; }
         body { background-color: white !important; }
         .flex.flex-1 { margin-left: 0 !important; }
         aside, nav, header, .no-print, button, a[href="{{ route('report.uang-jalan.index') }}"], form { display: none !important; }
@@ -265,7 +284,7 @@
         .bg-white { box-shadow: none !important; border: none !important; }
         .rounded-xl { border-radius: 0 !important; }
         table { border-collapse: collapse !important; width: 100% !important; }
-        th, td { border: 1px solid #e5e7eb !important; padding: 8px !important; }
+        th, td { border: 1px solid #e5e7eb !important; padding: 4px !important; }
         .bg-gray-50 { background-color: #f9fafb !important; -webkit-print-color-adjust: exact; }
     }
 </style>

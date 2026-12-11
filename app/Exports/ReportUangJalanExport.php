@@ -4,7 +4,7 @@ namespace App\Exports;
 
 use App\Models\Karyawan;
 use Maatwebsite\Excel\Concerns\FromArray;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithColumnWidths;
 use Maatwebsite\Excel\Concerns\WithColumnFormatting;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
@@ -12,7 +12,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class ReportUangJalanExport implements FromArray, ShouldAutoSize, WithColumnFormatting, WithHeadings, WithStyles
+class ReportUangJalanExport implements FromArray, WithColumnWidths, WithColumnFormatting, WithHeadings, WithStyles
 {
     protected $uangJalans;
 
@@ -34,6 +34,7 @@ class ReportUangJalanExport implements FromArray, ShouldAutoSize, WithColumnForm
 
     public function array(): array
     {
+        $this->adjustmentRowIndices = [];
         $rows = [];
         $index = 0;
         $dataRowStart = 5; // headings take rows 1-4, data starts at row 5
@@ -193,6 +194,15 @@ class ReportUangJalanExport implements FromArray, ShouldAutoSize, WithColumnForm
             }
         }
 
+        if ($rows !== []) {
+            $totals = array_fill(0, 21, '');
+            $totals[10] = 'TOTAL';
+            foreach (range(11, 18) as $column) {
+                $totals[$column] = array_sum(array_map(fn ($row) => $column === 17 && $row[0] !== '' ? 0 : (float) ($row[$column] ?? 0), $rows));
+            }
+            $rows[] = $totals;
+        }
+
         return $rows;
     }
 
@@ -232,7 +242,17 @@ class ReportUangJalanExport implements FromArray, ShouldAutoSize, WithColumnForm
     {
         return [
             'B' => NumberFormat::FORMAT_DATE_DDMMYYYY,
+            'J' => NumberFormat::FORMAT_TEXT,
+            'L:S' => '#,##0;[Red](#,##0)',
         ];
+    }
+
+    public function columnWidths(): array
+    {
+        return ['A' => 6, 'B' => 13, 'C' => 24, 'D' => 22, 'E' => 20, 'F' => 25,
+            'G' => 30, 'H' => 24, 'I' => 24, 'J' => 12, 'K' => 16,
+            'L' => 20, 'M' => 16, 'N' => 16, 'O' => 16, 'P' => 16,
+            'Q' => 20, 'R' => 20, 'S' => 22, 'T' => 55, 'U' => 24];
     }
 
     public function styles(Worksheet $sheet)
@@ -242,6 +262,20 @@ class ReportUangJalanExport implements FromArray, ShouldAutoSize, WithColumnForm
         $sheet->mergeCells("A2:{$lastCol}2");
 
         $lastRow = $sheet->getHighestRow();
+        $sheet->freezePane('E5');
+        $sheet->getStyle("A4:U{$lastRow}")->getAlignment()->setWrapText(true)->setVertical('top');
+        $sheet->getRowDimension(4)->setRowHeight(42);
+        foreach (range(5, $lastRow) as $rowNumber) {
+            $lines = 1;
+            foreach ($this->columnWidths() as $column => $width) {
+                $text = (string) $sheet->getCell($column.$rowNumber)->getValue();
+                $lines = max($lines, (int) ceil(mb_strlen($text) / max(1, $width - 4)));
+            }
+            $sheet->getRowDimension($rowNumber)->setRowHeight(max(30, $lines * 16));
+        }
+        $sheet->getStyle("L{$lastRow}:S{$lastRow}")->getFont()->setBold(true);
+        $sheet->getPageSetup()->setOrientation('landscape')->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A3)
+            ->setFitToWidth(1)->setFitToHeight(0)->setRowsToRepeatAtTopByStartAndEnd(4, 4);
 
         $styles = [
             1 => ['font' => ['bold' => true, 'size' => 16]],
