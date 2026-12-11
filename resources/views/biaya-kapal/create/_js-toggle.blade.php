@@ -1214,6 +1214,7 @@
             if(penerimaInput) penerimaInput.setAttribute('required', 'required');
             if(namaVendorWrapper) namaVendorWrapper.classList.remove('hidden');
             if(nomorRekeningWrapper) nomorRekeningWrapper.classList.remove('hidden');
+            if(bankIdWrapper) bankIdWrapper.classList.remove('hidden');
             if(nomorReferensiWrapper) nomorReferensiWrapper.classList.remove('hidden');
 
             // Hide all type-specific fields
