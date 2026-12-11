@@ -19,6 +19,12 @@ class TagihanLoloBatamV2Test extends TestCase
         parent::setUp();
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
+        Schema::create('karyawans', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_lengkap');
+            $table->string('pekerjaan')->nullable();
+            $table->date('tanggal_berhenti')->nullable();
+        });
         Schema::create('permissions', function (Blueprint $table) {
             $table->id();
             $table->string('name')->unique();
@@ -28,6 +34,7 @@ class TagihanLoloBatamV2Test extends TestCase
         (require database_path('migrations/2026_12_10_000001_create_tagihan_lolo_batam_v2_tables.php'))->up();
         (require database_path('migrations/2026_12_10_000002_remove_kapal_voyage_from_tagihan_lolo_batam_v2.php'))->up();
         (require database_path('migrations/2026_12_10_000003_automate_tagihan_lolo_batam_v2_numbering.php'))->up();
+        (require database_path('migrations/2026_12_11_130000_add_operator_to_tagihan_lolo_batam_v2_items.php'))->up();
     }
 
     private function payload(): array
@@ -98,6 +105,32 @@ class TagihanLoloBatamV2Test extends TestCase
         $tagihan = TagihanLoloBatamV2::firstOrFail();
         $this->assertSame('LOLO', $tagihan->items->first()->kegiatan);
         $this->assertSame('5400.00', $tagihan->total_tagihan);
+    }
+
+    public function test_operator_is_saved_per_item_and_can_be_changed(): void
+    {
+        $firstId = DB::table('karyawans')->insertGetId(['nama_lengkap' => 'Operator Pertama', 'pekerjaan' => 'OPERATOR FORKLIFT']);
+        $secondId = DB::table('karyawans')->insertGetId(['nama_lengkap' => 'Operator Kedua', 'pekerjaan' => 'OPERATOR CRANE / ALAT BERAT']);
+        $data = $this->payload();
+        $data['items'][0]['operator_karyawan_id'] = $firstId;
+        $data['items'][0]['operator'] = 'Nama palsu';
+        $controller = app(TagihanLoloBatamV2Controller::class);
+        $controller->store($this->request($data));
+        $tagihan = TagihanLoloBatamV2::firstOrFail();
+        $this->assertSame($firstId, $tagihan->items->first()->operator_karyawan_id);
+        $this->assertSame('Operator Pertama', $tagihan->items->first()->operator);
+        $this->assertStringContainsString('Operator Pertama', $controller->print($tagihan)->render());
+        $data['items'][0]['operator_karyawan_id'] = $secondId;
+        $controller->update($this->request($data), $tagihan);
+        $this->assertSame('Operator Kedua', $tagihan->fresh()->items->first()->operator);
+    }
+
+    public function test_unknown_operator_is_rejected(): void
+    {
+        $data = $this->payload();
+        $data['items'][0]['operator_karyawan_id'] = 999;
+        $this->expectException(ValidationException::class);
+        app(TagihanLoloBatamV2Controller::class)->store($this->request($data));
     }
 
     public function test_negative_rates_and_empty_details_are_rejected(): void

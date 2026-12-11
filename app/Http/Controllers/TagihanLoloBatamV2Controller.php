@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Karyawan;
 use App\Models\TagihanLoloBatamV2;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +58,7 @@ class TagihanLoloBatamV2Controller extends Controller
 
     public function create()
     {
-        return view('tagihan-lolo-batam-v2.form', ['tagihan' => new TagihanLoloBatamV2]);
+        return view('tagihan-lolo-batam-v2.form', ['tagihan' => new TagihanLoloBatamV2, 'operators' => $this->operators()]);
     }
 
     public function store(Request $request)
@@ -83,7 +84,9 @@ class TagihanLoloBatamV2Controller extends Controller
 
     public function edit(TagihanLoloBatamV2 $tagihan)
     {
-        return view('tagihan-lolo-batam-v2.form', ['tagihan' => $tagihan->load('items')]);
+        $tagihan->load('items');
+
+        return view('tagihan-lolo-batam-v2.form', ['tagihan' => $tagihan, 'operators' => $this->operators($tagihan->items->pluck('operator_karyawan_id')->filter()->all())]);
     }
 
     public function update(Request $request, TagihanLoloBatamV2 $tagihan)
@@ -135,6 +138,17 @@ class TagihanLoloBatamV2Controller extends Controller
         return $nomor;
     }
 
+    private function operators(array $selectedIds = [])
+    {
+        return Karyawan::where(function ($query) {
+            $query->whereNull('tanggal_berhenti')->where(function ($query) {
+                $query->where('pekerjaan', 'like', '%FORKLIFT%')
+                    ->orWhere('pekerjaan', 'like', '%CRANE%')
+                    ->orWhere('pekerjaan', 'like', '%ALAT BERAT%');
+            });
+        })->orWhereIn('id', $selectedIds)->orderBy('nama_lengkap')->get(['id', 'nama_lengkap']);
+    }
+
     private function validated(Request $request): array
     {
         $data = $request->validate([
@@ -145,12 +159,16 @@ class TagihanLoloBatamV2Controller extends Controller
             'items.*.size' => 'nullable|in:20,40,45',
             'items.*.tanggal_lolo' => 'required|date',
             'items.*.kegiatan' => 'nullable|string|max:255',
+            'items.*.operator_karyawan_id' => 'nullable|integer|exists:karyawans,id',
             'items.*.tarif' => 'required|numeric|min:0|max:999999999|decimal:0,2',
             'items.*.jumlah' => 'required|integer|min:1|max:1000',
         ]);
         $totalCents = 0;
-        $data['items'] = array_map(function ($item) use (&$totalCents) {
-            $item = array_intersect_key($item, array_flip(['nomor_kontainer', 'size', 'tanggal_lolo', 'kegiatan', 'tarif', 'jumlah']));
+        $operatorNames = Karyawan::whereIn('id', collect($data['items'])->pluck('operator_karyawan_id')->filter()->unique())->pluck('nama_lengkap', 'id');
+        $data['items'] = array_map(function ($item) use (&$totalCents, $operatorNames) {
+            $item = array_intersect_key($item, array_flip(['nomor_kontainer', 'size', 'tanggal_lolo', 'kegiatan', 'tarif', 'jumlah', 'operator_karyawan_id']));
+            $item['operator_karyawan_id'] = $item['operator_karyawan_id'] ?? null;
+            $item['operator'] = $operatorNames[$item['operator_karyawan_id']] ?? null;
             $item['kegiatan'] = $item['kegiatan'] ?? 'LOLO';
             $cents = (int) round((float) $item['tarif'] * 100) * (int) $item['jumlah'];
             $totalCents += $cents;
