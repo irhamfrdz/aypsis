@@ -2027,6 +2027,17 @@
                                 <td><input type="checkbox" name="permissions[tagihan-lolo-batam][export]" value="1" class="permission-checkbox" @if(old('permissions.tagihan-lolo-batam.export') || (isset($userMatrixPermissions['tagihan-lolo-batam']['export']) && $userMatrixPermissions['tagihan-lolo-batam']['export']) || ($user && $user->can('tagihan-lolo-batam-export'))) checked @endif></td>
                             </tr>
 
+                            {{-- Tagihan LOLO Batam V2 --}}
+                            <tr class="submodule-row" data-parent="operational">
+                                <td class="submodule"><div class="flex items-center"><span class="text-teal-600 font-bold">Tagihan LOLO Batam Ver2</span></div></td>
+                                @foreach(['view', 'create', 'update', 'delete'] as $action)
+                                    <td><input type="checkbox" name="permissions[tagihan-lolo-batam-v2][{{ $action }}]" value="1" class="permission-checkbox" @checked(old('permissions.tagihan-lolo-batam-v2.'.$action, $userMatrixPermissions['tagihan-lolo-batam-v2'][$action] ?? false))></td>
+                                @endforeach
+                                <td class="empty-cell"></td>
+                                <td><input type="checkbox" name="permissions[tagihan-lolo-batam-v2][print]" value="1" class="permission-checkbox" @checked(old('permissions.tagihan-lolo-batam-v2.print', $userMatrixPermissions['tagihan-lolo-batam-v2']['print'] ?? false))></td>
+                                <td class="empty-cell"></td>
+                            </tr>
+
                             {{-- Tagihan Lain Lain Batam --}}
                             <tr class="submodule-row" data-parent="operational">
                                 <td class="submodule"><div class="flex items-center"><span class="text-sm mr-2">└─</span><span class="text-blue-600 font-bold">Tagihan Lain Lain Batam</span></div></td>
