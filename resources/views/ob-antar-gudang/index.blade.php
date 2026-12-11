@@ -528,7 +528,7 @@
                                         <input type="checkbox" name="is_combo" id="modal_combo" value="1" class="h-4 w-4 rounded border-orange-300 text-orange-600 focus:ring-orange-500">
                                         <span>Combo 20 ft (Service atau tujuan Depo ZONA)</span>
                                     </label>
-                                    <p class="mt-1 pl-6 text-[10px] text-orange-700">Jika dicentang, nominal OB menjadi Rp 37.500.</p>
+                                    <p class="mt-1 pl-6 text-[10px] text-orange-700">Tarif per kontainer: Rp 150.000 untuk tujuan Depo ZONA, Rp 37.500 untuk tujuan lainnya.</p>
                                 </div>
 
                                 <div id="combo_second_wrapper" class="hidden">
@@ -1060,7 +1060,10 @@
     function updateNominalFromSelection() {
         const longVehicleActive = document.getElementById('modal_zona_mobil_panjang').checked;
         const comboActive = document.getElementById('modal_combo').checked || longVehicleActive;
-        document.getElementById('paired_ob_total').textContent = longVehicleActive ? 'Grand Total: Rp 300.000 (2 x Rp 150.000)' : 'Grand Total: Rp 75.000 (2 x Rp 37.500)';
+        const destinationOption = document.getElementById('gudang_tujuan_id').selectedOptions[0];
+        const isDestinationZona = destinationOption?.textContent.toLowerCase().includes('zona') === true;
+        const comboRate = isDestinationZona ? 150000 : 37500;
+        document.getElementById('paired_ob_total').textContent = (longVehicleActive || isDestinationZona) ? 'Grand Total: Rp 300.000 (2 x Rp 150.000)' : 'Grand Total: Rp 75.000 (2 x Rp 37.500)';
         document.getElementById('nominal_ob_label').innerHTML = (comboActive ? 'Grand Total OB' : 'Nominal OB') + ' <span class="text-red-500">*</span>';
         const secondContainer = document.getElementById('combo_kontainer');
         document.getElementById('combo_second_wrapper').classList.toggle('hidden', !comboActive);
@@ -1106,7 +1109,7 @@
         }
 
         if (document.getElementById('modal_combo').checked) {
-            document.getElementById('nominal').value = '75000';
+            document.getElementById('nominal').value = String(comboRate * 2);
             return;
         }
 

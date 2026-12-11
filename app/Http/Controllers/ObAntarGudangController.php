@@ -19,6 +19,7 @@ use Illuminate\Validation\Rule;
 class ObAntarGudangController extends Controller
 {
     private const COMBO_BIAYA_20FT_SERVICE = 37500;
+    private const COMBO_BIAYA_20FT_TUJUAN_ZONA = 150000;
 
     private const CKLS_MOBIL_PANJANG_BIAYA_20FT = 250000;
 
@@ -313,6 +314,7 @@ class ObAntarGudangController extends Controller
             && ! $isTemasJkt;
 
         $isTujuanZona = str_contains($namaGudangTujuan, 'zona');
+        $comboBiaya = $isTujuanZona ? self::COMBO_BIAYA_20FT_TUJUAN_ZONA : self::COMBO_BIAYA_20FT_SERVICE;
         if ($validated['is_combo'] && ($ukuran !== '20' || ($validated['status_service'] !== 'service' && ! $isTujuanZona))) {
             return back()->withInput()->with('error', 'Combo hanya tersedia untuk kontainer 20 ft dengan status Service atau tujuan Depo ZONA.');
         }
@@ -501,13 +503,13 @@ class ObAntarGudangController extends Controller
                 $validated['is_zona_mobil_panjang'] => self::ZONA_MOBIL_PANJANG_BIAYA,
                 $validated['is_sekalian_antar'] => $sekalianAntarBiaya,
                 $validated['is_ckls_mobil_panjang'] => self::CKLS_MOBIL_PANJANG_BIAYA_20FT,
-                $validated['is_combo'] => self::COMBO_BIAYA_20FT_SERVICE,
+                $validated['is_combo'] => $comboBiaya,
                 default => $pricelist?->biaya ?? $validated['nominal'],
             };
 
             if ($comboContainer) {
                 $tagihan->nomor_kontainer_kedua = $comboNumber;
-                $tagihan->biaya = ($validated['is_combo'] ? self::COMBO_BIAYA_20FT_SERVICE : self::ZONA_MOBIL_PANJANG_BIAYA) * 2;
+                $tagihan->biaya = ($validated['is_combo'] ? $comboBiaya : self::ZONA_MOBIL_PANJANG_BIAYA) * 2;
             }
             if (! $comboContainer || $itemIndex === 0) {
                 $tagihan->save();
