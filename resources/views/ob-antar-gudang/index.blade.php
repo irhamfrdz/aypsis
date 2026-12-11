@@ -526,7 +526,7 @@
                                 <div id="modal_combo_wrapper" class="hidden rounded-md border border-orange-200 bg-orange-50 p-3">
                                     <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-orange-900">
                                         <input type="checkbox" name="is_combo" id="modal_combo" value="1" class="h-4 w-4 rounded border-orange-300 text-orange-600 focus:ring-orange-500">
-                                        <span>Combo 20 ft Service</span>
+                                        <span>Combo 20 ft (Service atau tujuan Depo ZONA)</span>
                                     </label>
                                     <p class="mt-1 pl-6 text-[10px] text-orange-700">Jika dicentang, nominal OB menjadi Rp 37.500.</p>
                                 </div>
@@ -834,8 +834,9 @@
         const isDepoSpm = originOption?.dataset.isSpm === '1';
         const isZonaOrDpeEligible = isDepoZona || isDepoDpe;
 
+        const isDestinationZona = destinationOption?.textContent.toLowerCase().includes('zona') === true;
         const isServiceComboEligible = isTwentyFt
-            && isService;
+            && (isService || isDestinationZona);
         const isCklsEligible = isTwentyFt && isTemasJkt;
         const isZonaEligible = isZonaOrDpeEligible;
 

@@ -312,8 +312,9 @@ class ObAntarGudangController extends Controller
         $abaikanStatusKontainer = str_contains($namaGudangTujuan, 'temas')
             && ! $isTemasJkt;
 
-        if ($validated['is_combo'] && ($ukuran !== '20' || $validated['status_service'] !== 'service')) {
-            return back()->withInput()->with('error', 'Combo hanya tersedia untuk kontainer 20 ft dengan status Service.');
+        $isTujuanZona = str_contains($namaGudangTujuan, 'zona');
+        if ($validated['is_combo'] && ($ukuran !== '20' || ($validated['status_service'] !== 'service' && ! $isTujuanZona))) {
+            return back()->withInput()->with('error', 'Combo hanya tersedia untuk kontainer 20 ft dengan status Service atau tujuan Depo ZONA.');
         }
         if ($validated['is_ckls_mobil_panjang'] && ($ukuran !== '20' || ! $isTemasJkt)) {
             return back()->withInput()->with('error', 'CKLS menggunakan mobil panjang hanya tersedia untuk kontainer 20 ft dengan tujuan Temas JKT.');
