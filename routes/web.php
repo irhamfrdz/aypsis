@@ -1265,7 +1265,8 @@ Route::middleware([
         Route::get('nama-barang-amprahan/template', [MasterNamaBarangAmprahanController::class, 'downloadTemplate'])->name('nama-barang-amprahan.template');
         Route::post('nama-barang-amprahan/import', [MasterNamaBarangAmprahanController::class, 'import'])->name('nama-barang-amprahan.import');
         Route::get('nama-barang-amprahan/export', [MasterNamaBarangAmprahanController::class, 'export'])->name('nama-barang-amprahan.export');
-        Route::resource('nama-barang-amprahan', MasterNamaBarangAmprahanController::class);
+        Route::resource('nama-barang-amprahan', MasterNamaBarangAmprahanController::class)
+            ->middlewareFor(['create', 'store'], 'can:master-nama-barang-amprahan-create');
 
         // Master Gudang Amprahan
         Route::resource('gudang-amprahan', MasterGudangAmprahanController::class);
@@ -7142,7 +7143,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureKaryawanPresent::class, \A
         ->middleware('can:stock-amprahan-create');
     Route::post('stock-amprahan/type-barang', [\App\Http\Controllers\StockAmprahanController::class, 'storeTypeBarang'])
         ->name('stock-amprahan.type-barang.store')
-        ->middleware('can:stock-amprahan-create');
+        ->middleware('can:master-nama-barang-amprahan-create');
     Route::post('stock-amprahan/type-bon', [\App\Http\Controllers\StockAmprahanController::class, 'storeTypeBon'])
         ->name('stock-amprahan.type-bon.store')
         ->middleware('can:stock-amprahan-create');

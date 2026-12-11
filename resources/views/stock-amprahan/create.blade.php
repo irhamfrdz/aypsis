@@ -229,11 +229,13 @@
                                     <label for="master_nama_barang_amprahan_id" class="text-sm font-bold text-gray-700 group-focus-within:text-indigo-600 transition-colors">
                                         <i class="fas fa-tags mr-2 text-gray-400 group-focus-within:text-indigo-500"></i>Type Barang <span class="text-red-500">*</span>
                                     </label>
+                                    @can('master-nama-barang-amprahan-create')
                                     <button type="button" onclick="openTypeBarangModal()" id="add_type_barang_link"
                                        class="px-2 py-1 bg-green-600 text-white text-xs rounded hover:bg-green-700"
                                        title="Tambah">
                                         Tambah
                                     </button>
+                                    @endcan
                                 </div>
                                 <div class="relative">
                                     <div class="dropdown-container-type-barang">

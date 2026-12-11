@@ -1293,6 +1293,22 @@
                                 <td class="empty-cell"></td>
                             </tr>
 
+                            {{-- Master Nama Barang Amprahan --}}
+                            <tr class="submodule-row" data-parent="master">
+                                <td class="submodule">
+                                    <div class="flex items-center">
+                                        <span>Master Nama Barang Amprahan (Type Barang)</span>
+                                    </div>
+                                </td>
+                                <td class="empty-cell"></td>
+                                <td><input type="checkbox" name="permissions[master-nama-barang-amprahan][create]" value="1" class="permission-checkbox" @checked(!empty($userMatrixPermissions['master-nama-barang-amprahan']['create']))></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                            </tr>
+
                             {{-- Master Type Bon Amprahan --}}
                             <tr class="submodule-row" data-parent="master">
                                 <td class="submodule">
