@@ -7527,6 +7527,8 @@ class BiayaKapalController extends Controller
             }
             $counts['cargo_max_tv_sum'] = round($cargoMaxTvSum);
             $counts['cargo_buruh_sum'] = round($cargoBuruhSum);
+            // TKBM follows the unit saved in rekap bongkaran and keeps tonnage precision.
+            $counts['cargo_tkbm_sum'] = round($cargoBuruhSum, 3);
 
             // Extra cargo tags counting
             foreach ($cargoItems as $item) {

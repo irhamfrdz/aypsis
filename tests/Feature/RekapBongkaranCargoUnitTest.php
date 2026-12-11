@@ -60,6 +60,26 @@ class RekapBongkaranCargoUnitTest extends TestCase
         }
     }
 
+    public function test_tkbm_follows_saved_tonnage_and_preserves_decimal_precision(): void
+    {
+        DB::table('manifests')->insert([
+            'nama_kapal' => 'KM TEST', 'no_voyage' => 'AP17BJ26', 'tipe_kontainer' => 'CARGO',
+            'nama_barang' => 'CASING', 'tonnage' => 153.680, 'volume' => 175,
+            'rekap_bongkaran_unit' => 'ton',
+        ]);
+        $result = app(BiayaKapalController::class)->getContainerCounts(Request::create('/', 'POST', [
+            'kapal' => 'KM TEST', 'voyage' => 'AP17BJ26',
+        ]))->getData(true);
+        $this->assertTrue($result['success']);
+        $this->assertEquals(153.680, $result['counts']['cargo_tkbm_sum']);
+        $this->assertSame(175, $result['counts']['cargo_max_tv_sum']);
+        DB::table('manifests')->update(['rekap_bongkaran_unit' => 'm3']);
+        $result = app(BiayaKapalController::class)->getContainerCounts(Request::create('/', 'POST', [
+            'kapal' => 'KM TEST', 'voyage' => 'AP17BJ26',
+        ]))->getData(true);
+        $this->assertEquals(175, $result['counts']['cargo_tkbm_sum']);
+    }
+
     public function test_saved_rekap_units_control_buruh_cargo_without_changing_default_maximum(): void
     {
         $cargo = [

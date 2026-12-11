@@ -340,8 +340,8 @@
                     addBarangToTkbmSectionWithValue(sectionIndex, pricelistIds['40_empty'], data.counts['40'].empty);
                     barangAdded = true;
                 }
-                if (data.counts['cargo_max_tv_sum'] > 0 && pricelistIds['cargo']) {
-                    addBarangToTkbmSectionWithValue(sectionIndex, pricelistIds['cargo'], data.counts['cargo_max_tv_sum']);
+                if (data.counts['cargo_tkbm_sum'] > 0 && pricelistIds['cargo']) {
+                    addBarangToTkbmSectionWithValue(sectionIndex, pricelistIds['cargo'], data.counts['cargo_tkbm_sum']);
                     barangAdded = true;
                 }
 

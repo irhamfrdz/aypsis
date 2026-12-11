@@ -251,8 +251,8 @@
                     const barangId = pricelistIds[`${size}_${type}`];
                     if (count > 0 && barangId) addBarangToTkbmSectionWithValue(sectionIndex, barangId, count);
                 });
-                if (data.counts.cargo_max_tv_sum > 0 && pricelistIds.cargo) {
-                    addBarangToTkbmSectionWithValue(sectionIndex, pricelistIds.cargo, data.counts.cargo_max_tv_sum);
+                if (data.counts.cargo_tkbm_sum > 0 && pricelistIds.cargo) {
+                    addBarangToTkbmSectionWithValue(sectionIndex, pricelistIds.cargo, data.counts.cargo_tkbm_sum);
                 }
                 if (!container.children.length) addBarangToTkbmSection(sectionIndex);
                 calculateTotalFromAllTkbmSections();
