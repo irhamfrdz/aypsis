@@ -4234,6 +4234,10 @@ Route::middleware([
             ->middlewareFor(['edit', 'update'], 'can:tagihan-lolo-batam-v2-update')
             ->middlewareFor('destroy', 'can:tagihan-lolo-batam-v2-delete');
 
+        Route::get('tagihan-lolo-batam/rincian/template', [\App\Http\Controllers\TagihanLoloBatamController::class, 'templateItems'])
+            ->name('tagihan-lolo-batam.items.template')->middleware('can:tagihan-lolo-batam-update');
+        Route::post('tagihan-lolo-batam/{tagihanLoloBatam}/rincian/import', [\App\Http\Controllers\TagihanLoloBatamController::class, 'importItems'])
+            ->name('tagihan-lolo-batam.items.import')->middleware('can:tagihan-lolo-batam-update');
         Route::get('tagihan-lolo-batam/export', [\App\Http\Controllers\TagihanLoloBatamController::class, 'export'])
             ->name('tagihan-lolo-batam.export')
             ->middleware('can:tagihan-lolo-batam-export');
