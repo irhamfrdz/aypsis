@@ -144,13 +144,14 @@ class TagihanLoloBatamV2Controller extends Controller
             'items.*.nomor_kontainer' => 'required|string|max:100',
             'items.*.size' => 'nullable|in:20,40,45',
             'items.*.tanggal_lolo' => 'required|date',
-            'items.*.kegiatan' => 'required|string|max:255',
+            'items.*.kegiatan' => 'nullable|string|max:255',
             'items.*.tarif' => 'required|numeric|min:0|max:999999999|decimal:0,2',
             'items.*.jumlah' => 'required|integer|min:1|max:1000',
         ]);
         $totalCents = 0;
         $data['items'] = array_map(function ($item) use (&$totalCents) {
             $item = array_intersect_key($item, array_flip(['nomor_kontainer', 'size', 'tanggal_lolo', 'kegiatan', 'tarif', 'jumlah']));
+            $item['kegiatan'] = $item['kegiatan'] ?? 'LOLO';
             $cents = (int) round((float) $item['tarif'] * 100) * (int) $item['jumlah'];
             $totalCents += $cents;
             $item['nomor_kontainer'] = strtoupper(trim($item['nomor_kontainer']));

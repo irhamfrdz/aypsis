@@ -88,7 +88,7 @@
         </section>
         <section class="lf-card" aria-labelledby="rincian-lolo-title">
             <div class="lf-section-head"><span class="lf-section-icon"><i class="fas fa-cubes" aria-hidden="true"></i></span><div><h2 id="rincian-lolo-title">Rincian LOLO</h2><p class="lf-description">Isi tarif dalam angka, contoh 125000 atau 125000.50. Total = tarif &times; jumlah.</p></div></div>
-            <div class="lf-table-scroll" tabindex="0" role="region" aria-label="Rincian LOLO, gulir untuk melihat seluruh kolom"><table><thead><tr><th scope="col">Kontainer *</th><th scope="col">Size</th><th scope="col">Tanggal LOLO *</th><th scope="col">Kegiatan *</th><th scope="col" style="text-align: right;">Tarif (Rp) *</th><th scope="col" style="text-align: center;">Jumlah *</th><th scope="col" style="text-align: right;">Total (Rp)</th><th scope="col">Aksi</th></tr></thead><tbody id="lolo-items"></tbody></table></div>
+            <div class="lf-table-scroll" tabindex="0" role="region" aria-label="Rincian LOLO, gulir untuk melihat seluruh kolom"><table><thead><tr><th scope="col">Kontainer *</th><th scope="col">Size</th><th scope="col">Tanggal LOLO *</th><th scope="col" style="text-align: right;">Tarif (Rp) *</th><th scope="col" style="text-align: center;">Jumlah *</th><th scope="col" style="text-align: right;">Total (Rp)</th><th scope="col">Aksi</th></tr></thead><tbody id="lolo-items"></tbody></table></div>
             <div class="lf-detail-actions"><button type="button" id="add-item" class="lf-button lf-add"><i class="fas fa-plus" aria-hidden="true"></i> Tambah Rincian</button><span class="lf-description" style="margin: 0;">Maksimal 100 rincian per tagihan.</span></div>
             <div class="lf-summary"><div><p class="lf-summary-label">GRAND TOTAL</p><p class="lf-description">Jumlah seluruh biaya pada rincian LOLO.</p></div><div class="lf-grand-total" role="status" aria-live="polite">Rp <span id="grand-total">0</span></div></div>
         </section>
@@ -100,7 +100,6 @@
         <td class="p-1"><select data-field="nomor_kontainer" required aria-label="Nomor kontainer" style="width: 230px;"><option value="">Pilih kontainer...</option></select></td>
         <td class="p-1"><select data-field="size" aria-label="Size kontainer" class="border rounded p-2"><option value="">-</option><option>20</option><option>40</option><option>45</option></select></td>
         <td class="p-1"><input data-field="tanggal_lolo" type="date" required aria-label="Tanggal LOLO" class="border rounded p-2"></td>
-        <td class="p-1"><input data-field="kegiatan" required maxlength="255" aria-label="Kegiatan" class="border rounded p-2 w-40"></td>
         <td class="p-1"><input data-field="tarif" type="number" min="0" max="999999999" step="0.01" required aria-label="Tarif" class="border rounded p-2 w-36"></td>
         <td class="p-1"><input data-field="jumlah" type="number" min="1" max="1000" step="1" required aria-label="Jumlah" class="border rounded p-2 w-20"></td>
         <td class="p-2 whitespace-nowrap row-total">0</td><td><button type="button" class="remove-item text-red-600 p-2">Hapus</button></td>
@@ -126,7 +125,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const row = document.getElementById('item-template').content.firstElementChild.cloneNode(true);
         row.querySelectorAll('[data-field]').forEach(input => {
             input.name = `items[${nextIndex}][${input.dataset.field}]`;
-            let value = data[input.dataset.field] ?? (input.dataset.field === 'jumlah' ? 1 : '');
+            const defaults = {jumlah: 1, tarif: 1800};
+            let value = data[input.dataset.field] ?? defaults[input.dataset.field] ?? '';
             if (input.dataset.field === 'tanggal_lolo') value = String(value).slice(0, 10);
             if (input.dataset.field === 'nomor_kontainer' && value) {
                 input.add(new Option(value, value, true, true));

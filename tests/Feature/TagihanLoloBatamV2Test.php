@@ -87,6 +87,19 @@ class TagihanLoloBatamV2Test extends TestCase
         $this->assertDatabaseCount('tagihan_lolo_batam_v2_items', 0);
     }
 
+    public function test_bill_can_be_saved_without_kegiatan(): void
+    {
+        $data = $this->payload();
+        unset($data['items'][0]['kegiatan']);
+        $data['items'][0]['tarif'] = 1800;
+
+        app(TagihanLoloBatamV2Controller::class)->store($this->request($data));
+
+        $tagihan = TagihanLoloBatamV2::firstOrFail();
+        $this->assertSame('LOLO', $tagihan->items->first()->kegiatan);
+        $this->assertSame('5400.00', $tagihan->total_tagihan);
+    }
+
     public function test_negative_rates_and_empty_details_are_rejected(): void
     {
         $controller = app(TagihanLoloBatamV2Controller::class);
