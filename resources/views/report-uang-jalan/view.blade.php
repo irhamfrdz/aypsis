@@ -48,7 +48,7 @@
                     </span>
                     <input type="text" name="search" value="{{ $search }}" 
                            class="w-full pl-10 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white transition duration-200" 
-                           placeholder="Cari Nomor UJ/Pranota, Surat Jalan, Supir, atau Kontainer...">
+                           placeholder="Cari Nomor Accurate, UJ/Pranota, Surat Jalan, Supir, atau Kontainer...">
                 </div>
             </div>
             <button type="submit" class="px-6 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-lg transition duration-200">

@@ -15,6 +15,14 @@ use Illuminate\Http\Request;
 
 class ReportUangJalanController extends Controller
 {
+    private function filterNomorAccurate($query, string $search): void
+    {
+        $query->where(function ($query) use ($search) {
+            $query->where('nomor_accurate', 'like', "%{$search}%")
+                ->orWhereRaw("REPLACE(nomor_accurate, ' ', '') LIKE ?", ['%'.str_replace(' ', '', $search).'%']);
+        });
+    }
+
     private function invoiceIds($value): array
     {
         $decoded = is_string($value) ? json_decode($value, true) : $value;
@@ -358,6 +366,7 @@ class ReportUangJalanController extends Controller
             $query->where(function ($q) use ($search) {
                 $q->where('nomor', 'like', "%{$search}%")
                     ->orWhere('nomor_accurate', 'like', "%{$search}%")
+                    ->orWhereRaw("REPLACE(nomor_accurate, ' ', '') LIKE ?", ['%'.str_replace(' ', '', $search).'%'])
                     ->orWhere('keterangan', 'like', "%{$search}%")
                     ->orWhere('penerima', 'like', "%{$search}%")
                     ->orWhere('nomor_polisi', 'like', "%{$search}%");
@@ -437,8 +446,14 @@ class ReportUangJalanController extends Controller
                 ->whereBetween('tanggal_pranota', [$startDate->toDateString(), $endDate->toDateString()]);
 
             if ($search) {
-                $query->where(function ($q) use ($search) {
+                $matchingPayments = $paymentModel::query();
+                $this->filterNomorAccurate($matchingPayments, $search);
+                $matchingPranotaIds = $matchingPayments->get([$paymentIdsColumn])
+                    ->flatMap(fn ($payment) => $payment->$paymentIdsColumn ?? [])
+                    ->filter()->unique()->values()->all();
+                $query->where(function ($q) use ($search, $matchingPranotaIds) {
                     $q->where('nomor_pranota', 'like', "%{$search}%")
+                        ->orWhereIn('id', $matchingPranotaIds)
                         ->orWhereHas('items.tagihanOb', function ($itemQuery) use ($search) {
                             $itemQuery->where('nomor_kontainer', 'like', "%{$search}%")
                                 ->orWhere('nomor_surat_jalan', 'like', "%{$search}%")
@@ -552,6 +567,9 @@ class ReportUangJalanController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('nomor_uang_jalan', 'like', "%{$search}%")
+                    ->orWhereHas('pranotaUangJalan.pembayaranPranotaUangJalans', function ($paymentQuery) use ($search) {
+                        $this->filterNomorAccurate($paymentQuery, $search);
+                    })
                     ->orWhereHas('suratJalan', function ($sq) use ($search) {
                         $sq->where('no_surat_jalan', 'like', "%{$search}%")
                             ->orWhere('supir', 'like', "%{$search}%")
@@ -621,6 +639,9 @@ class ReportUangJalanController extends Controller
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('nomor_uang_jalan', 'like', "%{$search}%")
+                    ->orWhereHas('pranotaUangJalan.pembayaranPranotaUangJalans', function ($paymentQuery) use ($search) {
+                        $this->filterNomorAccurate($paymentQuery, $search);
+                    })
                     ->orWhereHas('suratJalan', function ($sq) use ($search) {
                         $sq->where('no_surat_jalan', 'like', "%{$search}%")
                             ->orWhere('supir', 'like', "%{$search}%")
