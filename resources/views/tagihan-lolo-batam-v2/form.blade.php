@@ -87,6 +87,18 @@
         </div>
         </section>
         <section class="lf-card" aria-labelledby="rincian-lolo-title">
+            @if(!$tagihan->exists)
+            <div class="p-4 border-b bg-green-50">
+                <label for="lolo-excel" class="block text-sm font-semibold mb-2">Import Excel Rincian LOLO</label>
+                <div class="flex flex-wrap items-center gap-3">
+                    <input id="lolo-excel" type="file" accept=".xlsx,.xls" class="text-sm max-w-full">
+                    <button type="button" id="import-lolo-excel" class="lf-button">Import Excel</button>
+                    <a href="{{ route('tagihan-lolo-batam-v2.items.template') }}" class="text-sm underline">Download Template</a>
+                </div>
+                <p class="text-xs text-gray-600 mt-2">Data Excel ditambahkan ke rincian form dan disimpan setelah klik Simpan Tagihan. Maksimal total 100 rincian, file .xlsx/.xls 5 MB. Tarif kosong menjadi Rp1.800, jumlah kosong menjadi 1. Tanggal: YYYY-MM-DD atau tanggal Excel. Operator opsional: isi ID yang tercantum di pilihan operator. Hapus baris contoh pada template.</p>
+                <p id="import-lolo-status" role="status" class="text-sm mt-2"></p>
+            </div>
+            @endif
             <div class="lf-section-head"><span class="lf-section-icon"><i class="fas fa-cubes" aria-hidden="true"></i></span><div><h2 id="rincian-lolo-title">Rincian LOLO</h2><p class="lf-description">Isi tarif dalam angka, contoh 125000 atau 125000.50. Total = tarif &times; jumlah.</p></div></div>
             <div class="lf-table-scroll" tabindex="0" role="region" aria-label="Rincian LOLO, gulir untuk melihat seluruh kolom"><table><thead><tr><th scope="col">Kontainer *</th><th scope="col">Size</th><th scope="col">Tanggal LOLO *</th><th scope="col">Operator</th><th scope="col" style="text-align: right;">Tarif (Rp) *</th><th scope="col" style="text-align: center;">Jumlah *</th><th scope="col" style="text-align: right;">Total (Rp)</th><th scope="col">Aksi</th></tr></thead><tbody id="lolo-items"></tbody></table></div>
             <div class="lf-detail-actions"><button type="button" id="add-item" class="lf-button lf-add"><i class="fas fa-plus" aria-hidden="true"></i> Tambah Rincian</button><span class="lf-description" style="margin: 0;">Maksimal 100 rincian per tagihan.</span></div>
@@ -103,7 +115,7 @@
         <td class="p-1"><select data-field="operator_karyawan_id" aria-label="Operator LOLO" class="border rounded p-2" style="min-width: 180px;">
             <option value="">Pilih operator...</option>
             @foreach($operators as $operator)
-                <option value="{{ $operator->id }}">{{ $operator->nama_lengkap }}</option>
+                <option value="{{ $operator->id }}">{{ $operator->nama_lengkap }} (#{{ $operator->id }})</option>
             @endforeach
         </select></td>
         <td class="p-1"><input data-field="tarif" type="number" min="0" max="999999999" step="0.01" required aria-label="Tarif" class="border rounded p-2 w-36"></td>
@@ -137,6 +149,9 @@ document.addEventListener('DOMContentLoaded', () => {
             if (input.dataset.field === 'nomor_kontainer' && value) {
                 input.add(new Option(value, value, true, true));
             } else {
+                if (input.dataset.field === 'operator_karyawan_id' && value && !Array.from(input.options).some(option => option.value === String(value))) {
+                    input.add(new Option(`${data.operator || 'Operator'} (#${value})`, value));
+                }
                 input.value = value;
             }
         });
@@ -177,6 +192,37 @@ document.addEventListener('DOMContentLoaded', () => {
     Object.values(initial).forEach(add);
     if (!body.children.length) add();
     document.getElementById('add-item').addEventListener('click', () => add());
+    document.getElementById('import-lolo-excel')?.addEventListener('click', async function() {
+        const status = document.getElementById('import-lolo-status');
+        const file = document.getElementById('lolo-excel').files[0];
+        status.textContent = '';
+        if (!file) { status.textContent = 'Pilih file Excel terlebih dahulu.'; return; }
+        const formData = new FormData();
+        formData.append('file_excel', file);
+        formData.append('_token', document.querySelector('#add-item').closest('form').querySelector('[name="_token"]').value);
+        this.disabled = true;
+        status.textContent = 'Membaca Excel...';
+        try {
+            const response = await fetch({{ Illuminate\Support\Js::from(route('tagihan-lolo-batam-v2.items.import', [], false)) }}, {
+                method: 'POST', headers: {Accept: 'application/json'}, body: formData,
+            });
+            const result = await response.json();
+            if (!response.ok) throw new Error(Object.values(result.errors || {}).flat()[0] || result.message || 'Import gagal.');
+            const emptyRows = Array.from(body.children).filter(row => !row.querySelector('[data-field="nomor_kontainer"]').value);
+            if (body.children.length - emptyRows.length + result.items.length > 100) throw new Error('Total rincian setelah import melebihi 100.');
+            emptyRows.forEach(row => {
+                window.jQuery(row.querySelector('[data-field="nomor_kontainer"]')).select2('destroy');
+                row.remove();
+            });
+            result.items.forEach(add);
+            status.textContent = `${result.items.length} rincian berhasil dimuat. Periksa lalu klik Simpan Tagihan.`;
+            document.getElementById('lolo-excel').value = '';
+        } catch (error) {
+            status.textContent = error.message || 'Import gagal. Silakan coba lagi.';
+        } finally {
+            this.disabled = false;
+        }
+    });
     body.addEventListener('input', calculate);
 });
 </script>

@@ -7,9 +7,12 @@ use App\Models\TagihanLoloBatamV2;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Tests\TestCase;
 
 class TagihanLoloBatamV2Test extends TestCase
@@ -131,6 +134,72 @@ class TagihanLoloBatamV2Test extends TestCase
         $data['items'][0]['operator_karyawan_id'] = 999;
         $this->expectException(ValidationException::class);
         app(TagihanLoloBatamV2Controller::class)->store($this->request($data));
+    }
+
+    private function importExcel(array $rows)
+    {
+        $path = tempnam(sys_get_temp_dir(), 'lolo-v2-');
+        try {
+            $sheet = new Spreadsheet;
+            $sheet->getActiveSheet()->fromArray(array_merge([
+                ['nomor_kontainer', 'size', 'tanggal_lolo', 'operator_karyawan_id', 'tarif', 'jumlah'],
+            ], $rows));
+            (new Xlsx($sheet))->save($path);
+            $sheet->disconnectWorksheets();
+            $request = Request::create('/', 'POST', [], [], [
+                'file_excel' => new UploadedFile($path, 'rincian.xlsx', null, null, true),
+            ]);
+
+            return app(TagihanLoloBatamV2Controller::class)->importItems($request)->getData(true);
+        } finally {
+            if (is_file($path)) unlink($path);
+        }
+    }
+
+    public function test_excel_fills_create_form_without_saving_a_bill(): void
+    {
+        $operatorId = DB::table('karyawans')->insertGetId(['nama_lengkap' => 'Operator Excel', 'pekerjaan' => 'OPERATOR FORKLIFT']);
+        $result = $this->importExcel([
+            ['abcd1234567', '20', '2026-12-11', $operatorId, null, null],
+            ['EFGH7654321', '40', 46367, null, 2000.25, 2],
+        ]);
+        $this->assertCount(2, $result['items']);
+        $this->assertSame('ABCD1234567', $result['items'][0]['nomor_kontainer']);
+        $this->assertSame(1800, $result['items'][0]['tarif']);
+        $this->assertSame(1, $result['items'][0]['jumlah']);
+        $this->assertSame('Operator Excel', $result['items'][0]['operator']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $result['items'][1]['tanggal_lolo']);
+        $this->assertDatabaseCount('tagihan_lolo_batam_v2', 0);
+
+        $payload = $this->payload();
+        $payload['items'] = $result['items'];
+        app(TagihanLoloBatamV2Controller::class)->store($this->request($payload));
+        $bill = TagihanLoloBatamV2::firstOrFail();
+        $this->assertSame('5800.50', $bill->total_tagihan);
+        $this->assertSame('Operator Excel', $bill->items->first()->operator);
+    }
+
+    public function test_excel_invalid_rows_are_rejected_with_line_number(): void
+    {
+        try {
+            $this->importExcel([
+                ['ABCD1234567', '20', '2026-12-11', null, 1800, 1],
+                ['EFGH7654321', '20', '2026-12-11', null, -1, 1],
+            ]);
+            $this->fail('Expected invalid Excel to be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('Baris 3', $exception->errors()['file_excel'][0]);
+        }
+        $this->assertDatabaseCount('tagihan_lolo_batam_v2_items', 0);
+    }
+
+    public function test_excel_routes_require_create_permission(): void
+    {
+        foreach (['template', 'import'] as $action) {
+            $route = app('router')->getRoutes()->getByName('tagihan-lolo-batam-v2.items.'.$action);
+            $this->assertContains('can:tagihan-lolo-batam-v2-create', $route->gatherMiddleware());
+        }
+        $this->assertNull(app('router')->getRoutes()->getByName('tagihan-lolo-batam.items.import'));
     }
 
     public function test_negative_rates_and_empty_details_are_rejected(): void

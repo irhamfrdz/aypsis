@@ -42,12 +42,6 @@
     </div>
     @endif
 
-    @if($errors->any())
-    <div class="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-800 text-sm" role="alert">
-        @foreach($errors->all() as $error)<p>{{ $error }}</p>@endforeach
-    </div>
-    @endif
-
     {{-- Main Document Card --}}
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden mb-6">
         {{-- Document Header / Metadata --}}
@@ -112,20 +106,6 @@
             <h2 class="text-sm font-bold text-gray-800 uppercase tracking-wider mb-4 flex items-center">
                 <i class="fas fa-list-ol text-indigo-500 mr-2"></i> Rincian Kontainer LOLO Batam
             </h2>
-
-            @can('tagihan-lolo-batam-update')
-            <form action="{{ route('tagihan-lolo-batam.items.import', $tagihanLoloBatam) }}" method="POST" enctype="multipart/form-data" class="mb-5 p-4 bg-green-50 border border-green-200 rounded-xl">
-                @csrf
-                <label for="lolo-excel" class="block text-sm font-semibold text-gray-800 mb-2">Upload Excel Rincian LOLO</label>
-                <p class="text-xs text-gray-600 mb-3">Data akan ditambahkan ke rincian saat ini. Total dihitung dari tarif &times; jumlah. Operator mengikuti operator tagihan; untuk tagihan campuran, atur operator melalui Edit.</p>
-                <div class="flex flex-wrap items-center gap-3">
-                    <input id="lolo-excel" name="file_excel" type="file" accept=".xlsx,.xls" required class="text-sm max-w-full">
-                    <button type="submit" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-semibold">Upload Excel</button>
-                    <a href="{{ route('tagihan-lolo-batam.items.template') }}" class="text-sm text-green-800 underline">Download Template</a>
-                </div>
-                <p class="text-xs text-gray-600 mt-2">Format .xlsx/.xls, maksimal 5 MB dan 1.000 rincian. Tanggal: YYYY-MM-DD atau tanggal Excel. Tarif berupa angka tanpa pemisah ribuan. Hapus baris contoh sebelum mengisi data.</p>
-            </form>
-            @endcan
 
             <div class="border rounded-xl overflow-hidden">
                 <table class="min-w-full divide-y divide-gray-200">

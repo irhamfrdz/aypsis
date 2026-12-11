@@ -4222,6 +4222,10 @@ Route::middleware([
             ->middleware('can:langsir-batam-delete');
 
         // 🏗️ TAGIHAN LOLO BATAM
+        Route::get('tagihan-lolo-batam-v2/rincian/template', [\App\Http\Controllers\TagihanLoloBatamV2Controller::class, 'templateItems'])
+            ->name('tagihan-lolo-batam-v2.items.template')->middleware('can:tagihan-lolo-batam-v2-create');
+        Route::post('tagihan-lolo-batam-v2/rincian/import', [\App\Http\Controllers\TagihanLoloBatamV2Controller::class, 'importItems'])
+            ->name('tagihan-lolo-batam-v2.items.import')->middleware('can:tagihan-lolo-batam-v2-create');
         Route::get('tagihan-lolo-batam-v2/api/kontainers', [\App\Http\Controllers\TagihanLoloBatamV2Controller::class, 'searchKontainers'])
             ->name('tagihan-lolo-batam-v2.kontainers')
             ->middleware('can:tagihan-lolo-batam-v2-view');
@@ -4234,10 +4238,6 @@ Route::middleware([
             ->middlewareFor(['edit', 'update'], 'can:tagihan-lolo-batam-v2-update')
             ->middlewareFor('destroy', 'can:tagihan-lolo-batam-v2-delete');
 
-        Route::get('tagihan-lolo-batam/rincian/template', [\App\Http\Controllers\TagihanLoloBatamController::class, 'templateItems'])
-            ->name('tagihan-lolo-batam.items.template')->middleware('can:tagihan-lolo-batam-update');
-        Route::post('tagihan-lolo-batam/{tagihanLoloBatam}/rincian/import', [\App\Http\Controllers\TagihanLoloBatamController::class, 'importItems'])
-            ->name('tagihan-lolo-batam.items.import')->middleware('can:tagihan-lolo-batam-update');
         Route::get('tagihan-lolo-batam/export', [\App\Http\Controllers\TagihanLoloBatamController::class, 'export'])
             ->name('tagihan-lolo-batam.export')
             ->middleware('can:tagihan-lolo-batam-export');

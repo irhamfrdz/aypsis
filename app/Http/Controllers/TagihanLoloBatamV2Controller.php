@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Imports\TagihanLoloBatamV2ItemsImport;
 use App\Models\Karyawan;
 use App\Models\TagihanLoloBatamV2;
 use Illuminate\Http\Request;
@@ -10,6 +11,41 @@ use Illuminate\Validation\ValidationException;
 
 class TagihanLoloBatamV2Controller extends Controller
 {
+    public function templateItems()
+    {
+        return \Maatwebsite\Excel\Facades\Excel::download(new class implements \Maatwebsite\Excel\Concerns\FromArray
+        {
+            public function array(): array
+            {
+                return [
+                    ['nomor_kontainer', 'size', 'tanggal_lolo', 'operator_karyawan_id', 'tarif', 'jumlah'],
+                    ['ABCD1234567', '20', now()->format('Y-m-d'), '', 1800, 1],
+                ];
+            }
+        }, 'template-rincian-lolo-batam-v2.xlsx');
+    }
+
+    public function importItems(Request $request)
+    {
+        $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
+        $import = new TagihanLoloBatamV2ItemsImport;
+        try {
+            $sheets = \Maatwebsite\Excel\Facades\Excel::toCollection($import, $request->file('file_excel'));
+        } catch (\Throwable $exception) {
+            report($exception);
+            throw ValidationException::withMessages(['file_excel' => 'File Excel tidak dapat dibaca. Gunakan template yang tersedia.']);
+        }
+
+        $items = $import->items($sheets->first() ?? collect());
+        $names = Karyawan::whereIn('id', collect($items)->pluck('operator_karyawan_id')->filter()->unique())->pluck('nama_lengkap', 'id');
+        foreach ($items as &$item) {
+            $item['operator'] = $names[$item['operator_karyawan_id'] ?? null] ?? null;
+        }
+        unset($item);
+
+        return response()->json(['items' => $items]);
+    }
+
     public function searchKontainers(Request $request)
     {
         $data = $request->validate(['q' => 'nullable|string|max:100', 'page' => 'nullable|integer|min:1']);

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Imports\TagihanLoloBatamItemsImport;
 use App\Models\LangsirBatam;
 use App\Models\MasterPricelistLoloBatam;
 use App\Models\SuratJalanBongkaranBatam;
@@ -16,53 +15,6 @@ use Illuminate\Support\Facades\Validator;
 
 class TagihanLoloBatamController extends Controller
 {
-    public function templateItems()
-    {
-        return \Maatwebsite\Excel\Facades\Excel::download(new class implements \Maatwebsite\Excel\Concerns\FromArray
-        {
-            public function array(): array
-            {
-                return [
-                    ['nomor_kontainer', 'size', 'tipe_kontainer', 'tanggal_lolo', 'kegiatan', 'tarif', 'jumlah', 'nomor_surat_jalan', 'keterangan'],
-                    ['ABCD1234567', '20', 'FULL', now()->format('Y-m-d'), 'LOLO Batam', 1800, 1, '', ''],
-                ];
-            }
-        }, 'template-rincian-lolo-batam.xlsx');
-    }
-
-    public function importItems(Request $request, TagihanLoloBatam $tagihanLoloBatam)
-    {
-        $request->validate(['file_excel' => 'required|file|mimes:xlsx,xls|max:5120']);
-        $import = new TagihanLoloBatamItemsImport;
-        try {
-            $sheets = \Maatwebsite\Excel\Facades\Excel::toCollection($import, $request->file('file_excel'));
-        } catch (\Throwable $exception) {
-            report($exception);
-            throw \Illuminate\Validation\ValidationException::withMessages(['file_excel' => 'File Excel tidak dapat dibaca. Gunakan template yang tersedia.']);
-        }
-        $items = $import->items($sheets->first() ?? collect());
-        DB::transaction(function () use ($items, $tagihanLoloBatam) {
-            $tagihan = TagihanLoloBatam::whereKey($tagihanLoloBatam->id)->lockForUpdate()->firstOrFail();
-            $totalCents = (int) round((float) $tagihan->items()->sum('total') * 100);
-            foreach ($items as $item) {
-                $totalCents += (int) round($item['total'] * 100);
-            }
-            if ($totalCents > 999999999999999) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['file_excel' => 'Total tagihan melebihi batas nominal.']);
-            }
-            foreach ($items as $item) {
-                $item['tipe_operator'] = in_array($tagihan->tipe_operator, ['AYP', 'VENDOR'], true) ? $tagihan->tipe_operator : null;
-                $item['operator_karyawan_id'] = $item['tipe_operator'] === 'AYP' ? $tagihan->operator_karyawan_id : null;
-                $item['operator'] = $item['tipe_operator'] ? $tagihan->operator : null;
-                $tagihan->items()->create($item);
-            }
-            $tagihan->update(['total_tagihan' => $totalCents / 100, 'updated_by' => Auth::id()]);
-        });
-
-        return redirect()->route('tagihan-lolo-batam.show', $tagihanLoloBatam)
-            ->with('success', count($items).' rincian LOLO berhasil ditambahkan dari Excel.');
-    }
-
     public function updateOperator(Request $request, string $sumber, int $id)
     {
         abort_unless(\Illuminate\Support\Facades\Gate::any(['tagihan-lolo-batam-create', 'tagihan-lolo-batam-update']), 403);
