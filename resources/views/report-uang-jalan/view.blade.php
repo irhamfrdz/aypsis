@@ -134,6 +134,9 @@
                             </td>
                             <td class="px-4 py-4 whitespace-nowrap">
                                 <div class="text-sm text-gray-700">{{ $namaBarang }}</div>
+                                @if($uj->_report_note ?? null)
+                                    <div class="text-xs text-amber-700 whitespace-normal max-w-sm mt-1">{{ $uj->_report_note }}</div>
+                                @endif
                                 @if($uj->_report_kontainer ?? null)
                                     <div class="text-xs text-gray-500">{{ $uj->_report_kontainer }}</div>
                                 @endif

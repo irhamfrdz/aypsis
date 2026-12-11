@@ -128,7 +128,7 @@ class ReportUangJalanExport implements FromArray, ShouldAutoSize, WithColumnForm
                 (float) $lainLain,
                 $ujAdjTotal != 0 ? (float) $ujAdjTotal : 0,
                 (float) ($uj->jumlah_total ?? 0),
-                $standalonePayment ? ($standalonePayment->keterangan ?: 'Pembayaran Aktivitas Lain') : '', // Keterangan Adj.
+                $uj->_report_note ?? ($standalonePayment ? ($standalonePayment->keterangan ?: 'Pembayaran Aktivitas Lain') : ''), // Keterangan Adj.
                 $uj->createdBy->name ?? '-',
             ];
 

@@ -7,6 +7,7 @@ use App\Models\PembatalanSuratJalan;
 use App\Models\PembayaranAktivitasLain;
 use App\Models\PembayaranPranotaOb;
 use App\Models\PembayaranPranotaObAntarGudang;
+use App\Models\PembayaranPranotaUangJalan;
 use App\Models\PranotaObAntarGudang;
 use App\Models\PranotaObMuatTemas;
 use App\Models\UangJalan;
@@ -15,6 +16,72 @@ use Illuminate\Http\Request;
 
 class ReportUangJalanController extends Controller
 {
+    private function appendPaymentReconciliation(&$rows, $startDate, $endDate, $search): void
+    {
+        $query = PembayaranPranotaUangJalan::with(['pranotaUangJalans.uangJalans.pranotaUangJalan.pembayaranPranotaUangJalans', 'createdBy'])
+            ->where('status_pembayaran', 'paid')
+            ->whereBetween('tanggal_pembayaran', [$startDate->toDateString(), $endDate->toDateString()]);
+        if ($search) {
+            $query->where(function ($query) use ($search) {
+                $query->where(function ($query) use ($search) {
+                    $this->filterNomorAccurate($query, $search);
+                })->orWhere('nomor_pembayaran', 'like', "%{$search}%")
+                    ->orWhereHas('pranotaUangJalans', fn ($query) => $query->where('nomor_pranota', 'like', "%{$search}%"));
+            });
+        }
+        foreach ($query->get() as $payment) {
+            // Compare the complete source details, not a date/search-filtered subset.
+            $details = $payment->pranotaUangJalans->flatMap->uangJalans->unique('id');
+            $details = $details->filter(function ($detail) use ($payment) {
+                $latest = $detail->pranotaUangJalan->flatMap->pembayaranPranotaUangJalans->sortByDesc('tanggal_pembayaran')->first();
+
+                return $latest && $latest->id === $payment->id;
+            });
+            $currentCents = (int) round($details->sum('jumlah_total') * 100);
+            $paidCents = (int) round((float) ($payment->total_tagihan_setelah_penyesuaian ?? $payment->total_pembayaran) * 100);
+            $difference = ($paidCents - $currentCents) / 100;
+            if (abs($difference) < 0.005) {
+                continue;
+            }
+            $row = new UangJalan;
+            $row->id = -(4000000000 + $payment->id);
+            $row->tanggal_uang_jalan = $payment->tanggal_pembayaran;
+            $row->nomor_uang_jalan = $payment->nomor_pembayaran;
+            $row->jumlah_uang_jalan = $difference;
+            $row->jumlah_total = $difference;
+            $row->_report_type = 'Rekonsiliasi Pembayaran';
+            $row->_report_nomor_bukti = $payment->nomor_accurate ?: '-';
+            $row->_report_note = 'Selisih pembayaran historis dengan rincian saat ini. Pranota: '.$payment->pranotaUangJalans->pluck('nomor_pranota')->implode(', ')
+                .'. Pembayaran Rp '.number_format($paidCents / 100, 0, ',', '.').'; rincian Rp '.number_format($currentCents / 100, 0, ',', '.').'.';
+            $sj = new \App\Models\SuratJalan;
+            $sj->no_surat_jalan = '-';
+            $sj->jenis_barang = 'Rekonsiliasi pembayaran historis';
+            $sj->setRelation('supirKaryawan', null);
+            $row->setRelation('suratJalan', $sj);
+            $row->setRelation('suratJalanBongkaran', null);
+            $row->setRelation('pranotaUangJalan', collect());
+            $row->setRelation('createdBy', $payment->createdBy);
+            $rows->push($row);
+        }
+    }
+
+    private function filterAdjustmentsByAccurate($adjustments, $search)
+    {
+        if (! $search) {
+            return $adjustments;
+        }
+        $query = PembayaranPranotaUangJalan::query();
+        $this->filterNomorAccurate($query, $search);
+        if (! $query->exists()) {
+            return $adjustments;
+        }
+        $needle = mb_strtolower(str_replace(' ', '', $search));
+
+        return $adjustments->map(fn ($items) => $items->filter(fn ($item) => str_contains(
+            mb_strtolower(str_replace(' ', '', (string) ($item->_resolved_nomor_bukti ?? ''))), $needle
+        )));
+    }
+
     private function filterNomorAccurate($query, string $search): void
     {
         $query->where(function ($query) use ($search) {
@@ -594,6 +661,8 @@ class ReportUangJalanController extends Controller
         $this->appendStandalonePembatalans($uangJalans, $adjustmentsByUjId, $startDate, $endDate, $search);
         $this->appendStandalonePembayaranAktivitasLain($uangJalans, $adjustmentsByUjId, $startDate, $endDate, $search);
         $this->appendPranotaObRows($uangJalans, $startDate, $endDate, $search);
+        $this->appendPaymentReconciliation($uangJalans, $startDate, $endDate, $search);
+        $adjustmentsByUjId = $this->filterAdjustmentsByAccurate($adjustmentsByUjId, $search);
 
         $periodTotals = [
             'uang_jalan' => $uangJalans->sum('jumlah_uang_jalan'),
@@ -666,6 +735,8 @@ class ReportUangJalanController extends Controller
         $this->appendStandalonePembatalans($uangJalans, $adjustmentsByUjId, $startDate, $endDate, $search);
         $this->appendStandalonePembayaranAktivitasLain($uangJalans, $adjustmentsByUjId, $startDate, $endDate, $search);
         $this->appendPranotaObRows($uangJalans, $startDate, $endDate, $search);
+        $this->appendPaymentReconciliation($uangJalans, $startDate, $endDate, $search);
+        $adjustmentsByUjId = $this->filterAdjustmentsByAccurate($adjustmentsByUjId, $search);
 
         // In export, order needs to be ascending as before
         $uangJalans = $uangJalans->sortBy('tanggal_uang_jalan')->values();
