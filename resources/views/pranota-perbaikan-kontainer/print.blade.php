@@ -370,13 +370,18 @@
         </div>
         @endif
 
+        @php
+            $kontainerDenganHistory = collect($pranota->items ?? [])->filter(function ($item) use ($printType) {
+                $biayaPerbaikan = (float) ($item['biaya_riil'] ?? 0) > 0 ? (float) $item['biaya_riil'] : (float) ($item['estimasi_biaya'] ?? 0);
+                return $printType === 'cat' ? (float) ($item['biaya_cat'] ?? 0) > 0 : ($printType === 'perbaikan' ? $biayaPerbaikan > 0 : true);
+            })->pluck('no_kontainer')->filter()->unique()
+                ->filter(fn ($nomor) => $riwayatPerKontainer->get($nomor, collect())->isNotEmpty());
+        @endphp
+        @if($kontainerDenganHistory->isNotEmpty())
         <section class="history-section">
             <h2>HISTORY PERBAIKAN KONTAINER</h2>
             <p>Riwayat di luar item pranota ini. Biaya history tidak termasuk total tagihan di atas.</p>
-            @foreach(collect($pranota->items ?? [])->filter(function ($item) use ($printType) {
-                $biayaPerbaikan = (float) ($item['biaya_riil'] ?? 0) > 0 ? (float) $item['biaya_riil'] : (float) ($item['estimasi_biaya'] ?? 0);
-                return $printType === 'cat' ? (float) ($item['biaya_cat'] ?? 0) > 0 : ($printType === 'perbaikan' ? $biayaPerbaikan > 0 : true);
-            })->pluck('no_kontainer')->filter()->unique() as $nomorKontainer)
+            @foreach($kontainerDenganHistory as $nomorKontainer)
                 <h3>Kontainer: {{ $nomorKontainer }}</h3>
                 <table class="items-table history-table">
                     <thead>
@@ -392,7 +397,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse($riwayatPerKontainer->get($nomorKontainer, collect()) as $riwayat)
+                        @foreach($riwayatPerKontainer->get($nomorKontainer) as $riwayat)
                             <tr>
                                 <td class="text-center">{{ $riwayat->tanggal_perbaikan?->format('d/m/Y') ?? '-' }}</td>
                                 <td>{{ $riwayat->no_perbaikan ?? '-' }}</td>
@@ -403,13 +408,12 @@
                                 <td class="text-right">{{ number_format($riwayat->biaya_riil ?? 0, 0, ',', '.') }}</td>
                                 <td class="text-right">{{ number_format($riwayat->biaya_cat ?? 0, 0, ',', '.') }}</td>
                             </tr>
-                        @empty
-                            <tr><td colspan="8" class="text-center">Belum ada riwayat perbaikan lain untuk kontainer ini.</td></tr>
-                        @endforelse
+                        @endforeach
                     </tbody>
                 </table>
             @endforeach
         </section>
+        @endif
 
         <div class="footer-signatures">
             <table class="signature-table">
