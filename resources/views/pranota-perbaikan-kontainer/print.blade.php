@@ -387,10 +387,11 @@
                     <thead>
                         <tr>
                             <th style="width: 10%;">Tanggal</th>
-                            <th style="width: 14%;">No. Perbaikan</th>
-                            <th style="width: 15%;">Pranota</th>
+                            <th style="width: 12%;">No. Perbaikan</th>
+                            <th style="width: 12%;">Pranota</th>
                             <th style="width: 14%;">Ex Customer</th>
-                            <th style="width: 23%;">Keterangan</th>
+                            <th style="width: 13%;">Nama Muatan</th>
+                            <th style="width: 15%;">Keterangan</th>
                             <th style="width: 8%;">Estimasi</th>
                             <th style="width: 8%;">Biaya Riil</th>
                             <th style="width: 8%;">Biaya Cat</th>
@@ -403,6 +404,7 @@
                                 <td>{{ $riwayat->no_perbaikan ?? '-' }}</td>
                                 <td>{{ $riwayat->nomor_pranota }}</td>
                                 <td>{{ $riwayat->ex_customer ?? '-' }}</td>
+                                <td>{{ $riwayat->nama_muatan ?? '-' }}</td>
                                 <td>{{ $riwayat->keterangan_kerusakan ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($riwayat->estimasi_biaya ?? 0, 0, ',', '.') }}</td>
                                 <td class="text-right">{{ number_format($riwayat->biaya_riil ?? 0, 0, ',', '.') }}</td>

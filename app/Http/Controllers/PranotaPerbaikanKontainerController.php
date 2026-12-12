@@ -117,7 +117,7 @@ class PranotaPerbaikanKontainerController extends Controller
         $shipments = collect();
         if ($history->isNotEmpty()) {
             $historyContainers = $history->pluck('no_kontainer')->unique();
-            $columns = ['id', 'no_kontainer', 'tanggal_surat_jalan', 'pengirim'];
+            $columns = ['id', 'no_kontainer', 'tanggal_surat_jalan', 'pengirim', 'jenis_barang'];
             $shipments = SuratJalan::whereIn('no_kontainer', $historyContainers)->get($columns)
                 ->concat(SuratJalanBongkaran::whereIn('no_kontainer', $historyContainers)->get($columns))
                 ->sortByDesc(fn ($shipment) => $shipment->tanggal_surat_jalan?->format('Y-m-d') ?? '')
@@ -130,6 +130,7 @@ class PranotaPerbaikanKontainerController extends Controller
                     && $shipment->tanggal_surat_jalan->format('Y-m-d') <= $repairDate
             ) : null;
             $row->ex_customer = $shipment?->pengirim ?: '-';
+            $row->nama_muatan = $shipment?->jenis_barang ?: '-';
         }
         $riwayatPerKontainer = $history->sortByDesc(fn ($item) => $item->tanggal_perbaikan?->format('Y-m-d') ?? '')
             ->groupBy('no_kontainer');
