@@ -122,7 +122,8 @@ class PranotaPerbaikanKontainerController extends Controller
             $repairDate = $row->tanggal_perbaikan?->format('Y-m-d');
             $shipment = $repairDate ? $shipments->get($row->no_kontainer, collect())->first(
                 fn ($shipment) => $shipment->tanggal_surat_jalan
-                    && $shipment->tanggal_surat_jalan->format('Y-m-d') <= $repairDate
+                    // Same-day loading may be the next use after repair, not the previous customer.
+                    && $shipment->tanggal_surat_jalan->format('Y-m-d') < $repairDate
             ) : null;
             $row->ex_customer = $shipment?->pengirim ?: '-';
             $row->nama_muatan = $shipment?->jenis_barang ?: '-';
