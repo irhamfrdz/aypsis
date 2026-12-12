@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Exports\PranotaPerbaikanKontainerSingleExport;
 use App\Models\PerbaikanKontainer;
 use App\Models\PranotaPerbaikanKontainer;
+use App\Models\SuratJalan;
+use App\Models\SuratJalanBongkaran;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -111,6 +113,23 @@ class PranotaPerbaikanKontainerController extends Controller
                     'nomor_pranota' => 'Belum ada pranota',
                 ]));
             }
+        }
+        $shipments = collect();
+        if ($history->isNotEmpty()) {
+            $historyContainers = $history->pluck('no_kontainer')->unique();
+            $columns = ['id', 'no_kontainer', 'tanggal_surat_jalan', 'pengirim'];
+            $shipments = SuratJalan::whereIn('no_kontainer', $historyContainers)->get($columns)
+                ->concat(SuratJalanBongkaran::whereIn('no_kontainer', $historyContainers)->get($columns))
+                ->sortByDesc(fn ($shipment) => $shipment->tanggal_surat_jalan?->format('Y-m-d') ?? '')
+                ->groupBy('no_kontainer');
+        }
+        foreach ($history as $row) {
+            $repairDate = $row->tanggal_perbaikan?->format('Y-m-d');
+            $shipment = $repairDate ? $shipments->get($row->no_kontainer, collect())->first(
+                fn ($shipment) => $shipment->tanggal_surat_jalan
+                    && $shipment->tanggal_surat_jalan->format('Y-m-d') <= $repairDate
+            ) : null;
+            $row->ex_customer = $shipment?->pengirim ?: '-';
         }
         $riwayatPerKontainer = $history->sortByDesc(fn ($item) => $item->tanggal_perbaikan?->format('Y-m-d') ?? '')
             ->groupBy('no_kontainer');
