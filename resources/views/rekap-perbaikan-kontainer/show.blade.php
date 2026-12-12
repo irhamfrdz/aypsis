@@ -4,6 +4,9 @@
 
 @section('content')
 <div class="container mx-auto px-4 py-8">
+    @if(session('success'))
+        <div role="status" class="mb-4 p-4 bg-green-100 text-green-800 rounded-lg">{{ session('success') }}</div>
+    @endif
     <div class="mb-6 flex justify-between items-center">
         <div>
             <h1 class="text-2xl font-bold text-gray-800">Rekap Perbaikan Kontainer: {{ $nomorKontainer }}</h1>
@@ -61,10 +64,13 @@
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="p-5 border-b border-gray-200 bg-gray-50">
+        <div class="p-5 border-b border-gray-200 bg-gray-50 flex flex-wrap items-center justify-between gap-3">
             <h2 class="text-lg font-semibold text-gray-800 flex items-center">
                 <i class="fas fa-list text-blue-600 mr-2"></i> Riwayat Perbaikan
             </h2>
+            <a href="{{ route('rekap-perbaikan-kontainer.export', ['nomor_kontainer' => $nomorKontainer]) }}" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium">
+                <i class="fas fa-file-excel mr-2"></i> Download Excel
+            </a>
         </div>
         
         <div class="p-0">
@@ -87,6 +93,9 @@
                                 <th class="text-right">Biaya Riil</th>
                                 <th class="text-right">Biaya Cat</th>
                                 <th>Status</th>
+                                @can('perbaikan-kontainer-delete')
+                                    <th>Aksi</th>
+                                @endcan
                             </tr>
                         </thead>
                         <tbody>
@@ -116,6 +125,20 @@
                                         <span class="px-2 py-1 text-xs rounded-full bg-gray-100 text-gray-800">{{ ucfirst($item->status ?? 'Proses') }}</span>
                                     @endif
                                 </td>
+                                @can('perbaikan-kontainer-delete')
+                                    <td>
+                                        @if(!empty($item->repair_id))
+                                            <form action="{{ route('rekap-perbaikan-kontainer.destroy', $item->repair_id) }}" method="POST" onsubmit="return confirm('Hapus riwayat perbaikan ini? Nilai pada pranota tetap tersimpan.');">
+                                                @csrf
+                                                @method('DELETE')
+                                                <input type="hidden" name="nomor_kontainer" value="{{ $nomorKontainer }}">
+                                                <button type="submit" class="px-3 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs whitespace-nowrap"><i class="fas fa-trash mr-1"></i> Hapus</button>
+                                            </form>
+                                        @else
+                                            <span class="text-gray-400" title="Data perbaikan asal tidak ditemukan">-</span>
+                                        @endif
+                                    </td>
+                                @endcan
                             </tr>
                             @endforeach
                         </tbody>
@@ -126,6 +149,9 @@
                                 <td class="text-right py-3 px-4 text-blue-700">Rp {{ number_format($riwayatPerbaikan->sum('biaya_riil'), 0, ',', '.') }}</td>
                                 <td class="text-right py-3 px-4 text-gray-800">Rp {{ number_format($riwayatPerbaikan->sum('biaya_cat'), 0, ',', '.') }}</td>
                                 <td></td>
+                                @can('perbaikan-kontainer-delete')
+                                    <td></td>
+                                @endcan
                             </tr>
                         </tfoot>
                     </table>

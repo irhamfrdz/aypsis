@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Kontainer;
 use App\Models\Manifest;
+use App\Models\PerbaikanKontainer;
+use App\Exports\RekapPerbaikanKontainerExport;
+use Maatwebsite\Excel\Facades\Excel;
 use App\Models\StockKontainer;
 use Illuminate\Http\Request;
 
@@ -31,6 +34,29 @@ class RekapPerbaikanKontainerController extends Controller
 
     public function show(Request $request)
     {
+        return view('rekap-perbaikan-kontainer.show', $this->reportData($request));
+    }
+
+    public function export(Request $request)
+    {
+        $data = $this->reportData($request);
+        $filename = preg_replace('/[^A-Za-z0-9_-]/', '_', $data['nomorKontainer']);
+
+        return Excel::download(new RekapPerbaikanKontainerExport($data['nomorKontainer'], $data['riwayatPerbaikan']), 'rekap-perbaikan-'.$filename.'.xlsx');
+    }
+
+    public function destroy(Request $request, PerbaikanKontainer $perbaikan)
+    {
+        $request->validate(['nomor_kontainer' => 'required|string']);
+        abort_unless($perbaikan->no_kontainer === $request->nomor_kontainer, 404);
+        $perbaikan->delete();
+
+        return redirect()->route('rekap-perbaikan-kontainer.show', ['nomor_kontainer' => $request->nomor_kontainer])
+            ->with('success', 'Riwayat perbaikan berhasil dihapus.');
+    }
+
+    private function reportData(Request $request): array
+    {
         $request->validate([
             'nomor_kontainer' => 'required|string',
         ]);
@@ -48,12 +74,18 @@ class RekapPerbaikanKontainerController extends Controller
             ->get();
 
         $riwayatPerbaikan = collect();
+        $repairs = PerbaikanKontainer::withTrashed()->where('no_kontainer', $nomorKontainer)->get()->keyBy('no_perbaikan');
 
         foreach ($pranotas as $pranota) {
             $items = is_array($pranota->items) ? $pranota->items : json_decode($pranota->items, true);
             if ($items) {
                 foreach ($items as $item) {
                     if (isset($item['no_kontainer']) && $item['no_kontainer'] === $nomorKontainer) {
+                        $repair = $repairs->get($item['no_perbaikan'] ?? '');
+                        if ($repair?->trashed()) {
+                            continue;
+                        }
+                        $item['repair_id'] = $repair?->id;
                         // Add pranota details to the item
                         $item['nomor_pranota'] = $pranota->nomor_pranota;
                         $item['tanggal_pranota'] = $pranota->tanggal_pranota;
@@ -76,6 +108,7 @@ class RekapPerbaikanKontainerController extends Controller
         foreach ($perbaikans as $perbaikan) {
             $riwayatPerbaikan->push((object) [
                 'id' => $perbaikan->id,
+                'repair_id' => $perbaikan->id,
                 'no_perbaikan' => $perbaikan->no_perbaikan,
                 'bengkel' => $perbaikan->bengkel->nama_bengkel ?? '-',
                 'estimasi_biaya' => $perbaikan->estimasi_biaya,
@@ -90,6 +123,6 @@ class RekapPerbaikanKontainerController extends Controller
             ]);
         }
 
-        return view('rekap-perbaikan-kontainer.show', compact('nomorKontainer', 'riwayatPerbaikan', 'riwayatManifest'));
+        return compact('nomorKontainer', 'riwayatPerbaikan', 'riwayatManifest');
     }
 }

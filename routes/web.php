@@ -8112,6 +8112,8 @@ Route::middleware(['auth',
     Route::post('uang-makan/bulk-delete', [UangMakanController::class, 'bulkDelete'])->name('uang-makan.bulk-delete')->middleware('can:data-uang-makan-delete');
 
     // Rekap Perbaikan Kontainer
+    Route::get('rekap-perbaikan-kontainer/export', [\App\Http\Controllers\RekapPerbaikanKontainerController::class, 'export'])->name('rekap-perbaikan-kontainer.export');
+    Route::delete('rekap-perbaikan-kontainer/{perbaikan}', [\App\Http\Controllers\RekapPerbaikanKontainerController::class, 'destroy'])->name('rekap-perbaikan-kontainer.destroy')->middleware('can:perbaikan-kontainer-delete');
     Route::get('rekap-perbaikan-kontainer', [\App\Http\Controllers\RekapPerbaikanKontainerController::class, 'index'])->name('rekap-perbaikan-kontainer.index');
     Route::get('rekap-perbaikan-kontainer/show', [\App\Http\Controllers\RekapPerbaikanKontainerController::class, 'show'])->name('rekap-perbaikan-kontainer.show');
 
