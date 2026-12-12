@@ -141,6 +141,7 @@
         .text-center { text-align: center; }
         .history-section { margin-top: 12px; }
         .history-section h2 { font-size: 10px; margin-bottom: 6px; }
+        .history-section h3 { font-size: 9px; margin: 8px 0 4px; page-break-after: avoid; }
         .history-table td { white-space: normal; overflow-wrap: anywhere; }
         .history-table thead { display: table-header-group; }
         .history-table tr { break-inside: avoid; page-break-inside: avoid; }
@@ -293,7 +294,7 @@
                 </tr>
             </thead>
             <tbody>
-                @php $i = 1; $grandTotal = 0; @endphp
+                @php $i = 1; $grandTotal = 0; $nomorBarisKontainer = []; @endphp
                 @if(is_array($pranota->items))
                     @foreach($pranota->items as $item)
                     @php
@@ -314,6 +315,9 @@
                         }
                         
                         $grandTotal += $biayaTerpakai;
+                        if (!empty($item['no_kontainer'])) {
+                            $nomorBarisKontainer[$item['no_kontainer']][] = $i;
+                        }
                         
                         $perbaikan = $perbaikanById->get($item['id'] ?? null);
                         $tanggalPerbaikan = $perbaikan && $perbaikan->tanggal_masuk ? $perbaikan->tanggal_masuk->format('d/m/Y') : '-';
@@ -370,36 +374,32 @@
         @endif
 
         @php
-            $kontainerDenganHistory = collect($pranota->items ?? [])->filter(function ($item) use ($printType) {
-                $biayaPerbaikan = (float) ($item['biaya_riil'] ?? 0) > 0 ? (float) $item['biaya_riil'] : (float) ($item['estimasi_biaya'] ?? 0);
-                return $printType === 'cat' ? (float) ($item['biaya_cat'] ?? 0) > 0 : ($printType === 'perbaikan' ? $biayaPerbaikan > 0 : true);
-            })->pluck('no_kontainer')->filter()->unique()
+            $kontainerDenganHistory = collect(array_keys($nomorBarisKontainer))
                 ->filter(fn ($nomor) => $riwayatPerKontainer->get($nomor, collect())->isNotEmpty());
         @endphp
         @if($kontainerDenganHistory->isNotEmpty())
         <section class="history-section">
             <h2>HISTORY PERBAIKAN KONTAINER</h2>
             <p>Riwayat di luar item pranota ini. Biaya history tidak termasuk total tagihan di atas.</p>
+            @foreach($kontainerDenganHistory as $nomorKontainer)
+                <h3>No. {{ implode(', ', $nomorBarisKontainer[$nomorKontainer]) }} — Kontainer: {{ $nomorKontainer }}</h3>
                 <table class="items-table history-table" style="margin-top: 6px;">
                     <thead>
                         <tr>
-                            <th style="width: 9%;">Tanggal</th>
-                            <th style="width: 12%;">No. Kontainer</th>
-                            <th style="width: 12%;">No. Perbaikan</th>
-                            <th style="width: 13%;">Pranota</th>
-                            <th style="width: 12%;">Bengkel</th>
-                            <th style="width: 18%;">Keterangan</th>
+                            <th style="width: 10%;">Tanggal</th>
+                            <th style="width: 14%;">No. Perbaikan</th>
+                            <th style="width: 15%;">Pranota</th>
+                            <th style="width: 14%;">Bengkel</th>
+                            <th style="width: 23%;">Keterangan</th>
                             <th style="width: 8%;">Estimasi</th>
                             <th style="width: 8%;">Biaya Riil</th>
                             <th style="width: 8%;">Biaya Cat</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach($kontainerDenganHistory as $nomorKontainer)
                         @foreach($riwayatPerKontainer->get($nomorKontainer) as $riwayat)
                             <tr>
                                 <td class="text-center">{{ $riwayat->tanggal_perbaikan?->format('d/m/Y') ?? '-' }}</td>
-                                <td class="text-center">{{ $nomorKontainer }}</td>
                                 <td>{{ $riwayat->no_perbaikan ?? '-' }}</td>
                                 <td>{{ $riwayat->nomor_pranota }}</td>
                                 <td>{{ $riwayat->bengkel ?? '-' }}</td>
@@ -409,9 +409,9 @@
                                 <td class="text-right">{{ number_format($riwayat->biaya_cat ?? 0, 0, ',', '.') }}</td>
                             </tr>
                         @endforeach
-                        @endforeach
                     </tbody>
                 </table>
+            @endforeach
         </section>
         @endif
 
