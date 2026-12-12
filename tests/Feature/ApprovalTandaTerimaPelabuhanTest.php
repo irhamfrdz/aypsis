@@ -26,6 +26,7 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
 
         Schema::create('surat_jalans', function (Blueprint $table) {
             $table->id();
+            $table->string('supir')->nullable();
             $table->date('tanggal_checkpoint')->nullable();
             $table->string('tipe_kontainer')->nullable();
             $table->boolean('lembur')->nullable();
@@ -72,6 +73,8 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
             $table->boolean('nginap')->nullable();
             $table->boolean('tidak_lembur_nginap')->nullable();
             $table->string('supir_pengganti')->nullable();
+            $table->string('supir')->nullable();
+            $table->string('no_dn')->nullable();
             $table->json('nama_barang')->nullable();
             $table->json('dimensi_details')->nullable();
             $table->json('dimensi_items')->nullable();
@@ -128,16 +131,18 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
     public function test_approval_requires_both_dates_and_updates_surat_jalan_checkpoint(): void
     {
         $gudangId = DB::table('gudangs')->insertGetId(['nama_gudang' => 'CY SUNKEL', 'status' => 'aktif']);
-        $suratJalanId = DB::table('surat_jalans')->insertGetId([]);
+        $suratJalanId = DB::table('surat_jalans')->insertGetId(['supir' => 'Andi']);
         $id = DB::table('tanda_terimas')->insertGetId([
             'surat_jalan_id' => $suratJalanId,
             'no_surat_jalan' => 'SJ-001',
+            'supir' => 'Andi',
         ]);
         $tandaTerima = TandaTerima::findOrFail($id);
         $request = Request::create('/approval-tanda-terima-pelabuhan/'.$id, 'PATCH', [
             'tanggal' => '2026-10-26',
             'tanggal_checkpoint_supir' => '2026-10-25',
             'supir_pengganti' => 'Budi',
+            'no_dn' => 'DN-2026-001',
             'lembur' => '1',
             'nginap' => '1',
             'gudang_id' => $gudangId,
@@ -150,6 +155,8 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
         $this->assertSame('2026-10-26', $saved->tanggal->format('Y-m-d'));
         $this->assertSame('2026-10-25', $saved->tanggal_checkpoint_supir->format('Y-m-d'));
         $this->assertSame('Budi', $saved->supir_pengganti);
+        $this->assertSame('Budi', $saved->supir);
+        $this->assertSame('DN-2026-001', $saved->no_dn);
         $this->assertTrue($saved->lembur);
         $this->assertTrue($saved->nginap);
         $this->assertFalse($saved->tidak_lembur_nginap);
@@ -158,10 +165,29 @@ class ApprovalTandaTerimaPelabuhanTest extends TestCase
         $this->assertDatabaseHas('surat_jalans', [
             'id' => $suratJalanId,
             'tanggal_checkpoint' => '2026-10-25',
+            'supir' => 'Budi',
             'lembur' => 1,
             'nginap' => 1,
             'tidak_lembur_nginap' => 0,
         ]);
+    }
+
+    public function test_blank_replacement_keeps_existing_drivers(): void
+    {
+        $suratJalanId = DB::table('surat_jalans')->insertGetId(['supir' => 'Andi', 'tipe_kontainer' => 'cargo']);
+        $id = DB::table('tanda_terimas')->insertGetId([
+            'surat_jalan_id' => $suratJalanId, 'no_surat_jalan' => 'SJ-SUPIR', 'supir' => 'Andi',
+        ]);
+        $request = Request::create('/', 'PATCH', [
+            'tanggal' => '2026-10-26', 'tanggal_checkpoint_supir' => '2026-10-25',
+            'supir_pengganti' => '   ', 'tidak_lembur_nginap' => '1',
+        ]);
+        $request->setUserResolver(fn () => (object) ['id' => 7]);
+
+        (new ApprovalTandaTerimaPelabuhanController)->approve($request, TandaTerima::findOrFail($id));
+
+        $this->assertSame('Andi', TandaTerima::findOrFail($id)->supir);
+        $this->assertDatabaseHas('surat_jalans', ['id' => $suratJalanId, 'supir' => 'Andi']);
     }
 
     public function test_approval_rejects_missing_dates(): void

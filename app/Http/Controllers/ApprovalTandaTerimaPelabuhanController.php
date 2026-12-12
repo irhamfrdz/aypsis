@@ -74,6 +74,7 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
             'tanggal' => ['required', 'date'],
             'tanggal_checkpoint_supir' => ['required', 'date'],
             'supir_pengganti' => ['nullable', 'string', 'max:255'],
+            'no_dn' => ['nullable', 'string', 'max:255'],
             'dimensi' => ['nullable', 'array'],
             'dimensi.*.nama_barang' => ['nullable', 'string', 'max:5000'],
             'dimensi.*.ukuran' => ['nullable', 'string', 'max:255'],
@@ -109,10 +110,16 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
                 abort(422, 'Status tanda terima ini tidak dapat disetujui.');
             }
 
+            $supirPengganti = trim((string) ($validated['supir_pengganti'] ?? ''));
+            if ($supirPengganti !== '') {
+                $tandaTerima->supir = $supirPengganti;
+            }
+
             $tandaTerima->forceFill([
                 'tanggal' => $validated['tanggal'],
                 'tanggal_checkpoint_supir' => $validated['tanggal_checkpoint_supir'],
-                'supir_pengganti' => $validated['supir_pengganti'] ?? null,
+                'supir_pengganti' => $supirPengganti !== '' ? $supirPengganti : null,
+                'no_dn' => array_key_exists('no_dn', $validated) ? $validated['no_dn'] : $tandaTerima->no_dn,
                 'lembur' => $lembur,
                 'nginap' => $nginap,
                 'tidak_lembur_nginap' => $tidakLemburNginap,
@@ -152,12 +159,16 @@ class ApprovalTandaTerimaPelabuhanController extends Controller
             }
 
             if ($tandaTerima->surat_jalan_id) {
-                $tandaTerima->suratJalan()->update([
+                $suratJalanUpdates = [
                     'tanggal_checkpoint' => $validated['tanggal_checkpoint_supir'],
                     'lembur' => $lembur,
                     'nginap' => $nginap,
                     'tidak_lembur_nginap' => $tidakLemburNginap,
-                ]);
+                ];
+                if ($supirPengganti !== '') {
+                    $suratJalanUpdates['supir'] = $supirPengganti;
+                }
+                $tandaTerima->suratJalan()->update($suratJalanUpdates);
             }
 
             if (! empty($validated['gudang_id'])) {

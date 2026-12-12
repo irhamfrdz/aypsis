@@ -6,7 +6,7 @@
 <div class="container mx-auto px-4 py-8">
     <div class="mb-6">
         <h1 class="text-2xl font-bold text-gray-900">Approval Tanda Terima Pelabuhan</h1>
-        <p class="mt-1 text-sm text-gray-600">Klik Setujui untuk mengisi tanggal, nama barang, supir pengganti, lembur/nginap, dan gudang tujuan.</p>
+        <p class="mt-1 text-sm text-gray-600">Klik Setujui untuk mengisi tanggal, nomor DN, nama barang, supir pengganti, lembur/nginap, dan gudang tujuan.</p>
     </div>
 
     @if(session('success'))
@@ -78,6 +78,7 @@
                                         data-tanggal="{{ $tandaTerima->tanggal?->format('Y-m-d') }}"
                                         data-checkpoint="{{ $tandaTerima->tanggal_checkpoint_supir?->format('Y-m-d') }}"
                                         data-supir-pengganti="{{ $tandaTerima->supir_pengganti }}"
+                                        data-no-dn="{{ $tandaTerima->no_dn }}"
                                         data-dimensi="{{ json_encode($tandaTerima->approval_dimensi) }}"
                                         data-lembur="{{ ($tandaTerima->approval_pelabuhan_status === 'pending' ? $tandaTerima->suratJalan?->lembur : $tandaTerima->lembur) ? '1' : '0' }}"
                                         data-nginap="{{ ($tandaTerima->approval_pelabuhan_status === 'pending' ? $tandaTerima->suratJalan?->nginap : $tandaTerima->nginap) ? '1' : '0' }}"
@@ -104,6 +105,7 @@
             aria-labelledby="approval-pelabuhan-title" data-reopen-id="{{ old('approval_tanda_terima_id') }}"
             data-old-tanggal="{{ old('tanggal') }}" data-old-checkpoint="{{ old('tanggal_checkpoint_supir') }}"
             data-old-supir-pengganti="{{ old('supir_pengganti') }}"
+            data-old-no-dn="{{ old('no_dn') }}"
             data-old-dimensi="{{ json_encode(array_values(old('dimensi', []))) }}"
             data-old-lembur="{{ old('lembur') ? '1' : '0' }}" data-old-nginap="{{ old('nginap') ? '1' : '0' }}"
             data-old-tidak-lembur-nginap="{{ old('tidak_lembur_nginap') ? '1' : '0' }}"
@@ -135,6 +137,13 @@
                     </label>
                     <label for="approval-supir-pengganti" class="block text-sm font-medium text-gray-700">Supir pengganti <span class="font-normal text-gray-500">(opsional)</span>
                         <input id="approval-supir-pengganti" type="text" name="supir_pengganti" maxlength="255" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" placeholder="Nama supir pengganti">
+                        <span class="mt-1 block text-xs font-normal text-gray-500">Jika diisi, supir pada tanda terima dan surat jalan terkait akan diganti dengan nama ini.</span>
+                    </label>
+                    <label for="approval-no-dn" class="block text-sm font-medium text-gray-700">Nomor DN <span class="font-normal text-gray-500">(opsional)</span>
+                        <input id="approval-no-dn" type="text" name="no_dn" maxlength="255" class="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-mono" placeholder="Masukkan nomor DN">
+                        @error('no_dn')
+                            <span class="mt-1 block text-xs text-red-600">{{ $message }}</span>
+                        @enderror
                     </label>
                     <section class="rounded-lg border border-purple-200 bg-purple-50 p-4" aria-labelledby="approval-dimensi-title">
                         <div class="mb-4 flex items-center justify-between gap-3">
@@ -183,6 +192,7 @@
         const tanggal = document.getElementById('approval-tanggal');
         const checkpoint = document.getElementById('approval-checkpoint');
         const supirPengganti = document.getElementById('approval-supir-pengganti');
+        const noDn = document.getElementById('approval-no-dn');
         const dimensiList = document.getElementById('approval-dimensi-list');
         const lembur = document.getElementById('approval-lembur');
         const nginap = document.getElementById('approval-nginap');
@@ -279,6 +289,7 @@
             tanggal.value = useOldValues ? dialog.dataset.oldTanggal : button.dataset.tanggal;
             checkpoint.value = useOldValues ? dialog.dataset.oldCheckpoint : button.dataset.checkpoint;
             supirPengganti.value = useOldValues ? dialog.dataset.oldSupirPengganti : button.dataset.supirPengganti;
+            noDn.value = useOldValues ? dialog.dataset.oldNoDn : button.dataset.noDn;
             dimensiList.replaceChildren();
             dimensiIndex = 0;
             const dimensi = JSON.parse(useOldValues ? dialog.dataset.oldDimensi : button.dataset.dimensi);
