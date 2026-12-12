@@ -125,7 +125,7 @@ class GajiSupirBatamController extends Controller
             'gaji_pokok' => 'required|numeric|min:0',
             'uang_malam_libur' => 'nullable|numeric|min:0',
             'biaya_bensin' => 'nullable|numeric|min:0',
-            'status_pembayaran' => 'required|in:PENDING,PAID,CANCELLED',
+            'status_pembayaran' => 'required|in:PENDING,CANCELLED',
             'tanggal_dibayar' => 'nullable|date',
             'keterangan' => 'nullable|string',
             'is_potongan_5_persen' => 'nullable|boolean',
@@ -322,7 +322,7 @@ class GajiSupirBatamController extends Controller
         $bpjs = $item
             ? ['amount' => $item->bpjs, 'number' => $item->bpjs_nomor_pranota, 'saved' => true]
             : array_merge(
-                app(\App\Services\SupirBatamBpjsService::class)->latestForEmployees(collect([$gaji->karyawan]))[$gaji->karyawan_id],
+                app(\App\Services\SupirBatamBpjsService::class)->forSalary($gaji),
                 ['saved' => false]
             );
 
@@ -542,7 +542,7 @@ class GajiSupirBatamController extends Controller
     public function update(Request $request, $id)
     {
         $gaji = GajiSupirBatam::findOrFail($id);
-        if ($gaji->pranotaItem()->exists()) {
+        if ($gaji->status_pembayaran === 'PAID' || $gaji->pranotaItem()->exists()) {
             return back()->with('error', 'Gaji yang sudah masuk pranota tidak dapat diubah. Hapus pranotanya terlebih dahulu.');
         }
 
@@ -553,7 +553,7 @@ class GajiSupirBatamController extends Controller
             'gaji_pokok' => 'required|numeric|min:0',
             'uang_malam_libur' => 'nullable|numeric|min:0',
             'biaya_bensin' => 'nullable|numeric|min:0',
-            'status_pembayaran' => 'required|in:PENDING,PAID,CANCELLED',
+            'status_pembayaran' => 'required|in:PENDING,CANCELLED',
             'tanggal_dibayar' => 'nullable|date',
             'keterangan' => 'nullable|string',
             'is_potongan_5_persen' => 'nullable|boolean',
@@ -613,7 +613,7 @@ class GajiSupirBatamController extends Controller
     public function destroy($id)
     {
         $gaji = GajiSupirBatam::findOrFail($id);
-        if ($gaji->pranotaItem()->exists()) {
+        if ($gaji->status_pembayaran === 'PAID' || $gaji->pranotaItem()->exists()) {
             return back()->with('error', 'Gaji yang sudah masuk pranota tidak dapat dihapus. Hapus pranotanya terlebih dahulu.');
         }
         $gaji->delete();
@@ -625,13 +625,40 @@ class GajiSupirBatamController extends Controller
     /**
      * Mark salary as paid.
      */
+    public function updateBpjs(Request $request, $id)
+    {
+        $data = $request->validate(['bpjs_override' => 'nullable|numeric|min:0|max:9999999999999.99|decimal:0,2']);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($id, $data) {
+            $gaji = GajiSupirBatam::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($gaji->status_pembayaran !== 'PENDING' || $gaji->pranotaItem()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bpjs_override' => 'Potongan hanya dapat diubah sebelum masuk pranota dan sebelum dibayar.']);
+            }
+            $gaji->update(['bpjs_override' => $data['bpjs_override'] ?? null]);
+        });
+        return back()->with('success', 'Potongan BPJS diperbarui.');
+    }
+
     public function bayar(Request $request, $id)
     {
-        $gaji = GajiSupirBatam::findOrFail($id);
-        $gaji->update([
-            'status_pembayaran' => 'PAID',
-            'tanggal_dibayar' => now()->format('Y-m-d'),
-        ]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($id) {
+            $gaji = GajiSupirBatam::findOrFail($id);
+            Karyawan::whereKey($gaji->karyawan_id)->lockForUpdate()->firstOrFail();
+            $gaji = GajiSupirBatam::whereKey($id)->lockForUpdate()->firstOrFail();
+            if ($gaji->status_pembayaran !== 'PENDING') {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bpjs' => 'Gaji ini sudah dibayar atau dibatalkan.']);
+            }
+            $service = app(\App\Services\SupirBatamBpjsService::class);
+            $current = $service->forSalary($gaji, true);
+            $item = $gaji->pranotaItem;
+            if ($item && (float) $item->bpjs > 0 && $current['blocked']) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['bpjs' => 'BPJS periode ini sudah dialokasikan/dibayar pada gaji lain. Buat ulang pranota dengan BPJS Rp0 sebelum membayar.']);
+            }
+            $gaji->update([
+                'bpjs_paid' => $item ? (float) $item->bpjs : $current['amount'],
+                'status_pembayaran' => 'PAID',
+                'tanggal_dibayar' => now()->toDateString(),
+            ]);
+        });
 
         return redirect()->route('gaji-supir-batam.index')
             ->with('success', 'Gaji supir berhasil dibayar!');

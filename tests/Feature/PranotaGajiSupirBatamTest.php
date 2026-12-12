@@ -38,6 +38,9 @@ class PranotaGajiSupirBatamTest extends TestCase
             $table->date('tanggal_selesai')->nullable();
             $table->decimal('total_gaji', 15, 2);
             $table->string('status_pembayaran');
+            $table->date('tanggal_dibayar')->nullable();
+            $table->decimal('bpjs_override', 15, 2)->nullable();
+            $table->decimal('bpjs_paid', 15, 2)->nullable();
             $table->timestamps();
         });
 
@@ -116,6 +119,62 @@ class PranotaGajiSupirBatamTest extends TestCase
             $this->assertArrayHasKey('pph.1', $exception->errors());
         }
         $this->assertSame(0, PranotaGajiSupirBatam::count());
+    }
+
+    public function test_paid_bpjs_skips_two_week_period_and_returns_after_four_weeks(): void
+    {
+        $this->bpjs('2026-11-01', 'HADI PRAMONO', 36000);
+        $first = \App\Models\GajiSupirBatam::withoutEvents(fn () => \App\Models\GajiSupirBatam::create([
+            'karyawan_id' => 1, 'tanggal_mulai' => '2026-11-01', 'total_gaji' => 100000,
+            'status_pembayaran' => 'PENDING', 'bpjs_override' => 25000,
+        ]));
+        $controller = new \App\Http\Controllers\GajiSupirBatamController;
+        \App\Models\GajiSupirBatam::withoutEvents(fn () => $controller->bayar(Request::create('/bayar', 'POST'), $first->id));
+        $this->assertEquals(25000, $first->fresh()->bpjs_paid);
+        $service = app(\App\Services\SupirBatamBpjsService::class);
+        foreach (['2026-11-15' => 0, '2026-11-29' => 36000] as $date => $amount) {
+            $salary = new \App\Models\GajiSupirBatam(['karyawan_id' => 1, 'tanggal_mulai' => $date, 'status_pembayaran' => 'PENDING']);
+            $this->assertEquals($amount, $service->forSalary($salary)['amount']);
+        }
+        $this->bpjs('2026-12-01', 'HADI PRAMONO', 50000);
+        $this->assertEquals(25000, $service->forSalary($first->fresh())['amount']);
+    }
+
+    public function test_pending_pranota_reserves_bpjs_and_blocks_duplicate_payment(): void
+    {
+        $this->bpjs('2026-11-01', 'HADI PRAMONO', 36000);
+        $first = DB::table('gaji_supir_batams')->insertGetId(['karyawan_id' => 1, 'tanggal_mulai' => '2026-11-01', 'total_gaji' => 100000, 'status_pembayaran' => 'PENDING']);
+        $controller = new PranotaGajiSupirBatamController;
+        $controller->store(Request::create('/pranota', 'POST', ['tanggal_pranota' => '2026-11-02', 'gaji_ids' => [$first], 'pph' => [1 => 0]]));
+        $second = DB::table('gaji_supir_batams')->insertGetId(['karyawan_id' => 1, 'tanggal_mulai' => '2026-11-15', 'total_gaji' => 100000, 'status_pembayaran' => 'PENDING']);
+        $controller->store(Request::create('/pranota', 'POST', ['tanggal_pranota' => '2026-11-16', 'gaji_ids' => [$second], 'pph' => [1 => 0]]));
+        $item = \App\Models\PranotaGajiSupirBatamItem::where('gaji_supir_batam_id', $second)->firstOrFail();
+        $this->assertEquals(0, $item->bpjs);
+        $this->assertEquals(100000, $item->total_gaji);
+        // Simulate an old, stale pranota which still carries a duplicate deduction.
+        $item->update(['bpjs' => 36000]);
+        try {
+            (new \App\Http\Controllers\GajiSupirBatamController)->bayar(Request::create('/bayar', 'POST'), $second);
+            $this->fail('Duplicate BPJS must not be paid.');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('bpjs', $e->errors());
+        }
+        $this->assertSame('PENDING', \App\Models\GajiSupirBatam::findOrFail($second)->status_pembayaran);
+    }
+
+    public function test_second_direct_payment_records_zero_and_cannot_be_repeated(): void
+    {
+        $this->bpjs('2026-11-01', 'HADI PRAMONO', 36000);
+        $controller = new \App\Http\Controllers\GajiSupirBatamController;
+        $ids = [];
+        foreach (['2026-11-01', '2026-11-15', '2026-11-29'] as $date) {
+            $id = DB::table('gaji_supir_batams')->insertGetId(['karyawan_id' => 1, 'tanggal_mulai' => $date, 'total_gaji' => 100000, 'status_pembayaran' => 'PENDING']);
+            \App\Models\GajiSupirBatam::withoutEvents(fn () => $controller->bayar(Request::create('/bayar', 'POST'), $id));
+            $ids[] = $id;
+        }
+        $this->assertEquals([36000, 0, 36000], \App\Models\GajiSupirBatam::whereIn('id', $ids)->orderBy('id')->pluck('bpjs_paid')->map(fn ($amount) => (float) $amount)->all());
+        $this->expectException(ValidationException::class);
+        $controller->bayar(Request::create('/bayar', 'POST'), $ids[0]);
     }
 
     private function bpjs(string $date, string $name, int $amount): int

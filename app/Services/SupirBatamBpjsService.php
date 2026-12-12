@@ -9,6 +9,38 @@ use Illuminate\Support\Collection;
 
 class SupirBatamBpjsService
 {
+    public function forSalary(\App\Models\GajiSupirBatam $salary, bool $checkOnly = false): array
+    {
+        $source = $this->latestForEmployees(collect([$salary->karyawan]))[$salary->karyawan_id]
+            ?? ['amount' => 0, 'detail_id' => null, 'number' => null];
+        if (! $checkOnly && $salary->status_pembayaran === 'PAID' && $salary->bpjs_paid !== null) {
+            return array_merge($source, ['amount' => (float) $salary->bpjs_paid, 'saved' => true]);
+        }
+        $date = $salary->tanggal_mulai ?? $salary->tanggal_selesai;
+        $blocked = false;
+        if ($date) {
+            // Reserve deductions in pending pranotas too, so two batches cannot charge the same cycle.
+            $sameBatch = $salary->pranotaItem
+                ? \App\Models\PranotaGajiSupirBatamItem::where('pranota_id', $salary->pranotaItem->pranota_id)->pluck('gaji_supir_batam_id')->all()
+                : [];
+            $blocked = \App\Models\GajiSupirBatam::where('karyawan_id', $salary->karyawan_id)
+                ->where('id', '!=', $salary->id ?? 0)
+                ->whereNotIn('id', $sameBatch)
+                ->where('status_pembayaran', '!=', 'CANCELLED')
+                ->whereBetween('tanggal_mulai', [$date->copy()->subDays(27)->toDateString(), $date->copy()->addDays(27)->toDateString()])
+                ->where(function ($query) {
+                    $query->where(function ($paid) {
+                        $paid->where('status_pembayaran', 'PAID')->where('bpjs_paid', '>', 0);
+                    })->orWhereHas('pranotaItem', fn ($item) => $item->where('bpjs', '>', 0));
+                })->exists();
+        }
+        return array_merge($source, [
+            'amount' => $blocked ? 0 : (float) ($salary->bpjs_override ?? $source['amount']),
+            'blocked' => $blocked, 'saved' => false,
+            'reason' => $blocked ? 'BPJS sudah dibayar atau dialokasikan pada periode berdekatan. Potongan berikutnya berjarak minimal 28 hari.' : null,
+        ]);
+    }
+
     public function latestForEmployees(Collection $employees): array
     {
         $employees = $employees->filter()->unique('id');

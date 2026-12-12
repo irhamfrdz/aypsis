@@ -20,13 +20,13 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         event.preventDefault();
-        const selected = [...form.querySelectorAll('[data-gaji-checkbox]:checked')];
+        const selected = [...form.querySelectorAll('[data-gaji-checkbox]:checked')].sort((a, b) => (a.dataset.periodStart || '').localeCompare(b.dataset.periodStart || ''));
         document.getElementById('gaji-selection-error').classList.toggle('hidden', selected.length > 0);
         if (!selected.length) return;
         const employees = new Map();
         selected.forEach(box => {
             const id = box.dataset.employeeId;
-            const employee = employees.get(id) || {name: box.dataset.employeeName, cents: 0, count: 0};
+            const employee = employees.get(id) || {name: box.dataset.employeeName, cents: 0, count: 0, bpjs: window.pranotaGajiBpjsBySalary?.[box.value]};
             employee.cents += Math.round(Number(box.dataset.total) * 100);
             employee.count++;
             employees.set(id, employee);
@@ -36,7 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
         bpjsCents = 0;
         employees.forEach((employee, id) => {
             totalCents += employee.cents;
-            const bpjs = window.pranotaGajiBpjs?.[id] || {amount: 0, number: null};
+            const bpjs = employee.bpjs || window.pranotaGajiBpjs?.[id] || {amount: 0, number: null};
             const deductionCents = Math.round(Number(bpjs.amount) * 100);
             bpjsCents += deductionCents;
             const label = document.createElement('label');
@@ -48,6 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
             source.className = 'block mb-2 text-xs text-gray-600';
             source.textContent = 'BPJS JHT 2% (Hutang): ' + money(bpjs.amount)
                 + (bpjs.number ? ' · ' + bpjs.number : ' · Tidak ditemukan data yang cocok');
+            if (bpjs.reason) source.textContent += ' - ' + bpjs.reason;
             const input = document.createElement('input');
             const inputLabel = document.createElement('span');
             inputLabel.className = 'block mb-1 text-xs font-medium text-gray-600';

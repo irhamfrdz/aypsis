@@ -4,6 +4,7 @@
 @section('page_title', 'Detail Gaji')
 
 @section('content')
+@if($errors->any())<div class="mb-4 text-red-600">{{ $errors->first() }}</div>@endif
 <div class="mb-6 flex justify-between items-center max-w-3xl">
     <a href="{{ route('gaji-supir-batam.index') }}" class="text-sm font-medium text-indigo-600 hover:text-indigo-900 flex items-center transition-colors">
         <i class="fas fa-arrow-left mr-2"></i> Kembali ke Daftar
@@ -107,7 +108,20 @@
                 <td class="py-2.5 text-right font-semibold">Rp {{ number_format($gaji->biaya_bensin ?? 0, 0, ',', '.') }}</td>
             </tr>
             <tr class="text-red-600">
-                <td class="py-2.5">Potongan BPJS — JHT 2% (Hutang)</td>
+                <td class="py-2.5">Potongan BPJS — JHT 2% (Hutang)
+                    @if($bpjs['reason'] ?? null)<p class="text-xs text-gray-500">{{ $bpjs['reason'] }}</p>@endif
+                    @can('gaji-supir-batam-edit')
+                        @if($gaji->status_pembayaran === 'PENDING' && !$gaji->pranotaItem)
+                            <form method="POST" action="{{ route('gaji-supir-batam.bpjs', $gaji->id) }}" class="no-print mt-2 flex flex-wrap items-center gap-2 text-gray-700">
+                                @csrf @method('PATCH')
+                                <label for="bpjs-override" class="text-xs">Potongan BPJS (Rp)</label>
+                                <input id="bpjs-override" name="bpjs_override" type="number" min="0" step="0.01" max="9999999999999.99" value="{{ old('bpjs_override', $gaji->bpjs_override) }}" placeholder="Otomatis dari BPJS" class="w-44 rounded border-gray-300 text-sm">
+                                <button type="submit" class="rounded bg-indigo-600 px-3 py-2 text-xs text-white">Simpan BPJS</button>
+                                <p class="w-full text-xs text-gray-500">Isi 0 untuk tanpa potongan; kosongkan untuk nominal otomatis. Jadwal 28 hari tetap diperiksa saat bayar.</p>
+                            </form>
+                        @endif
+                    @endcan
+                </td>
                 <td class="py-2.5 text-right font-semibold">Rp {{ number_format((float) ($bpjs['amount'] ?? 0), 2, ',', '.') }}</td>
             </tr>
             @if($pph > 0)

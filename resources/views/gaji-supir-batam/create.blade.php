@@ -202,7 +202,6 @@
                 <label for="status_pembayaran" class="block text-sm font-semibold text-gray-700 mb-2">Status Pembayaran <span class="text-red-500">*</span></label>
                 <select name="status_pembayaran" id="status_pembayaran" class="block w-full py-2.5 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm" required>
                     <option value="PENDING" {{ old('status_pembayaran') == 'PENDING' ? 'selected' : '' }}>PENDING</option>
-                    <option value="PAID" {{ old('status_pembayaran') == 'PAID' ? 'selected' : '' }}>PAID (SUDAH DIBAYAR)</option>
                     <option value="CANCELLED" {{ old('status_pembayaran') == 'CANCELLED' ? 'selected' : '' }}>CANCELLED (BATAL)</option>
                 </select>
             </div>

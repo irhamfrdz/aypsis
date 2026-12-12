@@ -75,17 +75,18 @@
     .umkm-detail > summary::before { content: '›'; font-size: 15px; line-height: 12px; transition: transform .15s; }
     .umkm-detail[open] > summary { color: #047857; }
     .umkm-detail[open] > summary::before { transform: rotate(90deg); }
-    .umkm-detail-panel { width: 272px; max-height: 280px; margin-top: 10px; padding: 0 10px; overflow: auto; border: 1px solid var(--umkm-line); border-radius: 8px; background: #fff; }
-    .umkm-detail-table { width: 100%; border-collapse: collapse; font-size: 11px; color: #475569; font-variant-numeric: tabular-nums; }
+    .umkm-detail-panel { width: 320px; max-height: 280px; margin-top: 10px; padding: 0 10px; overflow: auto; border: 1px solid var(--umkm-line); border-radius: 8px; background: #fff; }
+    .umkm-detail-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px; color: #475569; font-variant-numeric: tabular-nums; white-space: normal; }
     .umkm-detail-table th { position: sticky; top: 0; z-index: 1; padding: 10px 0; border-bottom: 1px solid var(--umkm-line); background: #fff; color: #94a3b8; font-size: 10px; font-weight: 500; text-align: left; }
-    .umkm-detail-table th:last-child { text-align: right; }
+    .umkm-detail-table th:last-child { width: 46%; text-align: right; }
     .umkm-detail-table td { padding: 11px 0; border-bottom: 1px solid #f1f5f9; vertical-align: top; text-align: left; }
     .umkm-detail-table td:first-child { padding-right: 12px; }
     .umkm-detail-table td:last-child { text-align: right; }
+    .umkm-detail-amount { display: block; white-space: nowrap; font-weight: 600; }
     .umkm-detail-table tr:last-child td { border-bottom: 0; }
     .umkm-date-toggle { display: flex; gap: 7px; align-items: center; cursor: pointer; }
-    .umkm-page .umkm-ob-date-choice { width: 146px; margin-top: 8px; padding: 5px 24px 5px 7px; border: 1px solid #e2e8f0; border-radius: 5px; background-color: #f8fafc; color: #475569; font-size: 10px; line-height: 1.5; }
-    .umkm-source { display: inline-block; margin-top: 5px; color: #94a3b8; font-size: 10px; }
+    .umkm-page .umkm-ob-date-choice { display: block; width: 100%; min-width: 0; max-width: 146px; margin-top: 8px; padding: 5px 24px 5px 7px; border: 1px solid #e2e8f0; border-radius: 5px; background-color: #f8fafc; color: #475569; font-size: 10px; line-height: 1.5; }
+    .umkm-source { display: block; margin-top: 5px; color: #94a3b8; font-size: 10px; overflow-wrap: anywhere; }
     .umkm-source-warehouse { color: #b45309; }
     .umkm-excluded { color: #a1aab8; }
     .umkm-excluded .umkm-detail-amount { text-decoration: line-through; }

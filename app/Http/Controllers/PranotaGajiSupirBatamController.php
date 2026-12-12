@@ -34,9 +34,11 @@ class PranotaGajiSupirBatamController extends Controller
             $gaji->tanggal_selesai?->toDateString() ?? '',
         ]));
 
-        $bpjsByEmployee = app(SupirBatamBpjsService::class)->latestForEmployees($gajiList->pluck('karyawan'));
+        $bpjsByEmployee = $gajiList->groupBy('karyawan_id')->map(fn ($salaries) => app(SupirBatamBpjsService::class)->forSalary($salaries->sortBy('tanggal_mulai')->first()))->all();
 
-        return view('pranota-gaji-supir-batam.create', compact('gajiList', 'gajiGroups', 'bpjsByEmployee'));
+        $bpjsBySalary = $gajiList->mapWithKeys(fn ($salary) => [$salary->id => app(SupirBatamBpjsService::class)->forSalary($salary)])->all();
+
+        return view('pranota-gaji-supir-batam.create', compact('gajiList', 'gajiGroups', 'bpjsByEmployee', 'bpjsBySalary'));
     }
 
     public function store(Request $request)
@@ -51,6 +53,8 @@ class PranotaGajiSupirBatamController extends Controller
         ]);
 
         $pranota = DB::transaction(function () use ($validated, $request) {
+            $employeeIds = GajiSupirBatam::whereKey($validated['gaji_ids'])->pluck('karyawan_id')->unique()->sort()->values();
+            \App\Models\Karyawan::whereIn('id', $employeeIds)->orderBy('id')->lockForUpdate()->get();
             $gajiList = GajiSupirBatam::with('karyawan')->whereKey($validated['gaji_ids'])
                 ->orderBy('id')->lockForUpdate()->get();
             if ($gajiList->count() !== count($validated['gaji_ids'])
@@ -61,7 +65,7 @@ class PranotaGajiSupirBatamController extends Controller
                 ]);
             }
 
-            $bpjsByEmployee = app(SupirBatamBpjsService::class)->latestForEmployees($gajiList->pluck('karyawan'));
+            $bpjsByEmployee = $gajiList->groupBy('karyawan_id')->map(fn ($salaries) => app(SupirBatamBpjsService::class)->forSalary($salaries->sortBy('tanggal_mulai')->first()))->all();
             $remainingBpjs = [];
             $remainingPph = [];
             foreach ($gajiList->groupBy('karyawan_id') as $employeeId => $salaries) {
@@ -155,6 +159,9 @@ class PranotaGajiSupirBatamController extends Controller
 
     public function destroy(PranotaGajiSupirBatam $pranotaGajiSupirBatam)
     {
+        if ($pranotaGajiSupirBatam->items()->whereHas('gaji', fn ($query) => $query->where('status_pembayaran', 'PAID'))->exists()) {
+            return back()->with('error', 'Pranota yang sudah dibayar tidak dapat dihapus.');
+        }
         $pranotaGajiSupirBatam->delete();
 
         return redirect()->route('pranota-gaji-supir-batam.index')

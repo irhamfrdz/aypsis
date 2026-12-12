@@ -4635,6 +4635,9 @@ Route::middleware([
         Route::get('gaji-supir-batam/{id}/export', [\App\Http\Controllers\GajiSupirBatamController::class, 'export'])
             ->name('gaji-supir-batam.export')
             ->middleware('can:gaji-supir-batam-export');
+        Route::patch('gaji-supir-batam/{id}/bpjs', [\App\Http\Controllers\GajiSupirBatamController::class, 'updateBpjs'])
+            ->name('gaji-supir-batam.bpjs')
+            ->middleware('can:gaji-supir-batam-edit');
         Route::post('gaji-supir-batam/{id}/bayar', [\App\Http\Controllers\GajiSupirBatamController::class, 'bayar'])
             ->name('gaji-supir-batam.bayar')
             ->middleware('can:gaji-supir-batam-edit');

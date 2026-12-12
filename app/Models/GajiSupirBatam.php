@@ -28,6 +28,8 @@ class GajiSupirBatam extends Model
         'status_pembayaran',
         'tanggal_dibayar',
         'keterangan',
+        'bpjs_override',
+        'bpjs_paid',
     ];
 
     protected $casts = [
@@ -41,6 +43,8 @@ class GajiSupirBatam extends Model
         'nominal_potongan_5_persen' => 'decimal:2',
         'total_gaji' => 'decimal:2',
         'tanggal_dibayar' => 'date',
+        'bpjs_override' => 'decimal:2',
+        'bpjs_paid' => 'decimal:2',
     ];
 
     public function getPeriodeTextAttribute()

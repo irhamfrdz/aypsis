@@ -51,7 +51,7 @@
                         </tr>
                         @foreach($group as $gaji)
                             <tr data-period-row="{{ $groupKey }}" class="hidden">
-                                <td class="px-4 py-2 pl-8"><input type="checkbox" name="gaji_ids[]" value="{{ $gaji->id }}" data-gaji-checkbox data-employee-id="{{ $gaji->karyawan_id }}" data-employee-name="{{ $gaji->karyawan?->nama_lengkap ?: 'Supir tidak tersedia' }}" data-group-id="{{ $loop->parent->index }}" data-total="{{ $gaji->total_gaji }}" @checked(in_array((int) $gaji->id, $oldIds, true)) class="rounded border-gray-300 text-indigo-600"></td>
+                                <td class="px-4 py-2 pl-8"><input type="checkbox" name="gaji_ids[]" value="{{ $gaji->id }}" data-gaji-checkbox data-period-start="{{ $gaji->tanggal_mulai?->toDateString() }}" data-employee-id="{{ $gaji->karyawan_id }}" data-employee-name="{{ $gaji->karyawan?->nama_lengkap ?: 'Supir tidak tersedia' }}" data-group-id="{{ $loop->parent->index }}" data-total="{{ $gaji->total_gaji }}" @checked(in_array((int) $gaji->id, $oldIds, true)) class="rounded border-gray-300 text-indigo-600"></td>
                                 <td class="px-4 py-2"><span class="font-medium">{{ $gaji->karyawan?->nama_lengkap ?: 'Supir tidak tersedia' }}</span><span class="block text-xs text-gray-500">{{ $gaji->karyawan?->plat ?: '-' }}</span></td>
                                 <td class="whitespace-nowrap px-4 py-2">{{ $gaji->periode_text }}</td>
                                 <td class="whitespace-nowrap px-4 py-2 text-right">Rp {{ number_format((float) $gaji->gaji_pokok, 0, ',', '.') }}</td>
@@ -73,7 +73,7 @@
             <div class="p-5">
                 <p class="pg-eyebrow">Langkah Terakhir</p>
                 <h2 id="pph-title">Periksa Potongan Gaji</h2>
-                <p class="mt-1 mb-4 text-sm text-gray-600">BPJS diambil otomatis dari JHT 2% (Hutang) terbaru. Isi PPh setiap supir, atau 0 jika tidak ada. Potongan dihitung sekali per supir.</p>
+                <p class="mt-1 mb-4 text-sm text-gray-600">BPJS mengikuti nominal pada slip dan jadwal potongan 28 hari. Ubah nominal melalui detail gaji sebelum membuat pranota. Isi PPh setiap supir, atau 0 jika tidak ada. Potongan dihitung sekali per supir.</p>
                 <div id="pph-fields" class="space-y-3"></div>
                 <p id="pph-net-total" class="mt-4 font-semibold" aria-live="polite"></p>
                 <div class="mt-5 flex justify-end gap-3">
@@ -89,6 +89,7 @@
 
 @push('scripts')
 <script>window.pranotaGajiOldPph = {{ Illuminate\Support\Js::from(old('pph', [])) }};</script>
+<script>window.pranotaGajiBpjsBySalary = {{ Illuminate\Support\Js::from($bpjsBySalary) }};</script>
 <script>window.pranotaGajiBpjs = {{ Illuminate\Support\Js::from($bpjsByEmployee) }};</script>
 <script src="{{ asset('js/pranota-gaji-supir-batam-pph.js') }}?v={{ filemtime(public_path('js/pranota-gaji-supir-batam-pph.js')) }}"></script>
 <script>
