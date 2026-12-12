@@ -404,7 +404,12 @@
                                 <td>{{ $riwayat->no_perbaikan ?? '-' }}</td>
                                 <td>{{ $riwayat->nomor_pranota }}@if($riwayat->pranota_sekarang ?? false)<br><strong>(Pranota ini)</strong>@endif</td>
                                 <td>{{ $riwayat->ex_customer ?? '-' }}</td>
-                                <td>{{ $riwayat->nama_muatan ?? '-' }}</td>
+                                <td>
+                                    {{ $riwayat->nama_muatan ?? '-' }}
+                                    @if($riwayat->tanggal_muatan ?? null)
+                                        <br><small>{{ $riwayat->tanggal_muatan->format('d/m/Y') }} / {{ $riwayat->voyage_muatan ?: '-' }}</small>
+                                    @endif
+                                </td>
                                 <td>{{ $riwayat->keterangan_kerusakan ?? '-' }}</td>
                                 <td class="text-right">{{ number_format($riwayat->estimasi_biaya ?? 0, 0, ',', '.') }}</td>
                                 <td class="text-right">{{ number_format($riwayat->biaya_riil ?? 0, 0, ',', '.') }}</td>

@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Exports\PranotaPerbaikanKontainerSingleExport;
 use App\Models\PerbaikanKontainer;
 use App\Models\PranotaPerbaikanKontainer;
-use App\Models\SuratJalan;
+use App\Models\Manifest;
 use App\Models\SuratJalanBongkaran;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -110,23 +110,44 @@ class PranotaPerbaikanKontainerController extends Controller
             }
         }
         $shipments = collect();
+        $manifests = collect();
         if ($history->isNotEmpty()) {
             $historyContainers = $history->pluck('no_kontainer')->unique();
-            $columns = ['id', 'no_kontainer', 'tanggal_surat_jalan', 'pengirim', 'jenis_barang'];
-            $shipments = SuratJalan::whereIn('no_kontainer', $historyContainers)->get($columns)
-                ->concat(SuratJalanBongkaran::whereIn('no_kontainer', $historyContainers)->get($columns))
-                ->sortByDesc(fn ($shipment) => $shipment->tanggal_surat_jalan?->format('Y-m-d') ?? '')
+            $manifests = Manifest::whereIn('nomor_kontainer', $historyContainers)
+                ->whereNotNull('tanggal_berangkat')->orderByDesc('tanggal_berangkat')->orderByDesc('id')
+                ->get(['id', 'nomor_kontainer', 'tanggal_berangkat', 'no_voyage', 'nama_kapal', 'nomor_bl', 'nama_barang', 'pengirim'])
+                ->groupBy('nomor_kontainer');
+            $shipments = SuratJalanBongkaran::whereIn('no_kontainer', $historyContainers)
+                ->orderByDesc('tanggal_surat_jalan')->orderByDesc('id')
+                ->get(['id', 'no_kontainer', 'tanggal_surat_jalan', 'no_voyage', 'pengirim', 'jenis_barang'])
                 ->groupBy('no_kontainer');
         }
         foreach ($history as $row) {
             $repairDate = $row->tanggal_perbaikan?->format('Y-m-d');
-            $shipment = $repairDate ? $shipments->get($row->no_kontainer, collect())->first(
-                fn ($shipment) => $shipment->tanggal_surat_jalan
-                    // Same-day loading may be the next use after repair, not the previous customer.
-                    && $shipment->tanggal_surat_jalan->format('Y-m-d') < $repairDate
+            // Use the last recorded voyage, including empty returns, rather than an older trucking job.
+            $lastManifest = $repairDate ? $manifests->get($row->no_kontainer, collect())->first(
+                fn ($manifest) => $manifest->tanggal_berangkat->format('Y-m-d') < $repairDate
             ) : null;
-            $row->ex_customer = $shipment?->pengirim ?: '-';
-            $row->nama_muatan = $shipment?->jenis_barang ?: '-';
+            $lastLoad = $lastManifest ? $manifests->get($row->no_kontainer)->filter(
+                fn ($manifest) => $manifest->tanggal_berangkat->equalTo($lastManifest->tanggal_berangkat)
+                    && $manifest->no_voyage === $lastManifest->no_voyage
+                    && $manifest->nama_kapal === $lastManifest->nama_kapal
+            ) : collect();
+            $customers = $lastLoad->map(function ($manifest) use ($shipments, $row, $repairDate) {
+                $shipment = filled($manifest->no_voyage) ? $shipments->get($row->no_kontainer, collect())->first(
+                    fn ($shipment) => $shipment->no_voyage === $manifest->no_voyage
+                        && $shipment->tanggal_surat_jalan
+                        && $shipment->tanggal_surat_jalan->format('Y-m-d') >= $manifest->tanggal_berangkat->format('Y-m-d')
+                        && $shipment->tanggal_surat_jalan->format('Y-m-d') < $repairDate
+                        && mb_strtolower(trim((string) $shipment->jenis_barang)) === mb_strtolower(trim((string) $manifest->nama_barang))
+                ) : null;
+
+                return $shipment?->pengirim ?: $manifest->pengirim;
+            });
+            $row->ex_customer = $customers->filter()->unique()->implode('; ') ?: '-';
+            $row->nama_muatan = $lastLoad->pluck('nama_barang')->filter()->unique()->implode('; ') ?: '-';
+            $row->tanggal_muatan = $lastManifest?->tanggal_berangkat;
+            $row->voyage_muatan = $lastManifest?->no_voyage;
         }
         $riwayatPerKontainer = $history->sortByDesc(fn ($item) => $item->tanggal_perbaikan?->format('Y-m-d') ?? '')
             ->groupBy('no_kontainer');
