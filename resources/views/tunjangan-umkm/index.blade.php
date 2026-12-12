@@ -3,63 +3,73 @@
 @section('title', 'TUNJANGAN UMKM')
 @section('page_title', 'TUNJANGAN UMKM')
 
+@push('styles')
+    @include('tunjangan-umkm._styles')
+@endpush
+
 @section('content')
-<div class="max-w-7xl mx-auto px-4 py-6">
-    <nav class="mb-6 text-sm text-gray-500" aria-label="Breadcrumb">
-        <span>Payroll</span><i class="fas fa-chevron-right mx-2 text-xs" aria-hidden="true"></i><span class="font-medium text-gray-700" aria-current="page">TUNJANGAN UMKM</span>
+<div class="umkm-page">
+    <nav class="umkm-breadcrumb" aria-label="Breadcrumb">
+        <span>Payroll</span><i class="fas fa-chevron-right" style="font-size: 8px" aria-hidden="true"></i><span aria-current="page">Tunjangan UMKM</span>
     </nav>
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        <div class="p-6 border-b border-gray-200 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-                <div class="rounded-lg bg-green-50 text-green-700 p-3"><i class="fas fa-hand-holding-heart text-xl" aria-hidden="true"></i></div>
-                <div>
-                    <h1 class="text-2xl font-bold text-gray-900">TUNJANGAN UMKM</h1>
-                    <p class="mt-1 text-sm text-gray-500">Informasi tunjangan UMKM.</p>
-                </div>
-            </div>
+    <header class="umkm-header">
+        <div>
+            <h1>Tunjangan UMKM</h1>
+            <p class="umkm-subtitle">Hitung tunjangan karyawan berdasarkan periode dan komponen pilihan.</p>
+        </div>
+        @unless($showKaryawan)
             <form action="{{ route('tunjangan-umkm.index') }}" method="GET">
-                <button type="submit" name="hitung" value="1" class="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2">
-                    <i class="fas fa-calculator" aria-hidden="true"></i> Hitung Tunjangan UMKM
-                </button>
+                <button type="submit" name="hitung" value="1" class="umkm-btn umkm-btn-primary"><i class="fas fa-calculator" aria-hidden="true"></i> Hitung Tunjangan UMKM</button>
             </form>
-        </div>
-        @if($showKaryawan)
-            <div class="px-6 py-4 bg-gray-50 border-b border-gray-200">
-                <h2 class="text-sm font-semibold text-gray-900">Daftar Karyawan SUPIR TRUCK dan SUPIR TRAILER</h2>
-                <p id="umkm-total" class="mt-1 text-xs text-gray-500">{{ number_format($karyawans->total(), 0, ',', '.') }} karyawan dengan pekerjaan SUPIR TRUCK dan SUPIR TRAILER.</p>
+        @endunless
+    </header>
+    @if($showKaryawan)
+        <section class="umkm-card" aria-labelledby="umkm-period-title">
+            <div class="umkm-section-head">
+                <div class="umkm-heading"><span class="umkm-step">01</span><div><h2 id="umkm-period-title">Periode perhitungan</h2><p>Tentukan tanggal untuk setiap komponen.</p></div></div>
             </div>
-            <form action="{{ route('tunjangan-umkm.index') }}" method="GET" id="umkm-search-form" class="px-6 py-4 flex flex-wrap items-end gap-3">
+            <div class="umkm-periods">
+                @foreach(['rit' => ['RIT', 'Sesuai Report Rit'], 'ob' => ['OB', 'Reguler dan Antar Gudang'], 'uang_jalan' => ['Uang Jalan', 'Tanggal tanda terima'], 'bpjs' => ['BPJS', 'Tanggal pranota tersimpan']] as $component => [$label, $note])
+                    <div class="umkm-period" role="group" aria-labelledby="umkm-{{ $component }}-label">
+                        <h3 class="umkm-period-title" id="umkm-{{ $component }}-label">{{ $label }}</h3>
+                        <p class="umkm-period-note">{{ $note }}</p>
+                        <div class="umkm-date-pair">
+                            <div class="umkm-field"><label for="umkm-{{ $component }}-start-date">Mulai</label><input type="date" id="umkm-{{ $component }}-start-date" required class="umkm-date"></div>
+                            <div class="umkm-field"><label for="umkm-{{ $component }}-end-date">Sampai</label><input type="date" id="umkm-{{ $component }}-end-date" required class="umkm-date"></div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+        <section class="umkm-card" aria-labelledby="umkm-employees-title">
+            <div class="umkm-section-head">
+                <div class="umkm-heading"><span class="umkm-step">02</span><div><h2 id="umkm-employees-title">Pilih karyawan</h2><p>Supir Truck dan Supir Trailer</p></div></div>
+                <p id="umkm-total" class="umkm-count">{{ number_format($karyawans->total(), 0, ',', '.') }} karyawan tersedia</p>
+            </div>
+            <form action="{{ route('tunjangan-umkm.index') }}" method="GET" id="umkm-search-form" class="umkm-search">
                 <input type="hidden" name="hitung" value="1">
-                <div class="flex-1">
-                    <label for="umkm-search" class="block text-xs font-medium text-gray-600 mb-1">Cari Karyawan</label>
-                    <input id="umkm-search" type="search" name="search" value="{{ $search }}" placeholder="Nama atau NIK karyawan" maxlength="255" class="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:ring-2 focus:ring-green-500">
+                <div class="umkm-search-field">
+                    <label for="umkm-search">Cari karyawan</label>
+                    <input id="umkm-search" type="search" name="search" value="{{ $search }}" placeholder="Cari nama atau NIK…" maxlength="255" class="umkm-search-input">
                 </div>
-                <button type="submit" class="px-4 py-2 rounded-lg bg-green-600 text-white text-sm hover:bg-green-700">Cari</button>
-                <a href="{{ route('tunjangan-umkm.index', ['hitung' => 1]) }}" class="px-4 py-2 rounded-lg bg-gray-100 text-gray-700 text-sm hover:bg-gray-200">Reset</a>
+                <button type="submit" class="umkm-btn">Cari</button>
+                <a href="{{ route('tunjangan-umkm.index', ['hitung' => 1]) }}" class="umkm-btn">Reset</a>
             </form>
-            <div class="px-6 pb-4">
-                <div class="mb-3 flex flex-wrap gap-3">
-                    <div><label for="umkm-start-date" class="block text-xs font-medium text-gray-600 mb-1">Tanggal Mulai</label><input type="date" id="umkm-start-date" value="{{ now()->startOfMonth()->format('Y-m-d') }}" required class="rounded-lg border-gray-300 text-sm"></div>
-                    <div><label for="umkm-end-date" class="block text-xs font-medium text-gray-600 mb-1">Tanggal Akhir</label><input type="date" id="umkm-end-date" value="{{ now()->format('Y-m-d') }}" required class="rounded-lg border-gray-300 text-sm"></div>
-                </div>
-                <button type="button" id="umkm-hitung-pp55" class="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2" aria-describedby="umkm-pp55-status">
-                    <i class="fas fa-calculator" aria-hidden="true"></i> Hitung PP 55 KARYAWAN
-                </button>
-                <p id="umkm-pp55-status" role="status" class="mt-2 text-xs text-gray-500"></p>
+            <p id="umkm-search-status" role="status" class="umkm-status umkm-search-status"></p>
+            <div id="umkm-results">@include('tunjangan-umkm._karyawan')</div>
+            <div class="umkm-actions">
+                <div><p class="umkm-count">Lengkapi semua periode dan pilih karyawan untuk menghitung.</p><p id="umkm-pp55-status" role="status" class="umkm-status"></p></div>
+                <button type="button" id="umkm-hitung-pp55" class="umkm-btn umkm-btn-primary" aria-describedby="umkm-pp55-status"><i class="fas fa-calculator" aria-hidden="true"></i> Hitung tunjangan</button>
             </div>
-            <p id="umkm-search-status" role="status" class="px-6 pb-3 text-xs text-gray-500"></p>
-            <div id="umkm-calculation" aria-live="polite"></div>
-            <div id="umkm-results">
-                @include('tunjangan-umkm._karyawan')
-            </div>
-        @else
-        <div class="px-6 py-16 text-center">
-            <i class="fas fa-folder-open text-4xl text-gray-300 mb-4" aria-hidden="true"></i>
-            <h2 class="text-base font-semibold text-gray-700">Menu Tunjangan UMKM</h2>
-            <p class="mt-2 text-sm text-gray-500">Klik Hitung Tunjangan UMKM untuk menampilkan karyawan dengan pekerjaan SUPIR TRUCK dan SUPIR TRAILER.</p>
-        </div>
-        @endif
-    </div>
+        </section>
+        <div id="umkm-calculation" aria-live="polite"></div>
+    @else
+        <section class="umkm-card umkm-empty">
+            <div class="umkm-empty-icon"><i class="fas fa-calculator" aria-hidden="true"></i></div>
+            <h2>Mulai perhitungan tunjangan</h2>
+            <p>Pilih periode, tentukan karyawan, lalu tinjau rincian RIT, OB, Uang Jalan, dan BPJS dalam satu tabel.</p>
+        </section>
+    @endif
 </div>
 @endsection
 
@@ -84,21 +94,42 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     const calculation = document.getElementById('umkm-calculation');
     const calculationStatus = document.getElementById('umkm-pp55-status');
+    const components = ['rit', 'ob', 'uang_jalan', 'bpjs'];
+    const obChoices = new Map();
+    const excludedDates = new Set();
     let calculationRequest;
+    function invalidateCalculation() {
+        calculationRequest?.abort();
+        calculation.innerHTML = '';
+        calculationStatus.textContent = 'Pilih range tanggal setiap komponen dan karyawan, lalu klik Hitung.';
+    }
     async function calculateAllowance() {
         calculationRequest?.abort();
         const request = new AbortController();
         calculationRequest = request;
-        calculation.innerHTML = '';
+        const openDetails = [...calculation.querySelectorAll('details[open]')].map(detail => detail.dataset.detailKey);
+        const params = new URLSearchParams();
+        obChoices.forEach((value, key) => params.set(`ob_choices[${key}]`, value));
+        excludedDates.forEach(key => params.append('excluded_dates[]', key));
+        for (const component of components) {
+            const start = document.getElementById(`umkm-${component}-start-date`);
+            const end = document.getElementById(`umkm-${component}-end-date`);
+            end.min = start.value;
+            for (const input of [start, end]) {
+                if (!input.reportValidity()) {
+                    calculationStatus.textContent = 'Lengkapi range tanggal yang valid untuk semua komponen.';
+                    return;
+                }
+            }
+            const prefix = component === 'rit' ? '' : component + '_';
+            params.set(prefix + 'start_date', start.value);
+            params.set(prefix + 'end_date', end.value);
+        }
         const selected = [...results.querySelectorAll('.umkm-employee-checkbox:checked')];
         if (!selected.length) {
             calculationStatus.textContent = 'Pilih karyawan terlebih dahulu melalui checkbox.';
             return;
         }
-        const params = new URLSearchParams({
-            start_date: document.getElementById('umkm-start-date').value,
-            end_date: document.getElementById('umkm-end-date').value,
-        });
         selected.forEach(checkbox => params.append('karyawan_ids[]', checkbox.value));
         calculationStatus.textContent = 'Menghitung jumlah rit dan tunjangan...';
         try {
@@ -109,19 +140,32 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error(data.errors ? Object.values(data.errors).flat().join(' ') : 'Perhitungan gagal. Silakan coba lagi.');
             if (calculationRequest !== request || request.signal.aborted) return;
             calculation.innerHTML = data.html;
-            calculationStatus.textContent = 'Perhitungan selesai: (jumlah rit dikali Rp85.000) + total nominal OB + total Uang Jalan dari Report Ongkos Truk.';
+            calculation.querySelectorAll('details').forEach(detail => { detail.open = openDetails.includes(detail.dataset.detailKey); });
+            calculationStatus.textContent = 'Perhitungan selesai menggunakan range tanggal masing-masing komponen.';
         } catch (error) {
             if (error.name !== 'AbortError') calculationStatus.textContent = error.message;
         }
     }
     document.getElementById('umkm-hitung-pp55').addEventListener('click', calculateAllowance);
-    ['umkm-start-date', 'umkm-end-date'].forEach(id => document.getElementById(id).addEventListener('change', calculateAllowance));
+    document.querySelectorAll('.umkm-date').forEach(input => input.addEventListener('change', invalidateCalculation));
+    calculation.addEventListener('change', event => {
+        if (event.target.matches('.umkm-include-date')) {
+            const key = event.target.dataset.exclusionKey;
+            if (event.target.checked) excludedDates.delete(key);
+            else excludedDates.add(key);
+            calculateAllowance();
+            return;
+        }
+        if (!event.target.matches('.umkm-ob-date-choice')) return;
+        obChoices.set(event.target.dataset.choiceKey, event.target.value);
+        calculateAllowance();
+    });
     results.addEventListener('change', event => {
         if (event.target.id === 'umkm-select-all') {
             results.querySelectorAll('.umkm-employee-checkbox').forEach(checkbox => { checkbox.checked = event.target.checked; });
         }
         updateSelection();
-        calculateAllowance();
+        invalidateCalculation();
     });
     async function searchEmployees() {
         clearTimeout(timer);
@@ -142,7 +186,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (request.signal.aborted || activeRequest !== request) return;
             if (typeof data.html !== 'string') throw new Error('Invalid response');
             results.innerHTML = data.html;
-            document.getElementById('umkm-total').textContent = data.total + ' karyawan dengan pekerjaan SUPIR TRUCK dan SUPIR TRAILER.';
+            document.getElementById('umkm-total').textContent = data.total + ' karyawan tersedia';
             window.history.replaceState(null, '', url);
             status.textContent = '';
             updateSelection();

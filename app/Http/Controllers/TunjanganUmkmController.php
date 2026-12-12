@@ -3,13 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Karyawan;
-use App\Services\RitSuratJalanService;
-use App\Services\ReportOngkosTrukService;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class TunjanganUmkmController extends Controller
@@ -42,14 +39,28 @@ class TunjanganUmkmController extends Controller
 
         return view('tunjangan-umkm.index', compact('showKaryawan', 'karyawans', 'search'));
     }
-    public function calculate(Request $request, RitSuratJalanService $ritService): JsonResponse
+
+    public function calculate(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $rules = [
             'start_date' => 'required|date_format:Y-m-d',
             'end_date' => 'required|date_format:Y-m-d|after_or_equal:start_date',
+            'ob_type' => ['sometimes', Rule::in(['all', 'reguler', 'muat', 'bongkar', 'antar_gudang'])],
+            'ob_choices' => 'sometimes|array|max:10000',
+            'ob_choices.*' => [Rule::in(['all', 'reguler', 'muat', 'bongkar', 'antar_gudang'])],
+            'excluded_dates' => 'sometimes|array|max:10000',
+            'excluded_dates.*' => ['required', 'string', 'distinct', 'regex:/^\d+_(rit|ob|uang_jalan|bpjs|bpjs_biaya)_(\d{4}-\d{2}-\d{2}|undated)$/'],
             'karyawan_ids' => 'required|array|min:1|max:100',
             'karyawan_ids.*' => ['required', 'integer', 'distinct', Rule::exists('karyawans', 'id')],
-        ]);
+        ];
+        foreach (['ob', 'uang_jalan', 'bpjs'] as $component) {
+            $rules[$component.'_start_date'] = 'required|date_format:Y-m-d';
+            $rules[$component.'_end_date'] = 'required|date_format:Y-m-d|after_or_equal:'.$component.'_start_date';
+        }
+        $data = $request->validate($rules);
+        $obType = $data['ob_type'] ?? 'all';
+        $obChoices = $data['ob_choices'] ?? [];
+        $excludedDates = array_fill_keys($data['excluded_dates'] ?? [], true);
         $employees = Karyawan::whereIn('id', $data['karyawan_ids'])
             ->whereRaw('UPPER(TRIM(pekerjaan)) IN (?, ?)', ['SUPIR TRUCK', 'SUPIR TRAILER'])
             ->orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap', 'nama_panggilan']);
@@ -60,46 +71,74 @@ class TunjanganUmkmController extends Controller
         }
         $start = Carbon::createFromFormat('Y-m-d', $data['start_date'])->startOfDay();
         $end = Carbon::createFromFormat('Y-m-d', $data['end_date'])->endOfDay();
-        // Reuse the report's rows, including its adjustment amounts and tanda terima period.
-        $ongkosRows = app(ReportOngkosTrukService::class)->rows($start, $end);
-        $rows = $employees->map(function ($employee) use ($ritService, $start, $end, $ongkosRows) {
-            // Surat Jalan stores the driver's nickname or full name in supir/supir2.
-            $names = collect([$employee->nama_panggilan, $employee->nama_lengkap])
-                ->map(fn ($name) => mb_strtoupper(trim((string) $name)))
-                ->filter()->unique()->values()->all();
-            $count = 0;
-            $totalOb = 0;
-            $totalUangJalan = 0;
-            if ($names) {
-                foreach ([$ritService->regular($start, $end), $ritService->bongkaran($start, $end)] as $query) {
-                    $count += $query->where(function ($query) use ($names) {
-                        $query->whereIn(DB::raw('UPPER(TRIM(supir))'), $names)
-                            ->orWhereIn(DB::raw('UPPER(TRIM(supir2))'), $names);
-                    })->count();
-                }
-                // Match Report Pranota OB: sum item biaya by the parent tanggal_ob.
-                $totalOb = round((float) DB::table('pranota_ob_items')
-                    ->join('pranota_obs', 'pranota_obs.id', '=', 'pranota_ob_items.pranota_ob_id')
-                    ->whereBetween('pranota_obs.tanggal_ob', [$start, $end])
-                    ->whereIn(DB::raw('UPPER(TRIM(pranota_ob_items.supir))'), $names)
-                    ->sum('pranota_ob_items.biaya'), 2);
-                $totalUangJalan = round((float) $ongkosRows->filter(fn ($row) =>
-                    in_array(mb_strtoupper(trim((string) ($row['supir'] ?? ''))), $names, true)
-                )->sum('uang_jalan'), 2);
+        $ranges = ['rit' => ['start' => $start, 'end' => $end]];
+        foreach (['ob', 'uang_jalan', 'bpjs'] as $component) {
+            $ranges[$component] = [
+                'start' => Carbon::createFromFormat('Y-m-d', $data[$component.'_start_date'])->startOfDay(),
+                'end' => Carbon::createFromFormat('Y-m-d', $data[$component.'_end_date'])->endOfDay(),
+            ];
+        }
+        $allEntries = app(\App\Services\TunjanganUmkmCalculationService::class)->entries($employees, $ranges);
+        $rows = $employees->map(function ($employee) use ($allEntries, $obType, $obChoices, $excludedDates) {
+            $entries = $allEntries->where('employee_id', $employee->id);
+            $obDates = $entries->where('component', 'ob')->pluck('tanggal')->unique()->sort();
+            $choiceFor = fn ($date) => $obChoices[$employee->id.'_'.$date] ?? $obType;
+            $entries = $entries->filter(fn ($entry) => $entry['component'] !== 'ob'
+                || $choiceFor($entry['tanggal']) === 'all'
+                || ($choiceFor($entry['tanggal']) === 'reguler' && $entry['jenis_ob'] !== 'antar_gudang')
+                || $choiceFor($entry['tanggal']) === $entry['jenis_ob']);
+            $isExcluded = fn ($component, $date) => isset($excludedDates[$employee->id.'_'.$component.'_'.($date ?: 'undated')]);
+            $includedEntries = $entries->reject(fn ($entry) => $isExcluded($entry['component'], $entry['tanggal']));
+            $details = [];
+            foreach (['rit', 'ob', 'uang_jalan', 'bpjs', 'bpjs_biaya', 'total'] as $component) {
+                $componentEntries = $component === 'total' ? $includedEntries : $entries->where('component', $component);
+                $details[$component] = $componentEntries->groupBy(fn ($entry) => $entry['tanggal'].'|'.($component === 'ob' ? $entry['sumber'] : ''))
+                    ->map(function ($items) use ($component, $isExcluded) {
+                        $detail = ['tanggal' => $items->first()['tanggal'], 'nominal' => round($items->sum('nominal'), 2)];
+                        if ($component !== 'total') {
+                            $detail['excluded'] = $isExcluded($component, $detail['tanggal']);
+                        }
+                        if ($component === 'ob') {
+                            $detail['sumber'] = $items->first()['sumber'];
+                        }
+
+                        return $detail;
+                    })->sortBy('tanggal')->values()->all();
             }
+            $obDetails = collect($details['ob']);
+            foreach ($obDates as $date) {
+                if (! $obDetails->contains('tanggal', $date)) {
+                    $obDetails->push(['tanggal' => $date, 'nominal' => 0, 'sumber' => 'Tidak ada OB sesuai pilihan', 'excluded' => $isExcluded('ob', $date)]);
+                }
+            }
+            $seenDates = [];
+            $details['ob'] = $obDetails->sortBy('tanggal')->map(function ($detail) use (&$seenDates, $choiceFor) {
+                if (! isset($seenDates[$detail['tanggal']])) {
+                    $detail['ob_choice'] = $choiceFor($detail['tanggal']);
+                    $seenDates[$detail['tanggal']] = true;
+                }
+
+                return $detail;
+            })->values()->all();
+            $sum = fn ($component) => round($includedEntries->where('component', $component)->sum('nominal'), 2);
 
             return ['id' => $employee->id, 'nik' => $employee->nik, 'nama' => $employee->nama_lengkap,
-                'jumlah_rit' => $count, 'tarif' => 85000, 'total_rit' => $count * 85000,
-                'total_ob' => $totalOb, 'total_uang_jalan' => $totalUangJalan,
-                'total' => round(($count * 85000) + $totalOb + $totalUangJalan, 2)];
+                'jumlah_rit' => $includedEntries->where('component', 'rit')->sum('jumlah'), 'tarif' => 85000, 'total_rit' => $sum('rit'),
+                'jumlah_ob' => $includedEntries->where('component', 'ob')->sum('jumlah'), 'total_ob' => $sum('ob'),
+                'jumlah_ob_antar_gudang' => $includedEntries->where('component', 'ob')->where('jenis_ob', 'antar_gudang')->sum('jumlah'),
+                'total_uang_jalan' => $sum('uang_jalan'), 'total_bpjs' => $sum('bpjs'), 'total_bpjs_biaya' => $sum('bpjs_biaya'),
+                'details' => $details, 'total' => round($includedEntries->sum('nominal'), 2)];
         });
 
         return response()->json([
-            'html' => view('tunjangan-umkm._calculation', ['rows' => $rows, 'start' => $start, 'end' => $end])->render(),
+            'html' => view('tunjangan-umkm._calculation', compact('rows', 'ranges'))->render(),
+            'ob_type' => $obType,
             'rows' => $rows, 'total_rit' => $rows->sum('jumlah_rit'),
             'total_nominal_rit' => $rows->sum('total_rit'), 'total_ob' => $rows->sum('total_ob'), 'total_uang_jalan' => $rows->sum('total_uang_jalan'),
             'total_tunjangan' => $rows->sum('total'),
+            'total_bpjs' => $rows->sum('total_bpjs'),
+            'total_bpjs_biaya' => $rows->sum('total_bpjs_biaya'),
+            'jumlah_ob' => $rows->sum('jumlah_ob'),
         ]);
     }
-
 }
