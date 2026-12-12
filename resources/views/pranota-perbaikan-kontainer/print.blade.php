@@ -380,7 +380,7 @@
         @if($kontainerDenganHistory->isNotEmpty())
         <section class="history-section">
             <h2>HISTORY PERBAIKAN KONTAINER</h2>
-            <p>Riwayat di luar item pranota ini. Biaya history tidak termasuk total tagihan di atas.</p>
+            <p>Riwayat perbaikan termasuk item pranota ini. Biaya history hanya sebagai informasi dan tidak ditambahkan lagi ke total tagihan.</p>
             @foreach($kontainerDenganHistory as $nomorKontainer)
                 <h3>No. {{ implode(', ', $nomorBarisKontainer[$nomorKontainer]) }} — Kontainer: {{ $nomorKontainer }}</h3>
                 <table class="items-table history-table" style="margin-top: 6px;">
@@ -402,7 +402,7 @@
                             <tr>
                                 <td class="text-center">{{ $riwayat->tanggal_perbaikan?->format('d/m/Y') ?? '-' }}</td>
                                 <td>{{ $riwayat->no_perbaikan ?? '-' }}</td>
-                                <td>{{ $riwayat->nomor_pranota }}</td>
+                                <td>{{ $riwayat->nomor_pranota }}@if($riwayat->pranota_sekarang ?? false)<br><strong>(Pranota ini)</strong>@endif</td>
                                 <td>{{ $riwayat->ex_customer ?? '-' }}</td>
                                 <td>{{ $riwayat->nama_muatan ?? '-' }}</td>
                                 <td>{{ $riwayat->keterangan_kerusakan ?? '-' }}</td>

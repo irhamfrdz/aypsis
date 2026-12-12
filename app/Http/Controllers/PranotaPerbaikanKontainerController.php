@@ -70,8 +70,6 @@ class PranotaPerbaikanKontainerController extends Controller
             ->whereIn('no_kontainer', $nomorKontainers)->get();
         $repairsByNumber = $repairs->keyBy('no_perbaikan');
         $perbaikanById = $repairs->reject(fn ($repair) => $repair->trashed())->keyBy('id');
-        $currentNumbers = $items->pluck('no_perbaikan')->filter()->all();
-        $currentIds = $items->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
         $history = collect();
 
         if ($nomorKontainers->isNotEmpty()) {
@@ -81,14 +79,13 @@ class PranotaPerbaikanKontainerController extends Controller
                         $query->orWhere('items', 'like', '%'.$number.'%');
                     }
                 })->orderByDesc('tanggal_pranota')->get();
-            foreach ($previousPranotas as $previous) {
+            foreach ($previousPranotas->prepend($pranota) as $previous) {
                 foreach ($previous->items ?? [] as $item) {
                     if (! $nomorKontainers->contains($item['no_kontainer'] ?? null)) {
                         continue;
                     }
                     $repair = $repairsByNumber->get($item['no_perbaikan'] ?? '');
-                    if ($repair?->trashed() || in_array($item['no_perbaikan'] ?? null, $currentNumbers, true)
-                        || in_array((int) ($item['id'] ?? 0), $currentIds, true)) {
+                    if ($repair?->trashed()) {
                         continue;
                     }
                     $key = ($item['no_kontainer'] ?? '').'|'.($item['no_perbaikan'] ?? $item['id'] ?? $previous->id);
@@ -96,15 +93,13 @@ class PranotaPerbaikanKontainerController extends Controller
                         $history->put($key, (object) array_merge($item, [
                             'tanggal_perbaikan' => $repair?->tanggal_masuk ?? $previous->tanggal_pranota,
                             'nomor_pranota' => $previous->nomor_pranota,
+                            'pranota_sekarang' => $previous->id === $pranota->id,
                         ]));
                     }
                 }
             }
         }
         foreach ($perbaikanById as $repair) {
-            if (in_array($repair->id, $currentIds, true) || in_array($repair->no_perbaikan, $currentNumbers, true)) {
-                continue;
-            }
             $key = $repair->no_kontainer.'|'.$repair->no_perbaikan;
             if (! $history->has($key)) {
                 $history->put($key, (object) array_merge($repair->getAttributes(), [
