@@ -139,6 +139,12 @@
         }
 
         .text-center { text-align: center; }
+        .history-section { margin-top: 12px; }
+        .history-section h2 { font-size: 10px; margin-bottom: 6px; }
+        .history-section h3 { font-size: 9px; margin: 8px 0 4px; page-break-after: avoid; }
+        .history-table td { white-space: normal; overflow-wrap: anywhere; }
+        .history-table thead { display: table-header-group; }
+        .history-table tr { break-inside: avoid; page-break-inside: avoid; }
         .text-right { text-align: right; }
         .font-bold { font-weight: bold; }
 
@@ -310,7 +316,7 @@
                         
                         $grandTotal += $biayaTerpakai;
                         
-                        $perbaikan = \App\Models\PerbaikanKontainer::find($item['id'] ?? null);
+                        $perbaikan = $perbaikanById->get($item['id'] ?? null);
                         $tanggalPerbaikan = $perbaikan && $perbaikan->tanggal_masuk ? $perbaikan->tanggal_masuk->format('d/m/Y') : '-';
                     @endphp
                     <tr>
@@ -363,6 +369,47 @@
             <strong>Catatan Tambahan:</strong> {{ $pranota->keterangan }}
         </div>
         @endif
+
+        <section class="history-section">
+            <h2>HISTORY PERBAIKAN KONTAINER</h2>
+            <p>Riwayat di luar item pranota ini. Biaya history tidak termasuk total tagihan di atas.</p>
+            @foreach(collect($pranota->items ?? [])->filter(function ($item) use ($printType) {
+                $biayaPerbaikan = (float) ($item['biaya_riil'] ?? 0) > 0 ? (float) $item['biaya_riil'] : (float) ($item['estimasi_biaya'] ?? 0);
+                return $printType === 'cat' ? (float) ($item['biaya_cat'] ?? 0) > 0 : ($printType === 'perbaikan' ? $biayaPerbaikan > 0 : true);
+            })->pluck('no_kontainer')->filter()->unique() as $nomorKontainer)
+                <h3>Kontainer: {{ $nomorKontainer }}</h3>
+                <table class="items-table history-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 10%;">Tanggal</th>
+                            <th style="width: 14%;">No. Perbaikan</th>
+                            <th style="width: 15%;">Pranota</th>
+                            <th style="width: 14%;">Bengkel</th>
+                            <th style="width: 23%;">Keterangan</th>
+                            <th style="width: 8%;">Estimasi</th>
+                            <th style="width: 8%;">Biaya Riil</th>
+                            <th style="width: 8%;">Biaya Cat</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($riwayatPerKontainer->get($nomorKontainer, collect()) as $riwayat)
+                            <tr>
+                                <td class="text-center">{{ $riwayat->tanggal_perbaikan?->format('d/m/Y') ?? '-' }}</td>
+                                <td>{{ $riwayat->no_perbaikan ?? '-' }}</td>
+                                <td>{{ $riwayat->nomor_pranota }}</td>
+                                <td>{{ $riwayat->bengkel ?? '-' }}</td>
+                                <td>{{ $riwayat->keterangan_kerusakan ?? '-' }}</td>
+                                <td class="text-right">{{ number_format($riwayat->estimasi_biaya ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-right">{{ number_format($riwayat->biaya_riil ?? 0, 0, ',', '.') }}</td>
+                                <td class="text-right">{{ number_format($riwayat->biaya_cat ?? 0, 0, ',', '.') }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="8" class="text-center">Belum ada riwayat perbaikan lain untuk kontainer ini.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            @endforeach
+        </section>
 
         <div class="footer-signatures">
             <table class="signature-table">

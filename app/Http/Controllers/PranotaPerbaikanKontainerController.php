@@ -62,7 +62,60 @@ class PranotaPerbaikanKontainerController extends Controller
         $pranota = PranotaPerbaikanKontainer::findOrFail($id);
         $printType = $request->query('type');
 
-        return view('pranota-perbaikan-kontainer.print', compact('pranota', 'printType'));
+        $items = collect($pranota->items ?? []);
+        $nomorKontainers = $items->pluck('no_kontainer')->filter()->unique();
+        $repairs = PerbaikanKontainer::withTrashed()->with('bengkel')
+            ->whereIn('no_kontainer', $nomorKontainers)->get();
+        $repairsByNumber = $repairs->keyBy('no_perbaikan');
+        $perbaikanById = $repairs->reject(fn ($repair) => $repair->trashed())->keyBy('id');
+        $currentNumbers = $items->pluck('no_perbaikan')->filter()->all();
+        $currentIds = $items->pluck('id')->filter()->map(fn ($id) => (int) $id)->all();
+        $history = collect();
+
+        if ($nomorKontainers->isNotEmpty()) {
+            $previousPranotas = PranotaPerbaikanKontainer::where('id', '!=', $pranota->id)
+                ->where(function ($query) use ($nomorKontainers) {
+                    foreach ($nomorKontainers as $number) {
+                        $query->orWhere('items', 'like', '%'.$number.'%');
+                    }
+                })->orderByDesc('tanggal_pranota')->get();
+            foreach ($previousPranotas as $previous) {
+                foreach ($previous->items ?? [] as $item) {
+                    if (! $nomorKontainers->contains($item['no_kontainer'] ?? null)) {
+                        continue;
+                    }
+                    $repair = $repairsByNumber->get($item['no_perbaikan'] ?? '');
+                    if ($repair?->trashed() || in_array($item['no_perbaikan'] ?? null, $currentNumbers, true)
+                        || in_array((int) ($item['id'] ?? 0), $currentIds, true)) {
+                        continue;
+                    }
+                    $key = ($item['no_kontainer'] ?? '').'|'.($item['no_perbaikan'] ?? $item['id'] ?? $previous->id);
+                    if (! $history->has($key)) {
+                        $history->put($key, (object) array_merge($item, [
+                            'tanggal_perbaikan' => $repair?->tanggal_masuk ?? $previous->tanggal_pranota,
+                            'nomor_pranota' => $previous->nomor_pranota,
+                        ]));
+                    }
+                }
+            }
+        }
+        foreach ($perbaikanById as $repair) {
+            if (in_array($repair->id, $currentIds, true) || in_array($repair->no_perbaikan, $currentNumbers, true)) {
+                continue;
+            }
+            $key = $repair->no_kontainer.'|'.$repair->no_perbaikan;
+            if (! $history->has($key)) {
+                $history->put($key, (object) array_merge($repair->getAttributes(), [
+                    'tanggal_perbaikan' => $repair->tanggal_masuk,
+                    'bengkel' => $repair->bengkel?->nama_bengkel ?? '-',
+                    'nomor_pranota' => 'Belum ada pranota',
+                ]));
+            }
+        }
+        $riwayatPerKontainer = $history->sortByDesc(fn ($item) => $item->tanggal_perbaikan?->format('Y-m-d') ?? '')
+            ->groupBy('no_kontainer');
+
+        return view('pranota-perbaikan-kontainer.print', compact('pranota', 'printType', 'perbaikanById', 'riwayatPerKontainer'));
     }
 
     /**
