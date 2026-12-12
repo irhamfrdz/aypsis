@@ -80,6 +80,38 @@ class RekapBongkaranCargoUnitTest extends TestCase
         $this->assertEquals(175, $result['counts']['cargo_tkbm_sum']);
     }
 
+    public function test_empty_cargo_unit_does_not_prevent_saving_and_decimal_comma_tonnage_is_used(): void
+    {
+        foreach ([
+            ['nama_barang' => 'CASING', 'tonnage' => '123,600', 'volume' => 154.5],
+            ['nama_barang' => 'HOSE', 'tonnage' => '0,472', 'volume' => 1.27],
+            ['nama_barang' => 'MOTOR'],
+        ] as $item) {
+            DB::table('manifests')->insert(array_merge($item, [
+                'nama_kapal' => 'KM TEST', 'no_voyage' => 'SA20BJ26', 'tipe_kontainer' => 'Cargo',
+            ]));
+        }
+
+        app(BlController::class)->saveRekapBongkaranUnits(Request::create('/', 'POST', [
+            'nama_kapal' => 'KM TEST', 'no_voyage' => 'SA20BJ26',
+            'choices' => [
+                md5('cargo|nama|CASING|colly') => 'ton',
+                md5('cargo|nama|HOSE|colly') => 'm3',
+                md5('cargo|nama|MOTOR|colly') => '',
+            ],
+        ]));
+
+        $result = app(BiayaKapalController::class)->getContainerCounts(Request::create('/', 'POST', [
+            'kapal' => 'KM TEST', 'voyage' => 'SA20BJ26',
+        ]))->getData(true);
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('ton', DB::table('manifests')->where('nama_barang', 'CASING')->value('rekap_bongkaran_unit'));
+        $this->assertNull(DB::table('manifests')->where('nama_barang', 'MOTOR')->value('rekap_bongkaran_unit'));
+        $this->assertSame(125, $result['counts']['cargo_buruh_sum']);
+        $this->assertSame(156, $result['counts']['cargo_max_tv_sum']);
+    }
+
     public function test_saved_rekap_units_control_buruh_cargo_without_changing_default_maximum(): void
     {
         $cargo = [

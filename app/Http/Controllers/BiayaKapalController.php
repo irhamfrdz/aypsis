@@ -7515,12 +7515,14 @@ class BiayaKapalController extends Controller
                 }
 
                 $volume = $volumePerincian > 0 ? $volumePerincian : (float) $item->volume;
-                $tonnage = $tonnagePerincian > 0 ? $tonnagePerincian : (float) $item->tonnage;
+                // Match Manifest's tonnage accessor for legacy decimal-comma values.
+                $manifestTonnage = (float) str_replace(',', '.', (string) $item->tonnage);
+                $tonnage = $tonnagePerincian > 0 ? $tonnagePerincian : $manifestTonnage;
 
                 $maximum = max(0, $volume, $tonnage);
                 $cargoMaxTvSum += $maximum;
                 $cargoBuruhSum += match ($item->rekap_bongkaran_unit) {
-                    'ton' => max(0, (float) $item->tonnage),
+                    'ton' => max(0, $manifestTonnage),
                     'm3' => max(0, (float) $item->volume),
                     default => $maximum,
                 };

@@ -2642,7 +2642,7 @@ class BlController extends Controller
             'nama_kapal' => 'required|string',
             'no_voyage' => 'required|string',
             'choices' => 'required|array',
-            'choices.*' => 'required|in:ton,m3',
+            'choices.*' => 'nullable|in:ton,m3',
         ]);
 
         $kapalClean = preg_replace('/^KM\.?\s*/i', '', $validated['nama_kapal']);
@@ -2656,7 +2656,7 @@ class BlController extends Controller
             ->groupBy(fn ($item) => md5($this->rekapBongkaranCargoGroupKey($item)));
 
         foreach ($cargoGroups as $key => $group) {
-            if (isset($validated['choices'][$key])) {
+            if (in_array($validated['choices'][$key] ?? null, ['ton', 'm3'], true)) {
                 \App\Models\Manifest::whereIn('id', $group->pluck('id')->all())
                     ->update(['rekap_bongkaran_unit' => $validated['choices'][$key]]);
             }
