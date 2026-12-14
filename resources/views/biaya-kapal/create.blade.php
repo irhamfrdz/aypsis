@@ -17,8 +17,7 @@
 
 {{-- ===== SECTION PER JENIS BIAYA (HTML Wrappers) ===== --}}
 
-{{-- Biaya Dokumen: vendor dropdown --}}
-@include('biaya-kapal.create._section-dokumen')
+{{-- Biaya Dokumen --}}
 @include('biaya-kapal.create._section-dokumen-detail')
 
 {{-- Biaya Air Tawar --}}

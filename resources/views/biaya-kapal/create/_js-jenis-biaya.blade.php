@@ -133,8 +133,6 @@
     const sisaPembayaranWrapper = document.getElementById('sisa_pembayaran_wrapper');
     const dpInput = document.getElementById('dp');
     const sisaPembayaranInput = document.getElementById('sisa_pembayaran');
-    const vendorWrapper = document.getElementById('vendor_wrapper');
-    const vendorSelect = document.getElementById('vendor');
     const biayaMateraiWrapper = document.getElementById('biaya_materai_wrapper');
     const biayaMateraiInput = document.getElementById('biaya_materai');
     
@@ -535,72 +533,3 @@
             setTimeout(() => alert.remove(), 500);
         });
     }, 5000);
-
-    // Function to calculate nominal for Biaya Dokumen (vendor tariff × number of containers)
-    function calculateDokumenNominal() {
-        const currentJenisBiaya = selectedJenisBiaya.nama || '';
-        
-        // Only calculate if jenis biaya is "Biaya Dokumen"
-        if (!currentJenisBiaya.toLowerCase().includes('dokumen')) {
-            return;
-        }
-        
-        const selectedOption = vendorSelect.options[vendorSelect.selectedIndex];
-        const biaya = selectedOption.getAttribute('data-biaya');
-        const jumlahKontainer = Object.keys(selectedBls).length;
-        
-        console.log('Calculating Dokumen Nominal:');
-        console.log('- Tarif vendor:', biaya);
-        console.log('- Jumlah kontainer:', jumlahKontainer);
-        
-        if (biaya && biaya !== '' && biaya !== '0' && jumlahKontainer > 0) {
-            const totalNominal = parseInt(biaya) * jumlahKontainer;
-            const formattedNominal = totalNominal.toLocaleString('id-ID');
-            nominalInput.value = formattedNominal;
-            console.log('- Total nominal:', formattedNominal);
-            
-            // Calculate PPH and Grand Total after nominal is updated
-            calculatePphDokumen();
-        } else if (biaya && biaya !== '' && biaya !== '0') {
-            // If vendor selected but no containers yet, show vendor tariff
-            const formattedBiaya = parseInt(biaya).toLocaleString('id-ID');
-            nominalInput.value = formattedBiaya;
-            console.log('- No containers selected, showing vendor tariff:', formattedBiaya);
-            
-            // Calculate PPH and Grand Total after nominal is updated
-            calculatePphDokumen();
-        } else {
-            nominalInput.value = '';
-            pphDokumenInput.value = '0';
-            grandTotalDokumenInput.value = '0';
-        }
-    }
-
-    // Auto-fill nominal from vendor selection
-    vendorSelect.addEventListener('change', function() {
-        const selectedOption = this.options[this.selectedIndex];
-        const biaya = selectedOption.getAttribute('data-biaya');
-        
-        console.log('Vendor selected:', this.value);
-        console.log('Biaya from vendor:', biaya);
-        
-        const currentJenisBiaya = selectedJenisBiaya.nama || '';
-        
-        // If Biaya Dokumen, use the calculate function
-        if (currentJenisBiaya.toLowerCase().includes('dokumen')) {
-            calculateDokumenNominal();
-        } else {
-            // For other jenis biaya, use original logic
-            if (biaya && biaya !== '' && biaya !== '0') {
-                // Format biaya with thousand separator
-                const formattedBiaya = parseInt(biaya).toLocaleString('id-ID');
-                nominalInput.value = formattedBiaya;
-                nominalInput.focus();
-                
-                console.log('Nominal set to:', formattedBiaya);
-            } else {
-                // Clear nominal if no vendor selected or biaya is 0
-                nominalInput.value = '';
-            }
-        }
-    });

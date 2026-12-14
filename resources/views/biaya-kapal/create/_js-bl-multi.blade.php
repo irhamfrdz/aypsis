@@ -85,7 +85,6 @@
         
         updateBlHiddenInputs();
         updateBlSelectedCount();
-        calculateDokumenNominal();
     };
     
     if (btnSelectAllBl) {
@@ -102,7 +101,6 @@
             
             updateBlHiddenInputs();
             updateBlSelectedCount();
-            calculateDokumenNominal();
         });
     }
     
@@ -116,7 +114,6 @@
             blOptions.forEach(option => option.classList.remove('selected'));
             
             updateBlSelectedCount();
-            calculateDokumenNominal();
         });
     }
     
@@ -205,7 +202,6 @@
                                 addBlChip(blId, kontainer, seal);
                                 updateBlHiddenInputs();
                                 updateBlSelectedCount();
-                                calculateDokumenNominal();
                                 this.classList.add('selected');
                             } else {
                                 // If already selected, show visual feedback

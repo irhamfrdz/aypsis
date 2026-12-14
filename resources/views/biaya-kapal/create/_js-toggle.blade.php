@@ -60,9 +60,7 @@
         if(nominalInput) nominalInput.setAttribute('required', 'required');
         if(penerimaInput) penerimaInput.setAttribute('required', 'required');
 
-        // Show vendor wrapper if "Biaya Dokumen" is selected
         if (selectedText.toLowerCase().includes('dokumen')) {
-            vendorWrapper.classList.remove('hidden');
             
             // Show PPH Dokumen and Grand Total fields for Biaya Dokumen
             pphDokumenWrapper.classList.remove('hidden');
@@ -143,9 +141,6 @@
             pphInput.value = '0';
             totalBiayaInput.value = '';
             
-            // Hide vendor wrapper for Biaya OPP/OPT
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             
             // Hide PPH Dokumen fields for Biaya OPP/OPT
             pphDokumenWrapper.classList.add('hidden');
@@ -188,8 +183,6 @@
             grandTotalDokumenWrapper.classList.remove('hidden');
             
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             ppnWrapper.classList.add('hidden');
@@ -260,8 +253,6 @@
             if(nomorRekeningWrapper) nomorRekeningWrapper.classList.add('hidden');
             
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -328,8 +319,6 @@
             if(nominalInput) nominalInput.removeAttribute('required');
             
             // Hide other type-specific fields (with null checks)
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             if (vendorAirWrapper) vendorAirWrapper.classList.add('hidden');
             if (typeAirWrapper) typeAirWrapper.classList.add('hidden');
             if (kuantitasAirWrapper) kuantitasAirWrapper.classList.add('hidden');
@@ -401,8 +390,6 @@
             if(penerimaInput) penerimaInput.removeAttribute('required');
             
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -472,8 +459,6 @@
             if(penerimaInput) penerimaInput.removeAttribute('required');
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -527,9 +512,6 @@
             pphInput.value = '0';
             totalBiayaInput.value = '';
             
-            // Hide vendor wrapper for Biaya Buruh
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             
             // Hide PPH Dokumen fields for Biaya Buruh
             pphDokumenWrapper.classList.add('hidden');
@@ -605,9 +587,6 @@
             pphInput.value = '0';
             totalBiayaInput.value = '';
             
-            // Hide vendor wrapper for Biaya TKBM
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             
             // Hide PPH Dokumen fields for Biaya TKBM
             pphDokumenWrapper.classList.add('hidden');
@@ -674,8 +653,6 @@
             if(penerimaInput) penerimaInput.removeAttribute('required');
             
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -743,8 +720,6 @@
             if(penerimaInput) penerimaInput.removeAttribute('required');
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -820,8 +795,6 @@
             if(penerimaInput) penerimaInput.removeAttribute('required');
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -905,8 +878,6 @@
             if(penerimaInput) penerimaInput.removeAttribute('required');
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -981,8 +952,6 @@
             }
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1064,8 +1033,6 @@
             }
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1141,8 +1108,6 @@
             if(penerimaInput) penerimaInput.removeAttribute('required');
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1218,8 +1183,6 @@
             if(nomorReferensiWrapper) nomorReferensiWrapper.classList.remove('hidden');
 
             // Hide all type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1282,8 +1245,6 @@
             if(nomorReferensiWrapper) nomorReferensiWrapper.classList.remove('hidden');
 
             // Hide all other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1345,9 +1306,6 @@
             pphInput.value = '0';
             totalBiayaInput.value = '';
             
-            // Hide vendor wrapper
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             
             // Hide PPH Dokumen fields
             pphDokumenWrapper.classList.add('hidden');
@@ -1391,9 +1349,6 @@
             dpInput.value = '0';
             sisaPembayaranInput.value = '0';
             
-            // Hide vendor wrapper for Biaya Penumpukan
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             
             // Hide PPH Dokumen fields for Biaya Penumpukan
             pphDokumenWrapper.classList.add('hidden');
@@ -1483,8 +1438,6 @@
             }
 
             // Hide other type-specific fields
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             barangWrapper.classList.add('hidden');
             clearAllKapalSections();
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1733,7 +1686,6 @@
             dpWrapper.classList.add('hidden');
             sisaPembayaranWrapper.classList.add('hidden');
             biayaMateraiWrapper.classList.add('hidden');
-            vendorWrapper.classList.add('hidden');
             pphDokumenWrapper.classList.add('hidden');
             grandTotalDokumenWrapper.classList.add('hidden');
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1816,7 +1768,6 @@
             dpWrapper.classList.add('hidden');
             sisaPembayaranWrapper.classList.add('hidden');
             biayaMateraiWrapper.classList.add('hidden');
-            vendorWrapper.classList.add('hidden');
             pphDokumenWrapper.classList.add('hidden');
             grandTotalDokumenWrapper.classList.add('hidden');
             if (airWrapper) airWrapper.classList.add('hidden');
@@ -1875,9 +1826,6 @@
             biayaMateraiWrapper.classList.add('hidden');
             biayaMateraiInput.value = '0';
             
-            // Hide vendor wrapper for other types
-            vendorWrapper.classList.add('hidden');
-            if (vendorSelect) vendorSelect.value = '';
             
             // Hide PPH Dokumen fields for other types
             pphDokumenWrapper.classList.add('hidden');
