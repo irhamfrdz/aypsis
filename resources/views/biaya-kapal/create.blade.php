@@ -83,6 +83,10 @@
 {{-- ===== FORM FIELDS EXTRA ===== --}}
 @include('biaya-kapal.create._form-fields-extra')
 
+@can('master-pricelist-biaya-dokumen-create')
+    @include('biaya-kapal.create._modal-vendor-dokumen')
+@endcan
+
 @endsection
 
 {{-- ===== STYLES ===== --}}

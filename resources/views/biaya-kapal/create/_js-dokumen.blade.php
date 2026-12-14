@@ -4,6 +4,74 @@ const dokumenSectionsContainer = document.getElementById('dokumen_sections_conta
 const addDokumenSectionBtn = document.getElementById('add_dokumen_section_btn');
 const addDokumenSectionBottomBtn = document.getElementById('add_dokumen_section_bottom_btn');
 
+function appendDokumenVendorOption(select, vendor) {
+    const biaya = Number(vendor.biaya);
+    const option = new Option(`${vendor.nama_vendor} - Rp ${biaya.toLocaleString('id-ID')}`, vendor.id);
+    option.dataset.biaya = biaya;
+    select.add(option);
+}
+
+@can('master-pricelist-biaya-dokumen-create')
+const dokumenVendorDialog = document.getElementById('dokumen-vendor-dialog');
+const dokumenVendorForm = dokumenVendorDialog.querySelector('form');
+const dokumenVendorError = dokumenVendorForm.querySelector('[role="alert"]');
+const dokumenVendorSave = dokumenVendorForm.querySelector('[type="submit"]');
+const dokumenVendorCancel = dokumenVendorForm.querySelector('[type="button"]');
+let dokumenVendorTarget;
+
+dokumenSectionsContainer.addEventListener('click', function(event) {
+    const button = event.target.closest('.dokumen-add-vendor');
+    if (!button) return;
+
+    dokumenVendorTarget = button.closest('.dokumen-section').querySelector('.dokumen-vendor-select');
+    dokumenVendorForm.reset();
+    dokumenVendorError.hidden = true;
+    dokumenVendorDialog.showModal();
+});
+
+dokumenVendorCancel.addEventListener('click', () => dokumenVendorDialog.close());
+dokumenVendorDialog.addEventListener('cancel', function(event) {
+    if (dokumenVendorSave.disabled) event.preventDefault();
+});
+
+dokumenVendorForm.addEventListener('submit', async function(event) {
+    event.preventDefault();
+    if (dokumenVendorSave.disabled) return;
+
+    dokumenVendorSave.disabled = true;
+    dokumenVendorCancel.disabled = true;
+    dokumenVendorError.hidden = true;
+    try {
+        const response = await fetch(dokumenVendorForm.action, {
+            method: 'POST',
+            headers: { Accept: 'application/json' },
+            body: new FormData(dokumenVendorForm),
+        });
+        if (response.status === 422) {
+            const { errors } = await response.json();
+            dokumenVendorError.textContent = Object.values(errors).flat().join('\n');
+            dokumenVendorError.hidden = false;
+            return;
+        }
+        if (response.status !== 201) throw new Error('Vendor gagal disimpan.');
+
+        const vendor = await response.json();
+        pricelistBiayaDokumenData.push(vendor);
+        dokumenSectionsContainer.querySelectorAll('.dokumen-vendor-select').forEach(select => {
+            appendDokumenVendorOption(select, vendor);
+        });
+        jQuery(dokumenVendorTarget).val(String(vendor.id)).trigger('change');
+        dokumenVendorDialog.close();
+    } catch {
+        dokumenVendorError.textContent = 'Vendor gagal disimpan. Silakan coba lagi.';
+        dokumenVendorError.hidden = false;
+    } finally {
+        dokumenVendorSave.disabled = false;
+        dokumenVendorCancel.disabled = false;
+    }
+});
+@endcan
+
 const initDokumenSelect2 = (el, placeholder) => {
     if (typeof jQuery.fn.select2 !== 'undefined') {
         jQuery(el).select2({
@@ -57,13 +125,6 @@ function addDokumenSection() {
         });
     }
 
-    let vendorOptions = '';
-    if (typeof pricelistBiayaDokumenData !== 'undefined') {
-        pricelistBiayaDokumenData.forEach(v => {
-            vendorOptions += `<option value="${v.id}" data-biaya="${v.biaya}">${v.nama_vendor} - Rp ${v.biaya.toLocaleString('id-ID')}</option>`;
-        });
-    }
-
     section.innerHTML = `
         <div class="flex items-center justify-between mb-4">
             <h3 class="text-md font-semibold text-gray-800">Kapal ${sectionIndex} (Biaya Dokumen)</h3>
@@ -101,10 +162,16 @@ function addDokumenSection() {
         </div>
         <div class="border-t pt-4 mt-2 grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
-                <label class="block text-xs font-medium text-gray-700 mb-1">Vendor <span class="text-red-500">*</span></label>
-                <select name="dokumen_sections[${sectionIndex}][vendor_id]" class="dokumen-vendor-select w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500" required>
+                <div class="mb-1 flex items-center justify-between gap-2">
+                    <label for="dokumen-vendor-${sectionIndex}" class="text-xs font-medium text-gray-700">Vendor <span class="text-red-500">*</span></label>
+                    @can('master-pricelist-biaya-dokumen-create')
+                        <button type="button" class="dokumen-add-vendor rounded bg-indigo-100 px-2 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-200">
+                            <i class="fas fa-plus mr-1" aria-hidden="true"></i>Tambah Vendor
+                        </button>
+                    @endcan
+                </div>
+                <select id="dokumen-vendor-${sectionIndex}" name="dokumen_sections[${sectionIndex}][vendor_id]" class="dokumen-vendor-select w-full px-3 py-2 border border-gray-300 rounded-lg bg-white focus:ring-2 focus:ring-indigo-500" required>
                     <option value="">-- Pilih Vendor --</option>
-                    ${vendorOptions}
                 </select>
             </div>
             <div>
@@ -158,6 +225,7 @@ function addDokumenSection() {
     const voyageInput = section.querySelector('.dokumen-voyage-input');
     const voyageManualBtn = section.querySelector('.dokumen-voyage-manual-btn');
     const vendorSelect = section.querySelector('.dokumen-vendor-select');
+    pricelistBiayaDokumenData.forEach(vendor => appendDokumenVendorOption(vendorSelect, vendor));
     const blSelect = section.querySelector('.dokumen-bl-select');
     const blInput = section.querySelector('.dokumen-bl-input');
     const blManualBtn = section.querySelector('.dokumen-bl-manual-btn');

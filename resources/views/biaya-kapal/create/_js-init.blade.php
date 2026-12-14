@@ -5,7 +5,7 @@
     const pricelistBiayaTruckingData = {!! json_encode($pricelistBiayaTrucking) !!};
 
     // Store pricelist Biaya Dokumen data
-    const pricelistBiayaDokumenData = {!! json_encode($pricelistBiayaDokumen ?? []) !!};
+    const pricelistBiayaDokumenData = {{ Js::from($pricelistBiayaDokumen ?? []) }};
 
     // Store pricelist TKBM data for Biaya TKBM
     const pricelistTkbmData = {!! json_encode($pricelistTkbm ?? []) !!};

@@ -37,7 +37,11 @@ class PricelistBiayaDokumenController extends Controller
             'status' => 'required|in:aktif,non-aktif',
         ]);
 
-        PricelistBiayaDokumen::create($validated);
+        $pricelist = PricelistBiayaDokumen::create($validated);
+
+        if ($request->expectsJson()) {
+            return response()->json($pricelist->only(['id', 'nama_vendor', 'biaya']), 201);
+        }
 
         return redirect()->route('master.pricelist-biaya-dokumen.index')
             ->with('success', 'Pricelist biaya dokumen berhasil ditambahkan.');
