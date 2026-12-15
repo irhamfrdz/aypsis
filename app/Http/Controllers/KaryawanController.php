@@ -1205,6 +1205,22 @@ class KaryawanController extends Controller
         return view('master-karyawan.create', compact('picAbsensiOptions', 'divisis', 'departemens', 'pekerjaans', 'pajaks', 'cabangs', 'banks', 'pekerjaanByDivisi', 'nextNik', 'pelamar', 'posisis', 'typeGajiSubGroups', 'jamsostekRumusOptions', 'jknRumusOptions'));
     }
 
+    private function mcuDateRules(Request $request, ?string $currentDivision = null): array
+    {
+        $division = $request->input('divisi', $currentDivision);
+        $exclude = Rule::excludeIf(! is_string($division) || strcasecmp(trim($division), 'ABK') !== 0);
+
+        return [
+            'tanggal_terbit_mcu' => [$exclude, 'nullable', 'date_format:Y-m-d'],
+            'tanggal_akhir_mcu' => [
+                $exclude,
+                'nullable',
+                'date_format:Y-m-d',
+                Rule::when($request->filled('tanggal_terbit_mcu'), 'after_or_equal:tanggal_terbit_mcu'),
+            ],
+        ];
+    }
+
     /**
      * Menyimpan data karyawan baru ke dalam database.
      */
@@ -1225,6 +1241,7 @@ class KaryawanController extends Controller
         }
 
         $validated = $request->validate([
+            ...$this->mcuDateRules($request),
             'nik' => 'required|string|max:255|unique:karyawans',
             'nama_panggilan' => 'required|string|max:255|unique:karyawans',
             'nama_lengkap' => 'required|string|max:255',
@@ -1553,6 +1570,7 @@ class KaryawanController extends Controller
 
         // Anda perlu menambahkan logika validasi di sini, mirip dengan metode store()
         $validated = $request->validate([
+            ...$this->mcuDateRules($request, $karyawan->divisi),
             'nik' => ['required', 'string', 'max:25', 'regex:/^[A-Za-z0-9]+$/', Rule::unique('karyawans')->ignore($karyawan->id)],
             'nama_panggilan' => ['required', 'string', 'max:255', Rule::unique('karyawans')->ignore($karyawan->id)],
             'nama_lengkap' => 'required|string|max:255',

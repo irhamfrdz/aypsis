@@ -225,10 +225,12 @@
                         <select name="divisi" id="divisi" class="{{ $selectClasses }}">
                             <option value="">-- Pilih Divisi --</option>
                             @foreach($divisis as $divisi)
-                            <option value="{{ $divisi->nama_divisi }}">{{ $divisi->nama_divisi }}</option>
+                            <option value="{{ $divisi->nama_divisi }}" @selected(old('divisi') === $divisi->nama_divisi)>{{ $divisi->nama_divisi }}</option>
                             @endforeach
                         </select>
                     </div>
+
+                    @include('master-karyawan.partials.mcu-dates')
 
                     <div>
                         <label for="pekerjaan" class="{{ $labelClasses }}">Pekerjaan</label>

@@ -198,6 +198,8 @@
                     </select>
                 </div>
 
+                @include('master-karyawan.partials.mcu-dates')
+
                 <div>
                     <label for="departemen" class="{{ $labelClasses }}">Departemen</label>
                     <select name="departemen" id="departemen" class="{{ $selectClasses }}">
