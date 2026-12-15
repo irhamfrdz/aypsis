@@ -81,7 +81,7 @@
         if(bankIdWrapper) {
             bankIdWrapper.classList.add('hidden');
             bankIdWrapper.querySelector('select').disabled = false;
-            if (bankIdSelect && !/ktkbm|dokumen/i.test(selectedText)) bankIdSelect.value = '';
+            if (bankIdSelect && !/ktkbm|dokumen|perijinan/i.test(selectedText)) bankIdSelect.value = '';
         }
         if(nomorReferensiWrapper) nomorReferensiWrapper.classList.remove('hidden');
         if(meratusWrapper) meratusWrapper.classList.add('hidden');
@@ -936,12 +936,14 @@
             if(nominalWrapper) nominalWrapper.classList.add('hidden');
             if(nominalInput) nominalInput.removeAttribute('required');
             
-            // Hide standard fields
-            if(penerimaWrapper) penerimaWrapper.classList.add('hidden');
+            // Show the transaction payment fields used on the create form.
+            if(penerimaWrapper) penerimaWrapper.classList.remove('hidden');
             if(namaVendorWrapper) namaVendorWrapper.classList.remove('hidden');
-            if(nomorRekeningWrapper) nomorRekeningWrapper.classList.add('hidden');
+            if(nomorRekeningWrapper) nomorRekeningWrapper.classList.remove('hidden');
+            if(bankIdWrapper) bankIdWrapper.classList.remove('hidden');
             if(nomorReferensiWrapper) nomorReferensiWrapper.classList.remove('hidden');
             if(penerimaInput) penerimaInput.removeAttribute('required');
+            document.getElementById('keterangan_wrapper')?.classList.remove('hidden');
             
             // Hide other type-specific fields
             barangWrapper.classList.add('hidden');

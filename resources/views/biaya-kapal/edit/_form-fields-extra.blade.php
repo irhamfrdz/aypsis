@@ -123,6 +123,7 @@
                 </div>
 
                 <!-- Penerima -->
+                @php($selectedPenerima = old('penerima', $biayaKapal->penerima ?: $biayaKapal->perijinanDetails->pluck('penerima')->filter()->first()))
                 <div id="penerima_wrapper">
                     <label for="penerima" class="block text-sm font-medium text-gray-700 mb-2">
                         Penerima <span class="text-red-500">*</span>
@@ -133,15 +134,15 @@
                             required>
                         <option value="">-- Pilih atau ketik nama penerima --</option>
                         @foreach($karyawans as $karyawan)
-                            <option value="{{ $karyawan->nama_lengkap }}" {{ old('penerima', $biayaKapal->penerima) == $karyawan->nama_lengkap ? 'selected' : '' }}>
+                            <option value="{{ $karyawan->nama_lengkap }}" {{ $selectedPenerima === $karyawan->nama_lengkap ? 'selected' : '' }}>
                                 {{ $karyawan->nama_lengkap }}
                             </option>
                         @endforeach
                         
                         {{-- Support for custom manual recipient names that are not in Karyawan list --}}
-                        @if($biayaKapal->penerima && !$karyawans->contains('nama_lengkap', $biayaKapal->penerima))
-                            <option value="{{ $biayaKapal->penerima }}" selected>
-                                {{ $biayaKapal->penerima }}
+                        @if($selectedPenerima && !$karyawans->contains('nama_lengkap', $selectedPenerima))
+                            <option value="{{ $selectedPenerima }}" selected>
+                                {{ $selectedPenerima }}
                             </option>
                         @endif
                     </select>
@@ -234,7 +235,7 @@
                     <input type="text" 
                            id="nomor_rekening" 
                            name="nomor_rekening" 
-                           value="{{ old('nomor_rekening', $biayaKapal->nomor_rekening) }}"
+                           value="{{ old('nomor_rekening', $biayaKapal->nomor_rekening ?: $biayaKapal->perijinanDetails->pluck('nomor_rekening')->filter()->first()) }}"
                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent @error('nomor_rekening') border-red-500 @enderror"
                            placeholder="Contoh: 1234567890">
                     <p class="mt-1 text-xs text-gray-500">Nomor rekening bank penerima</p>
@@ -243,7 +244,7 @@
                     @enderror
                 </div>
 
-                <!-- Bank Selection (for Biaya Buruh) -->
+                @php($selectedBank = old('bank_id', $biayaKapal->bank_id ?: $biayaKapal->perijinanDetails->pluck('bank_id')->filter()->first()))
                 <div id="bank_id_wrapper" class="hidden">
                     <label for="bank_id" class="block text-sm font-medium text-gray-700 mb-2">
                         Pilih Bank
@@ -253,7 +254,7 @@
                             class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent @error('bank_id') border-red-500 @enderror">
                         <option value="">-- Pilih Bank --</option>
                         @foreach($banks as $bank)
-                            <option value="{{ $bank->id }}" {{ old('bank_id', $biayaKapal->bank_id) == $bank->id ? 'selected' : '' }}>
+                            <option value="{{ $bank->id }}" {{ $selectedBank == $bank->id ? 'selected' : '' }}>
                                 {{ $bank->name }}
                             </option>
                         @endforeach

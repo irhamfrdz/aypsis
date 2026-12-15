@@ -6537,9 +6537,9 @@ class BiayaKapalController extends Controller
                         'jumlah_biaya' => $jumlah,
                         'sub_total' => $subTotal,
                         'grand_total' => $grandTotal,
-                        'penerima' => $section['penerima'] ?? null,
-                        'nomor_rekening' => $section['nomor_rekening'] ?? null,
-                        'bank_id' => $section['bank_id'] ?? null,
+                        'penerima' => $section['penerima'] ?? $validated['penerima'] ?? null,
+                        'nomor_rekening' => $section['nomor_rekening'] ?? $validated['nomor_rekening'] ?? null,
+                        'bank_id' => $section['bank_id'] ?? $validated['bank_id'] ?? null,
                         'tanggal_invoice_vendor' => ! empty($section['tanggal_invoice_vendor']) ? $section['tanggal_invoice_vendor'] : null,
                         'keterangan' => $section['keterangan'] ?? null,
                     ]);
