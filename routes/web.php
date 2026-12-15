@@ -2958,6 +2958,10 @@ Route::middleware([
             ]);
 
         // 🔢 Kode Nomor (Number Code) Management with permissions
+        Route::get('master/kode-nomor/export/excel', [\App\Http\Controllers\KodeNomorController::class, 'export'])
+            ->name('master.kode-nomor.export')
+            ->middleware('can:master-kode-nomor-view');
+
         Route::resource('master/kode-nomor', \App\Http\Controllers\KodeNomorController::class)
             ->names('master.kode-nomor')
             ->middleware([

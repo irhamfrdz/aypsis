@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\KodeNomorExport;
 use App\Models\KodeNomor;
 use App\Models\TipeAkun;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 
 class KodeNomorController extends Controller
 {
@@ -14,17 +17,30 @@ class KodeNomorController extends Controller
      */
     public function index(Request $request)
     {
-        $query = KodeNomor::query();
-
-        // Handle search functionality
-        if ($request->has('search') && ! empty($request->search)) {
-            $query->where('kode', 'like', '%'.$request->search.'%')
-                ->orWhere('catatan', 'like', '%'.$request->search.'%');
-        }
-
-        $kodeNomors = $query->orderBy('kode')->paginate(15);
+        $kodeNomors = $this->filteredQuery($request)->paginate(15)->withQueryString();
 
         return view('master.kode-nomor.index', compact('kodeNomors'));
+    }
+
+    public function export(Request $request)
+    {
+        return Excel::download(
+            new KodeNomorExport($this->filteredQuery($request)),
+            'master_kode_nomor_'.now()->format('Ymd_His').'.xlsx'
+        );
+    }
+
+    private function filteredQuery(Request $request): Builder
+    {
+        $query = KodeNomor::query();
+        $search = $request->query('search');
+
+        if (is_string($search) && $search !== '') {
+            $query->where('kode', 'like', '%'.$search.'%')
+                ->orWhere('catatan', 'like', '%'.$search.'%');
+        }
+
+        return $query->orderBy('kode');
     }
 
     /**
