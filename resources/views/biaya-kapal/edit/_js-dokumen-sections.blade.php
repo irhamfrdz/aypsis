@@ -4,6 +4,8 @@ const dokumenSectionsContainer = document.getElementById('dokumen_sections_conta
 const addDokumenSectionBtn = document.getElementById('add_dokumen_section_btn');
 const addDokumenSectionBottomBtn = document.getElementById('add_dokumen_section_bottom_btn');
 
+@include('biaya-kapal._js-dokumen-payment')
+
 const initDokumenSelect2 = (el, placeholder) => {
     if (typeof jQuery.fn.select2 !== 'undefined') {
         jQuery(el).select2({
@@ -66,6 +68,7 @@ function addDokumenSection(existingData = null) {
     let initialNominal = existingData ? parseInt(existingData.nominal).toLocaleString('id-ID') : '0';
     let initialPph = existingData ? parseInt(existingData.pph).toLocaleString('id-ID') : '0';
     let initialTotal = existingData ? parseInt(existingData.total_biaya).toLocaleString('id-ID') : '0';
+    const initialPphPercent = existingData?.lokasi === 'batam' ? existingData.pph_percent ?? '' : 2;
 
     if (typeof allKapalsData !== 'undefined') {
         allKapalsData.forEach(kapal => {
@@ -141,7 +144,7 @@ function addDokumenSection(existingData = null) {
                 </div>
             </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Nominal</label>
                 <div class="relative">
@@ -151,8 +154,9 @@ function addDokumenSection(existingData = null) {
                            value="${initialNominal}">
                 </div>
             </div>
+            @include('biaya-kapal._dokumen-pph-percent')
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">PPH (2%)</label>
+                <label class="dokumen-pph-label block text-sm font-medium text-gray-700 mb-1">PPh (2%)</label>
                 <div class="relative">
                     <span class="absolute left-3 top-2.5 text-gray-400">Rp</span>
                     <input type="text" name="dokumen_sections[${sectionIndex}][pph]"
@@ -356,7 +360,6 @@ function addDokumenSection(existingData = null) {
 
     const nominalInput = section.querySelector('.dokumen-nominal-input');
     const pphInput = section.querySelector('.dokumen-pph-input');
-    const totalInput = section.querySelector('.dokumen-total-input');
     
     const attachFormatListeners = (input) => {
         if(!input) return;
@@ -382,13 +385,7 @@ function addDokumenSection(existingData = null) {
     attachFormatListeners(nominalInput);
     attachFormatListeners(pphInput);
     
-    // Auto calculate PPH based on nominal when nominal changes
-    nominalInput.addEventListener('change', function() {
-        let nominalValue = parseInt(this.value.replace(/\./g, '')) || 0;
-        let pphValue = Math.round(nominalValue * 0.02);
-        pphInput.value = pphValue.toLocaleString('id-ID');
-        calculateDokumenSection(section);
-    });
+    setupDokumenPayment(section, nominalInput, pphInput);
 
     if (initialKapal) {
         jQuery(kapalSelect).trigger('change', [{voyage: initialVoyage, bl: initialBl}]);
@@ -402,6 +399,7 @@ window.removeDokumenSection = function(index) {
     const section = document.querySelector(`.dokumen-section[data-dokumen-section-index="${index}"]`);
     if (section) {
         section.remove();
+        updateDokumenBankVisibility();
         calculateAllDokumenSections();
     }
 }

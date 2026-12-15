@@ -4,6 +4,8 @@ const dokumenSectionsContainer = document.getElementById('dokumen_sections_conta
 const addDokumenSectionBtn = document.getElementById('add_dokumen_section_btn');
 const addDokumenSectionBottomBtn = document.getElementById('add_dokumen_section_bottom_btn');
 
+@include('biaya-kapal._js-dokumen-payment')
+
 function appendDokumenVendorOption(select, vendor) {
     const biaya = Number(vendor.biaya);
     const option = new Option(`${vendor.nama_vendor} - Rp ${biaya.toLocaleString('id-ID')}`, vendor.id);
@@ -125,6 +127,7 @@ function addDokumenSection() {
         });
     }
 
+    const initialPphPercent = 2;
     section.innerHTML = `
         <div class="flex items-center justify-between mb-4">
             <h3 class="text-md font-semibold text-gray-800">Kapal ${sectionIndex} (Biaya Dokumen)</h3>
@@ -186,7 +189,7 @@ function addDokumenSection() {
                 </div>
             </div>
         </div>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
             <div>
                 <label class="block text-sm font-medium text-gray-700 mb-1">Nominal</label>
                 <div class="relative">
@@ -197,8 +200,9 @@ function addDokumenSection() {
                 </div>
                 <p class="dokumen-pricelist-info mt-1 text-xs text-indigo-600">Pilih vendor dan BL/kontainer untuk menghitung nominal.</p>
             </div>
+            @include('biaya-kapal._dokumen-pph-percent')
             <div>
-                <label class="block text-sm font-medium text-gray-700 mb-1">PPH (2%)</label>
+                <label class="dokumen-pph-label block text-sm font-medium text-gray-700 mb-1">PPh (2%)</label>
                 <div class="relative">
                     <span class="absolute left-3 top-2.5 text-gray-400">Rp</span>
                     <input type="text" name="dokumen_sections[${sectionIndex}][pph]"
@@ -386,7 +390,6 @@ function addDokumenSection() {
 
     const nominalInput = section.querySelector('.dokumen-nominal-input');
     const pphInput = section.querySelector('.dokumen-pph-input');
-    const totalInput = section.querySelector('.dokumen-total-input');
     
     const attachFormatListeners = (input) => {
         if(!input) return;
@@ -412,19 +415,14 @@ function addDokumenSection() {
     attachFormatListeners(nominalInput);
     attachFormatListeners(pphInput);
     
-    // Auto calculate PPH based on nominal when nominal changes
-    nominalInput.addEventListener('change', function() {
-        let nominalValue = parseInt(this.value.replace(/\./g, '')) || 0;
-        let pphValue = Math.round(nominalValue * 0.02);
-        pphInput.value = pphValue.toLocaleString('id-ID');
-        calculateDokumenSection(section);
-    });
+    setupDokumenPayment(section, nominalInput, pphInput);
 }
 
 window.removeDokumenSection = function(index) {
     const section = document.querySelector(`.dokumen-section[data-dokumen-section-index="${index}"]`);
     if (section) {
         section.remove();
+        updateDokumenBankVisibility();
         calculateAllDokumenSections();
     }
 }
@@ -466,7 +464,6 @@ function updateDokumenPricelist(section) {
     if (info) {
         info.textContent = `Tarif Rp ${tariff.toLocaleString('id-ID')} × ${quantity} kontainer/BL`;
     }
-    // Reuse the nominal change handler to calculate PPh 2% and all form totals.
     nominalInput.dispatchEvent(new Event('change'));
 }
 

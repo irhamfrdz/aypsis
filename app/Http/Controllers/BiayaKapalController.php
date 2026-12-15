@@ -1416,6 +1416,7 @@ class BiayaKapalController extends Controller
             'dokumen_sections.*.nomor_bl' => 'nullable',
             'dokumen_sections.*.nominal' => 'nullable|numeric|min:0',
             'dokumen_sections.*.pph' => 'nullable|numeric|min:0',
+            'dokumen_sections.*.pph_percent' => 'nullable|numeric|between:0,100|decimal:0,2',
             'dokumen_sections.*.total_biaya' => 'nullable|numeric|min:0',
 
             // FREIGHT sections validation
@@ -1955,34 +1956,8 @@ class BiayaKapalController extends Controller
             }
 
             // BIAYA DOKUMEN SECTIONS: Store Dokumen details
-            if ($request->has('dokumen_sections') && ! empty($request->dokumen_sections)) {
-                foreach ($request->dokumen_sections as $sectionIndex => $section) {
-                    // Skip empty sections
-                    if (empty($section['kapal']) && empty($section['voyage'])) {
-                        continue;
-                    }
-
-                    // Clean numeric fields
-                    $cleanNum = function ($val) {
-                        return (float) str_replace(['.', ','], ['', '.'], $val ?? '0');
-                    };
-
-                    \App\Models\BiayaKapalDokumen::create([
-                        'biaya_kapal_id' => $biayaKapal->id,
-                        'kapal' => $section['kapal'] ?? null,
-                        'lokasi' => $section['lokasi'] ?? null,
-                        'voyage' => $section['voyage'] ?? null,
-                        'vendor_id' => $section['vendor_id'] ?? null,
-                        'nomor_bl' => $section['nomor_bl'] ?? null,
-                        'nominal' => $cleanNum($section['nominal'] ?? 0),
-                        'pph' => $cleanNum($section['pph'] ?? 0),
-                        'total_biaya' => $cleanNum($section['total_biaya'] ?? 0),
-                    ]);
-                }
-
-                // Auto-calculate nominal for Dokumen from section totals
-                $totalDokumen = \App\Models\BiayaKapalDokumen::where('biaya_kapal_id', $biayaKapal->id)->sum('total_biaya');
-                $biayaKapal->update(['nominal' => $totalDokumen]);
+            if (! empty($validated['dokumen_sections'])) {
+                $this->saveDokumenSections($biayaKapal, $validated['dokumen_sections']);
             }
 
             // BIAYA FREIGHT SECTIONS: Store Freight details
@@ -4560,6 +4535,48 @@ class BiayaKapalController extends Controller
         ));
     }
 
+    private function saveDokumenSections(BiayaKapal $biayaKapal, array $sections): void
+    {
+        $totalPph = 0;
+        $totalBiaya = 0;
+
+        foreach ($sections as $section) {
+            if (empty($section['kapal']) && empty($section['voyage'])) {
+                continue;
+            }
+
+            $nominal = (float) ($section['nominal'] ?? 0);
+            $pphPercent = ($section['lokasi'] ?? null) === 'batam' ? ($section['pph_percent'] ?? null) : null;
+            $pph = (float) ($section['pph'] ?? 0);
+            $total = (float) ($section['total_biaya'] ?? 0);
+            if ($pphPercent !== null) {
+                $pph = min($nominal, round($nominal * (float) $pphPercent / 100));
+                $total = $nominal - $pph;
+            }
+
+            $biayaKapal->dokumens()->create([
+                'kapal' => $section['kapal'] ?? null,
+                'lokasi' => $section['lokasi'] ?? null,
+                'voyage' => $section['voyage'] ?? null,
+                'vendor_id' => $section['vendor_id'] ?? null,
+                'nomor_bl' => $section['nomor_bl'] ?? null,
+                'nominal' => $nominal,
+                'pph' => $pph,
+                'pph_percent' => $pphPercent,
+                'total_biaya' => $total,
+            ]);
+
+            $totalPph += $pph;
+            $totalBiaya += $total;
+        }
+
+        $biayaKapal->update([
+            'nominal' => $totalBiaya,
+            'pph_dokumen' => $totalPph,
+            'grand_total_dokumen' => $totalBiaya,
+        ]);
+    }
+
     /**
      * Update the specified resource in storage.
      */
@@ -5082,6 +5099,7 @@ class BiayaKapalController extends Controller
             'dokumen_sections.*.voyage' => 'nullable|string|max:255',
             'dokumen_sections.*.nominal' => 'nullable|numeric|min:0',
             'dokumen_sections.*.pph' => 'nullable|numeric|min:0',
+            'dokumen_sections.*.pph_percent' => 'nullable|numeric|between:0,100|decimal:0,2',
             'dokumen_sections.*.total_biaya' => 'nullable|numeric|min:0',
 
             // Air sections validation
@@ -5944,35 +5962,9 @@ class BiayaKapalController extends Controller
 
             // DOKUMEN UPDATE
             if ($request->has('dokumen_sections')) {
-                \App\Models\BiayaKapalDokumen::where('biaya_kapal_id', $biayaKapal->id)->delete();
-                $totalDokumen = 0;
-                if (! empty($request->dokumen_sections)) {
-                    foreach ($request->dokumen_sections as $section) {
-                        if (empty($section['kapal']) && empty($section['voyage'])) {
-                            continue;
-                        }
-
-                        $cleanNominal = str_replace(',', '.', str_replace('.', '', $section['nominal'] ?? '0'));
-                        $cleanPph = str_replace(',', '.', str_replace('.', '', $section['pph'] ?? '0'));
-                        $cleanTotal = str_replace(',', '.', str_replace('.', '', $section['total_biaya'] ?? '0'));
-
-                        \App\Models\BiayaKapalDokumen::create([
-                            'biaya_kapal_id' => $biayaKapal->id,
-                            'kapal' => $section['kapal'] ?? null,
-                            'lokasi' => $section['lokasi'] ?? null,
-                            'voyage' => $section['voyage'] ?? null,
-                            'vendor_id' => $section['vendor_id'] ?? null,
-                            'nomor_bl' => $section['nomor_bl'] ?? null,
-                            'nominal' => $cleanNominal,
-                            'pph' => $cleanPph,
-                            'total_biaya' => $cleanTotal,
-                        ]);
-                        $totalDokumen += floatval($cleanTotal);
-                    }
-                }
-
-                if ($totalDokumen > 0) {
-                    $biayaKapal->update(['nominal' => $totalDokumen]);
+                $biayaKapal->dokumens()->delete();
+                if (! empty($validated['dokumen_sections'])) {
+                    $this->saveDokumenSections($biayaKapal, $validated['dokumen_sections']);
                 }
             }
 

@@ -80,7 +80,8 @@
         if(nomorRekeningWrapper) nomorRekeningWrapper.classList.remove('hidden');
         if(bankIdWrapper) {
             bankIdWrapper.classList.add('hidden');
-            if(bankIdSelect && !selectedText.toLowerCase().includes('ktkbm')) bankIdSelect.value = '';
+            bankIdWrapper.querySelector('select').disabled = false;
+            if (bankIdSelect && !/ktkbm|dokumen/i.test(selectedText)) bankIdSelect.value = '';
         }
         if(nomorReferensiWrapper) nomorReferensiWrapper.classList.remove('hidden');
         if(meratusWrapper) meratusWrapper.classList.add('hidden');
@@ -121,9 +122,8 @@
         if (selectedText.toLowerCase().includes('dokumen')) {
             vendorWrapper.classList.remove('hidden');
             
-            // Show PPH Dokumen and Grand Total fields for Biaya Dokumen
-            pphDokumenWrapper.classList.remove('hidden');
-            grandTotalDokumenWrapper.classList.remove('hidden');
+            pphDokumenWrapper.classList.add('hidden');
+            grandTotalDokumenWrapper.classList.add('hidden');
             
             // Hide other type-specific fields
             barangWrapper.classList.add('hidden');
@@ -176,10 +176,6 @@
             dpInput.value = '0';
             sisaPembayaranInput.value = '0';
             
-            // Calculate PPH if nominal already filled
-            if (nominalInput.value) {
-                calculatePphDokumen();
-            }
         }
         // Show PPH fields if "Biaya Listrik" is selected
         else if (selectedText.toLowerCase().includes('listrik')) {

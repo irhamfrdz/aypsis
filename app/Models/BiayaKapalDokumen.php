@@ -17,6 +17,7 @@ class BiayaKapalDokumen extends Model
         'vendor_id',
         'nominal',
         'pph',
+        'pph_percent',
         'total_biaya',
     ];
 
