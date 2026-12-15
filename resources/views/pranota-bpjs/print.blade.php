@@ -41,7 +41,7 @@
             <thead><tr><th>Akun</th><th class="right">Jumlah Karyawan</th><th class="right">Nominal</th></tr></thead>
             <tbody>
                 @forelse($accountAllocations as $allocation)
-                    <tr><td>{{ $allocation['nomor_akun'] }} - {{ $allocation['nama_akun'] }}</td><td class="right">{{ number_format($allocation['employee_count'], 0, ',', '.') }}</td><td class="right">Rp {{ number_format($allocation['subtotal'], 2, ',', '.') }}</td></tr>
+                    <tr><td>@if($allocation['nomor_akun']){{ $allocation['nomor_akun'] }} - @endif{{ $allocation['nama_akun'] }}</td><td class="right">{{ number_format($allocation['employee_count'], 0, ',', '.') }}</td><td class="right">Rp {{ number_format($allocation['subtotal'], 2, ',', '.') }}</td></tr>
                 @empty
                     <tr><td colspan="3">Tidak ada alokasi akun.</td></tr>
                 @endforelse

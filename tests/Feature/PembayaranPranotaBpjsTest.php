@@ -52,6 +52,38 @@ class PembayaranPranotaBpjsTest extends TestCase
         $this->assertSame(0, DB::table('coa_transactions')->count());
     }
 
+    public function test_pranota_print_keeps_amounts_when_account_mapping_is_missing(): void
+    {
+        Schema::create('karyawans', fn (Blueprint $table) => $table->id());
+        DB::table('akun_coa')->insert([
+            'nomor_akun' => '2103.002',
+            'nama_akun' => 'Utang Biaya BPJS',
+            'tipe_akun' => 'Hutang',
+        ]);
+        $pranota = $this->pranota('unpaid', 200);
+        foreach ([1 => 0, 2 => 30] as $employeeId => $cost) {
+            \App\Models\PranotaBpjsDetail::create([
+                'pranota_bpjs_header_id' => $pranota->id,
+                'karyawan_id' => $employeeId,
+                'tipe_karyawan' => \App\Models\Karyawan::class,
+                'bpjs_kesehatan' => 80,
+                'bpjs_ketenagakerjaan' => 20,
+                'total' => 100,
+                'snapshot_bpjs' => ['kis_biaya' => $cost, 'karyawan' => ['tipe_jkn' => 'TRANSFER']],
+            ]);
+        }
+
+        $view = (new PranotaBpjsController)->print($pranota);
+        $allocations = $view->getData()['accountAllocations'];
+
+        $this->assertEquals(200, $allocations->sum('subtotal'));
+        $this->assertEquals(20, $allocations->firstWhere('nomor_akun', '2103.002')['subtotal']);
+        $this->assertEquals(180, $allocations->last()['subtotal']);
+        $this->assertSame(2, $allocations->last()['employee_count']);
+        $this->assertStringContainsString('Alokasi akun belum dapat ditentukan', $view->render());
+        $this->assertSame(0, DB::table('coa_transactions')->count());
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

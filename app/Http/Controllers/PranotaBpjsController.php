@@ -7,9 +7,11 @@ use App\Models\Karyawan;
 use App\Models\KaryawanTidakTetap;
 use App\Models\PranotaBpjsDetail;
 use App\Models\PranotaBpjsHeader;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class PranotaBpjsController extends Controller
 {
@@ -432,20 +434,33 @@ class PranotaBpjsController extends Controller
         foreach ($groups as $group) {
             foreach ($group['parts'] as $part) {
                 $detail = $details->get($part['pranota_bpjs_detail_id']);
-                $allocations = $journal->allocations([array_merge($group, ['parts' => [$part]])], $details);
+                try {
+                    $allocations = $journal->allocations([array_merge($group, ['parts' => [$part]])], $details);
+                } catch (ModelNotFoundException | ValidationException) {
+                    // Keep the amount visible when this part cannot be allocated to COA.
+                    $allocations = ['' => $part['subtotal']];
+                }
                 foreach ($allocations as $accountId => $amount) {
                     $accountTotals[$accountId] = ($accountTotals[$accountId] ?? 0) + (int) round($amount * 100);
                     $accountEmployees[$accountId][$detail->tipe_karyawan.'|'.$detail->karyawan_id] = true;
                 }
             }
         }
-        $accounts = \App\Models\Coa::whereIn('id', array_keys($accountTotals))->get()->keyBy('id');
-        $accountAllocations = collect($accountTotals)->map(fn ($cents, $id) => [
-            'nomor_akun' => $accounts[$id]->nomor_akun,
-            'nama_akun' => $accounts[$id]->nama_akun,
-            'subtotal' => $cents / 100,
-            'employee_count' => count($accountEmployees[$id]),
-        ])->sortBy(fn ($allocation) => $allocation['nomor_akun'] === '2103.002' ? 'zzzz' : $allocation['nomor_akun'])->values();
+        $accounts = \App\Models\Coa::whereIn('id', array_filter(array_keys($accountTotals)))->get()->keyBy('id');
+        $accountAllocations = collect($accountTotals)->map(function ($cents, $id) use ($accounts, $accountEmployees) {
+            $account = $accounts->get($id);
+
+            return [
+                'nomor_akun' => $account?->nomor_akun,
+                'nama_akun' => $account?->nama_akun ?? 'Alokasi akun belum dapat ditentukan',
+                'subtotal' => $cents / 100,
+                'employee_count' => count($accountEmployees[$id]),
+            ];
+        })->sortBy(fn ($allocation) => match ($allocation['nomor_akun']) {
+            null => 'zzzzz',
+            '2103.002' => 'zzzz',
+            default => $allocation['nomor_akun'],
+        })->values();
 
         return view('pranota-bpjs.print', [
             'pranota' => $pranota_bpj,
