@@ -188,10 +188,11 @@ class MasterPricelistAirTawarController extends Controller
             Excel::import($import, $file);
 
             $successCount = $import->getSuccessCount();
-            $errorCount = $import->getErrorCount();
             $errors = $import->getErrors();
 
-            $message = "Import selesai. {$successCount} data berhasil diimpor.";
+            $message = $successCount > 0
+                ? "Import selesai. {$successCount} baris berhasil diproses."
+                : 'Tidak ada data yang diimpor. Pastikan file berisi data dengan kolom sesuai template.';
             if (! empty($errors)) {
                 $message .= ' Error: '.implode('; ', array_slice($errors, 0, 5));
                 if (count($errors) > 5) {
@@ -199,7 +200,8 @@ class MasterPricelistAirTawarController extends Controller
                 }
             }
 
-            return redirect()->route('master.pricelist-air-tawar.index')->with('success', $message);
+            return redirect()->route('master.pricelist-air-tawar.index')
+                ->with($successCount > 0 ? 'success' : 'error', $message);
 
         } catch (\Maatwebsite\Excel\Validators\Exception $e) {
             // Extract readable errors
