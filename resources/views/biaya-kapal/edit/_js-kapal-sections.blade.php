@@ -1070,7 +1070,15 @@
             return;
         }
 
-        fetch(`{{ url('biaya-kapal/get-manifest-containers-by-voyage') }}?voyage=${encodeURIComponent(voyageValue)}`)
+        const params = new URLSearchParams({ voyage: voyageValue });
+        @if($biayaKapal->jenis_biaya === 'KB024')
+        params.set('kapal', section.querySelector('.kapal-select')?.value || '');
+        params.set('split_cargo_by_bl', '1');
+        params.set('split_lcl_by_bl', '1');
+        params.set('exclude_invoiced_buruh_batam', '1');
+        params.set('editing_biaya_kapal_id', @json($biayaKapal->id));
+        @endif
+        fetch(`{{ url('biaya-kapal/get-manifest-containers-by-voyage') }}?${params}`)
             .then(res => res.json())
             .then(data => {
                 kontainerLoading.classList.add('hidden');

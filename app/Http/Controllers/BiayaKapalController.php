@@ -7993,13 +7993,31 @@ class BiayaKapalController extends Controller
 
             // Buruh Batam selects CARGO per BL; other sections retain their grouping.
             $splitCargoByBl = $request->boolean('split_cargo_by_bl');
+            $splitLclByBl = $request->boolean('split_lcl_by_bl');
             $grouped = $manifests->groupBy(function ($item) use ($splitCargoByBl) {
                 $number = trim(strtoupper($item->nomor_kontainer));
 
                 return $splitCargoByBl && $number === 'CARGO' ? $number.'|'.$item->id : $number;
             });
 
-            $containers = $grouped->map(function ($items) {
+            $lclContainerNumbers = [];
+            if ($splitLclByBl) {
+                $grouped = $grouped->map(function ($items, $number) use (&$lclContainerNumbers) {
+                    $byBl = $items->groupBy(fn ($item) => strtoupper(trim((string) $item->nomor_bl)));
+                    $isLcl = $byBl->except('')->count() > 1
+                        || $items->contains(fn ($item) => stripos($item->tipe_kontainer ?? '', 'lcl') !== false);
+
+                    if (strtoupper(trim($items->first()->nomor_kontainer)) !== 'CARGO' && $isLcl) {
+                        $lclContainerNumbers[$number] = true;
+
+                        return $byBl->values();
+                    }
+
+                    return collect([$items]);
+                })->flatten(1);
+            }
+
+            $containers = $grouped->map(function ($items) use ($lclContainerNumbers) {
                 $first = $items->first();
                 $containerNo = trim(strtoupper($first->nomor_kontainer));
 
@@ -8037,7 +8055,7 @@ class BiayaKapalController extends Controller
                 $penerimas = $items->pluck('penerima')->filter()->unique()->values()->all();
                 $penerimaText = ! empty($penerimas) ? implode(', ', $penerimas) : ($first->penerima ?? '-');
 
-                $isLcl = count($items) > 1 || stripos($first->tipe_kontainer ?? '', 'lcl') !== false;
+                $isLcl = isset($lclContainerNumbers[$containerNo]) || count($items) > 1 || stripos($first->tipe_kontainer ?? '', 'lcl') !== false;
 
                 return [
                     'id' => $first->id,
@@ -8064,6 +8082,7 @@ class BiayaKapalController extends Controller
                 $details = \App\Models\BiayaKapalBuruhBatam::query()
                     ->where('voyage', $voyage)
                     ->whereHas('biayaKapal')
+                    ->when($request->integer('editing_biaya_kapal_id'), fn ($query, $id) => $query->where('biaya_kapal_id', '!=', $id))
                     ->get(['kontainer_ids']);
 
                 foreach ($details as $detail) {
@@ -8073,7 +8092,7 @@ class BiayaKapalController extends Controller
                         }
                         $number = strtoupper(trim($item['nomor_kontainer'] ?? ''));
                         // CARGO represents separate BLs, not a shared physical container.
-                        if ($number !== '' && $number !== 'CARGO') {
+                        if ($number !== '' && $number !== 'CARGO' && (! isset($lclContainerNumbers[$number]) || empty($item['bl_id']))) {
                             $usedContainerNumbers[$number] = true;
                         }
                     }

@@ -1262,7 +1262,7 @@
         const splitCargoByBl = !section.closest('#buruh_bongkar_sections_container');
         const excludeInvoicedBuruhBatam = currentLokasi === 'batam' && splitCargoByBl;
         const kapal = section.querySelector('.kapal-select')?.value || '';
-        fetch(`{{ url('biaya-kapal/get-manifest-containers-by-voyage') }}?voyage=${encodeURIComponent(voyageValue)}&kapal=${encodeURIComponent(kapal)}&split_cargo_by_bl=${splitCargoByBl ? '1' : '0'}&exclude_invoiced_buruh_batam=${excludeInvoicedBuruhBatam ? '1' : '0'}`)
+        fetch(`{{ url('biaya-kapal/get-manifest-containers-by-voyage') }}?voyage=${encodeURIComponent(voyageValue)}&kapal=${encodeURIComponent(kapal)}&split_cargo_by_bl=${splitCargoByBl ? '1' : '0'}&split_lcl_by_bl=${excludeInvoicedBuruhBatam ? '1' : '0'}&exclude_invoiced_buruh_batam=${excludeInvoicedBuruhBatam ? '1' : '0'}`)
             .then(res => res.json())
             .then(data => {
                 kontainerLoading.classList.add('hidden');
