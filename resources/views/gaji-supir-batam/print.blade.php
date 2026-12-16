@@ -175,7 +175,7 @@
             <tr>
                 <th>Total Liter</th>
                 <th class="text-right">Total Pemakaian Minyak</th>
-                <th class="text-right">Biaya Supir (Rp {{ number_format($tarifMinyakSupir, 0, ',', '.') }}/L)</th>
+                <th class="text-right">Perhitungan Biaya Supir</th>
                 <th class="text-right">Pengembalian Minyak</th>
             </tr>
         </thead>
@@ -183,7 +183,7 @@
             <tr>
                 <td class="font-bold">{{ number_format($totalLiter, 2, ',', '.') }} L</td>
                 <td class="text-right font-bold">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
-                <td class="text-right font-bold">Rp {{ number_format($totalBiayaSupir, 0, ',', '.') }}</td>
+                <td class="text-right font-bold">{{ number_format($totalLiter, 2, ',', '.') }} L × Rp {{ number_format($tarifMinyakSupir, 0, ',', '.') }}/L = Rp {{ number_format($totalBiayaSupir, 0, ',', '.') }}</td>
                 <td class="text-right font-bold">Rp {{ number_format($pengembalianMinyak, 0, ',', '.') }}</td>
             </tr>
         </tbody>
