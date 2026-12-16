@@ -163,7 +163,9 @@
     @php
         $totalLiter = isset($bensinList) ? $bensinList->sum('liter') : 0;
         $totalBiaya = isset($bensinList) ? $bensinList->sum('biaya') : 0;
-        $totalBiayaSupir = $totalLiter * 13800;
+        $tarifMinyakSupir = 13800;
+        $totalBiayaSupir = round($totalLiter * $tarifMinyakSupir, 2);
+        $pengembalianMinyak = max(0, round($totalBiaya - $totalBiayaSupir, 2));
     @endphp
 
     @if(isset($bensinList) && $bensinList->count() > 0)
@@ -172,15 +174,17 @@
         <thead>
             <tr>
                 <th>Total Liter</th>
-                <th class="text-right">Total Biaya Supir</th>
-                <th class="text-right">Total Biaya (Rp)</th>
+                <th class="text-right">Total Pemakaian Minyak</th>
+                <th class="text-right">Biaya Supir (Rp {{ number_format($tarifMinyakSupir, 0, ',', '.') }}/L)</th>
+                <th class="text-right">Pengembalian Minyak</th>
             </tr>
         </thead>
         <tbody>
             <tr>
-                <td class="font-bold">{{ str_replace('.', ',', $totalLiter) }} L</td>
-                <td class="text-right font-bold">Rp {{ number_format($totalBiayaSupir, 0, ',', '.') }}</td>
+                <td class="font-bold">{{ number_format($totalLiter, 2, ',', '.') }} L</td>
                 <td class="text-right font-bold">Rp {{ number_format($totalBiaya, 0, ',', '.') }}</td>
+                <td class="text-right font-bold">Rp {{ number_format($totalBiayaSupir, 0, ',', '.') }}</td>
+                <td class="text-right font-bold">Rp {{ number_format($pengembalianMinyak, 0, ',', '.') }}</td>
             </tr>
         </tbody>
     </table>
@@ -201,7 +205,7 @@
         </tr>
         @endif
         <tr>
-            <td>Potongan Biaya Bensin @if(isset($totalLiter) && $totalLiter > 0) (Total: {{ str_replace('.', ',', $totalLiter) }} L / Rp {{ number_format($totalBiaya, 0, ',', '.') }}) @endif</td>
+            <td>Potongan Biaya Bensin</td>
             <td class="text-right font-bold">Rp {{ number_format($gaji->biaya_bensin ?? 0, 0, ',', '.') }}</td>
         </tr>
         @if($gaji->is_potongan_5_persen)
