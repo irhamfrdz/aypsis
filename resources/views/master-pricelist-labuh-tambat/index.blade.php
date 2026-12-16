@@ -6,25 +6,30 @@
 @section('content')
 <div class="container mx-auto px-4 py-6">
     {{-- Header --}}
-    <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
+    <div class="bg-gradient-to-r from-blue-600 to-blue-700 rounded-lg shadow-lg px-6 py-4 mb-6">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center">
-                <i class="fas fa-anchor mr-3 text-blue-600 text-2xl"></i>
+                <i class="fas fa-anchor mr-3 text-white text-2xl"></i>
                 <div>
-                    <h1 class="text-2xl font-bold text-gray-800">Master Pricelist Labuh Tambat</h1>
-                    <p class="text-gray-600">Kelola data pricelist labuh tambat</p>
+                    <h1 class="text-2xl font-bold text-white">Master Pricelist Labuh Tambat</h1>
+                    <p class="text-blue-100 text-sm">Kelola data pricelist labuh tambat</p>
                 </div>
             </div>
             <div class="flex flex-wrap gap-2">
+                @can('master-pricelist-labuh-tambat-create')
+                <a href="{{ route('master.master-pricelist-labuh-tambat.create') }}" class="inline-flex items-center px-4 py-2 bg-white bg-opacity-20 hover:bg-opacity-30 text-white text-sm font-medium rounded-md transition">
+                    <i class="fas fa-plus mr-2"></i>Tambah Pricelist
+                </a>
+                @endcan
                 @can('master-pricelist-labuh-tambat-view')
-                <a href="{{ route('master.master-pricelist-labuh-tambat.export-template') }}" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-4 py-2 rounded-md">
+                <a href="{{ route('master.master-pricelist-labuh-tambat.export-template') }}" class="inline-flex items-center px-4 py-2 bg-white bg-opacity-20 hover:bg-opacity-30 text-white text-sm font-medium rounded-md transition">
                     <i class="fas fa-download mr-2"></i>Download Template Excel
                 </a>
                 @endcan
                 @can('master-pricelist-labuh-tambat-create')
-                <a href="{{ route('master.master-pricelist-labuh-tambat.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md transition duration-200">
-                    <i class="fas fa-plus mr-2"></i>Tambah Pricelist
-                </a>
+                <button type="button" aria-haspopup="dialog" aria-controls="labuh-tambat-import-modal" onclick="document.getElementById('labuh-tambat-import-modal').showModal()" class="inline-flex items-center px-4 py-2 bg-white bg-opacity-20 hover:bg-opacity-30 text-white text-sm font-medium rounded-md transition">
+                    <i class="fas fa-upload mr-2"></i>Import Excel
+                </button>
                 @endcan
             </div>
         </div>
@@ -39,19 +44,36 @@
     @endif
 
     @can('master-pricelist-labuh-tambat-create')
-    <details class="bg-white rounded-lg shadow-sm p-6 mb-6" @if($errors->has('file')) open @endif>
-        <summary class="cursor-pointer font-medium text-gray-800">Import Excel</summary>
-        <form action="{{ route('master.master-pricelist-labuh-tambat.import') }}" method="POST" enctype="multipart/form-data" class="mt-4 space-y-3">
+    <dialog id="labuh-tambat-import-modal" aria-labelledby="labuh-tambat-import-title" class="fixed inset-x-0 top-20 bottom-auto mx-auto mt-0 w-96 max-w-[calc(100%-2rem)] rounded-md border bg-white p-5 shadow-lg backdrop:bg-gray-600/50">
+        <div class="flex items-center justify-between mb-4">
+            <h3 id="labuh-tambat-import-title" class="text-lg font-medium text-gray-900">Import Data Excel</h3>
+            <button type="button" aria-label="Tutup" onclick="this.closest('dialog').close()" class="text-2xl text-gray-400 hover:text-gray-600">&times;</button>
+        </div>
+
+        <form action="{{ route('master.master-pricelist-labuh-tambat.import') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
-            <label for="labuh-tambat-excel" class="block text-sm font-medium text-gray-700">Pilih file Excel (.xlsx atau .xls, maksimal 5 MB)</label>
-            <input type="file" id="labuh-tambat-excel" name="file" accept=".xlsx,.xls" required class="block w-full text-sm text-gray-700">
-            <p class="text-sm text-gray-600">Isi harga sebagai angka, lokasi dengan Jakarta, Batam, atau Pinang, dan nama kapal sesuai master atau SEMUA KAPAL. Isi is_active dengan 1 untuk aktif atau 0 untuk nonaktif. Jika kosong, tarif baru berstatus aktif.</p>
+            <div>
+                <label for="labuh-tambat-excel" class="block text-sm font-medium text-gray-700 mb-2">Pilih File Excel</label>
+                <input type="file" id="labuh-tambat-excel" name="file" accept=".xlsx,.xls" required class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                <p class="mt-1 text-sm text-gray-500">Gunakan file .xlsx atau .xls dengan ukuran maksimal 5 MB.</p>
+            </div>
+            <div class="p-4 bg-blue-50 rounded-lg text-xs text-blue-700">
+                <h4 class="text-sm font-medium text-blue-800 mb-2">Format Kolom</h4>
+                <p class="font-mono bg-white p-2 rounded border">nama_agen, nama_kapal, harga, lokasi, keterangan, is_active</p>
+                <p class="mt-2">Isi harga sebagai angka, lokasi dengan Jakarta, Batam, atau Pinang, dan nama kapal sesuai master atau SEMUA KAPAL. Isi is_active dengan 1 untuk aktif atau 0 untuk nonaktif. Jika kosong, tarif baru berstatus aktif.</p>
+            </div>
             @error('file')
                 <p role="alert" class="text-sm text-red-700">{{ $message }}</p>
             @enderror
-            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-md">Import Excel</button>
+            <div class="flex justify-end space-x-3">
+                <button type="button" onclick="this.closest('dialog').close()" class="px-3 py-1 bg-gray-300 text-gray-700 rounded text-sm hover:bg-gray-400">Batal</button>
+                <button type="submit" class="px-3 py-1 bg-blue-600 text-white rounded text-sm hover:bg-blue-700">Import Data</button>
+            </div>
         </form>
-    </details>
+    </dialog>
+    @if($errors->has('file'))
+        <script>document.getElementById('labuh-tambat-import-modal').showModal();</script>
+    @endif
     @endcan
 
     {{-- Filter Section --}}
