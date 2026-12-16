@@ -1,4 +1,6 @@
     // ============= LABUH TAMBAT SECTIONS MANAGEMENT =============
+    @include('biaya-kapal._js-labuh-tambat-pricelist')
+
     let labuhTambatSectionCounter = 0;
     const labuhTambatSectionsContainer = document.getElementById('labuh_tambat_sections_container');
     const addLabuhTambatSectionBtn = document.getElementById('add_labuh_tambat_section_btn');
@@ -383,10 +385,8 @@
         const kapalSelect = section.querySelector('.kapal-select-labuh-tambat');
         const selectedKapal = kapalSelect ? (kapalSelect.value || '') : '';
 
-        const vendorTypes = pricelistLabuhTambatData.filter(item => 
-            item.nama_agen === vendorName && 
-            (selectedLokasi === '' || item.lokasi === selectedLokasi) &&
-            (vendorName === 'ABQORI PRIMA MANDIRI' || selectedKapal === '' || item.nama_kapal === selectedKapal || item.nama_kapal === 'SEMUA KAPAL' || !item.nama_kapal)
+        const vendorTypes = filterLabuhTambatPricelist(
+            pricelistLabuhTambatData, vendorName, selectedLokasi, selectedKapal
         );
         
         let options = '<option value="">-- Pilih Type --</option>';
