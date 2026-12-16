@@ -1972,6 +1972,12 @@ Route::middleware([
             ->only(['destroy']);
 
         // Master Pricelist Labuh Tambat
+        Route::get('master-pricelist-labuh-tambat/export-template', [\App\Http\Controllers\MasterPricelistLabuhTambatController::class, 'exportTemplate'])
+            ->name('master-pricelist-labuh-tambat.export-template')
+            ->middleware('can:master-pricelist-labuh-tambat-view');
+        Route::post('master-pricelist-labuh-tambat/import', [\App\Http\Controllers\MasterPricelistLabuhTambatController::class, 'import'])
+            ->name('master-pricelist-labuh-tambat.import')
+            ->middleware('can:master-pricelist-labuh-tambat-create');
         Route::resource('master-pricelist-labuh-tambat', \App\Http\Controllers\MasterPricelistLabuhTambatController::class)
             ->middleware('can:master-pricelist-labuh-tambat-create')
             ->only(['create', 'store']);

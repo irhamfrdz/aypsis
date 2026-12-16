@@ -7,7 +7,7 @@
 <div class="container mx-auto px-4 py-6">
     {{-- Header --}}
     <div class="bg-white rounded-lg shadow-sm p-6 mb-6">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="flex items-center">
                 <i class="fas fa-anchor mr-3 text-blue-600 text-2xl"></i>
                 <div>
@@ -15,7 +15,12 @@
                     <p class="text-gray-600">Kelola data pricelist labuh tambat</p>
                 </div>
             </div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
+                @can('master-pricelist-labuh-tambat-view')
+                <a href="{{ route('master.master-pricelist-labuh-tambat.export-template') }}" class="bg-gray-100 hover:bg-gray-200 text-gray-800 px-4 py-2 rounded-md">
+                    <i class="fas fa-download mr-2"></i>Download Template Excel
+                </a>
+                @endcan
                 @can('master-pricelist-labuh-tambat-create')
                 <a href="{{ route('master.master-pricelist-labuh-tambat.create') }}" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md transition duration-200">
                     <i class="fas fa-plus mr-2"></i>Tambah Pricelist
@@ -32,6 +37,22 @@
             {{ session('success') }}
         </div>
     @endif
+
+    @can('master-pricelist-labuh-tambat-create')
+    <details class="bg-white rounded-lg shadow-sm p-6 mb-6" @if($errors->has('file')) open @endif>
+        <summary class="cursor-pointer font-medium text-gray-800">Import Excel</summary>
+        <form action="{{ route('master.master-pricelist-labuh-tambat.import') }}" method="POST" enctype="multipart/form-data" class="mt-4 space-y-3">
+            @csrf
+            <label for="labuh-tambat-excel" class="block text-sm font-medium text-gray-700">Pilih file Excel (.xlsx atau .xls, maksimal 5 MB)</label>
+            <input type="file" id="labuh-tambat-excel" name="file" accept=".xlsx,.xls" required class="block w-full text-sm text-gray-700">
+            <p class="text-sm text-gray-600">Isi harga sebagai angka, lokasi dengan Jakarta, Batam, atau Pinang, dan nama kapal sesuai master atau SEMUA KAPAL. Isi is_active dengan 1 untuk aktif atau 0 untuk nonaktif. Jika kosong, tarif baru berstatus aktif.</p>
+            @error('file')
+                <p role="alert" class="text-sm text-red-700">{{ $message }}</p>
+            @enderror
+            <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-md">Import Excel</button>
+        </form>
+    </details>
+    @endcan
 
     {{-- Filter Section --}}
     <div class="bg-white rounded-lg shadow-sm p-6 mb-6">

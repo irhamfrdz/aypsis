@@ -2,11 +2,64 @@
 
 namespace App\Http\Controllers;
 
+use App\Imports\MasterPricelistLabuhTambatImport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class MasterPricelistLabuhTambatController extends Controller
 {
+    public function exportTemplate()
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(MasterPricelistLabuhTambatImport::HEADINGS);
+        $sheet->getStyle('A1:F1')->getFont()->setBold(true);
+
+        foreach (range('A', 'F') as $column) {
+            $sheet->getColumnDimension($column)->setWidth(22);
+        }
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, 'template_pricelist_labuh_tambat.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|file|mimes:xlsx,xls|extensions:xlsx,xls|max:5120',
+        ], [
+            'file.mimes' => 'Gunakan file Excel (.xlsx atau .xls).',
+            'file.extensions' => 'Gunakan ekstensi .xlsx atau .xls.',
+            'file.max' => 'Ukuran file Excel maksimal 5 MB.',
+        ]);
+
+        $import = new MasterPricelistLabuhTambatImport;
+
+        try {
+            Excel::import($import, $request->file('file'));
+        } catch (ValidationException $exception) {
+            throw $exception;
+        } catch (\Exception $exception) {
+            report($exception);
+
+            return back()->withErrors(['file' => 'Impor gagal. Periksa file Excel dan coba lagi.']);
+        }
+
+        if ($import->created === 0 && $import->skipped === 0) {
+            return back()->withErrors(['file' => 'File tidak berisi baris data. Isi data mulai dari baris kedua di template.']);
+        }
+
+        return redirect()->route('master.master-pricelist-labuh-tambat.index')
+            ->with('success', "Impor selesai. {$import->created} tarif ditambahkan dan {$import->skipped} tarif yang sudah ada dilewati.");
+    }
+
     public function index(Request $request)
     {
         /** @var \App\Models\User $user */
