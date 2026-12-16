@@ -32,7 +32,7 @@ class KaryawanDppImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            $karyawan = Karyawan::where('nik', $nik)->first();
+            $karyawan = Karyawan::matchingNik($nik)->first();
 
             if (! $karyawan) {
                 $this->failedRows[] = [

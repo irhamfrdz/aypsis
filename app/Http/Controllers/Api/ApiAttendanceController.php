@@ -216,7 +216,7 @@ class ApiAttendanceController extends Controller
         if ($karyawan_id) {
             $query->where('karyawan_id', $karyawan_id);
         } else {
-            $query->where('nik', $nik);
+            $query->where('nik', \App\Helpers\AttendanceNik::resolve($nik));
         }
 
         $records = $query->get();

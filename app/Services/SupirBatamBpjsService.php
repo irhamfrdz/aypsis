@@ -48,11 +48,17 @@ class SupirBatamBpjsService
             return [];
         }
         $niks = $employees->pluck('nik')->filter()->values()->all();
+        $permanentIds = $employees->filter(fn ($employee) => $employee instanceof Karyawan)->pluck('id')->all();
+        $snapshotNiks = array_unique(array_merge($niks, $employees
+            ->filter(fn ($employee) => $employee instanceof Karyawan)
+            ->flatMap(fn ($employee) => Karyawan::nikAliases((string) $employee->nik))->all()));
         $details = PranotaBpjsDetail::with(['karyawan', 'header'])
             ->join('pranota_bpjs_headers as headers', 'headers.id', '=', 'pranota_bpjs_details.pranota_bpjs_header_id')
             ->whereNull('headers.deleted_at')
-            ->where(function ($query) use ($niks) {
-                $query->whereIn('snapshot_bpjs->karyawan->nik', $niks)
+            ->where(function ($query) use ($niks, $permanentIds, $snapshotNiks) {
+                $query->whereIn('snapshot_bpjs->karyawan->nik', $snapshotNiks)
+                    ->orWhere(fn ($linked) => $linked->where('pranota_bpjs_details.tipe_karyawan', Karyawan::class)
+                        ->whereIn('pranota_bpjs_details.karyawan_id', $permanentIds))
                     ->orWhereHasMorph('karyawan', [Karyawan::class, KaryawanTidakTetap::class], fn ($employee) => $employee->whereIn('nik', $niks));
             })
             ->orderByDesc('headers.tanggal_pranota')->orderByDesc('headers.id')
@@ -60,22 +66,27 @@ class SupirBatamBpjsService
             ->select('pranota_bpjs_details.*')->get();
 
         $byIdentity = [];
+        $byPermanentId = [];
         foreach ($details as $detail) {
             $employee = $detail->karyawan_pranota;
             $key = $this->identity($employee?->nik, $employee?->nama_lengkap);
-            if ($key === null || isset($byIdentity[$key])) {
-                continue;
-            }
             // Only this component is JHT 2% (Hutang); the legacy column combines other debts.
-            $byIdentity[$key] = [
+            $source = [
                 'amount' => round((float) ($detail->rincian_bpjs['noncrew_jht_hutang'] ?? 0), 2),
                 'detail_id' => $detail->id,
                 'number' => $detail->header->nomor_pranota,
             ];
+            if ($detail->tipe_karyawan === Karyawan::class) {
+                $byPermanentId[$detail->karyawan_id] ??= $source;
+            }
+            if ($key !== null) {
+                $byIdentity[$key] ??= $source;
+            }
         }
 
         return $employees->mapWithKeys(fn ($employee) => [
-            $employee->id => $byIdentity[$this->identity($employee->nik, $employee->nama_lengkap) ?? '']
+            $employee->id => ($employee instanceof Karyawan ? ($byPermanentId[$employee->id] ?? null) : null)
+                ?? $byIdentity[$this->identity($employee->nik, $employee->nama_lengkap) ?? '']
                 ?? ['amount' => 0, 'detail_id' => null, 'number' => null],
         ])->all();
     }

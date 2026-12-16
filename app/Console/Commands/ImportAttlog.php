@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\AttendanceNik;
 use App\Models\Karyawan;
 use App\Services\AbsensiDeletionGuard;
 use Illuminate\Console\Command;
@@ -66,7 +67,7 @@ class ImportAttlog extends Command
                 continue;
             }
 
-            $nik = str_pad($parts[0], 4, '0', STR_PAD_LEFT);
+            $nik = AttendanceNik::resolve($parts[0], $karyawans);
             $logTime = $parts[1].' '.$parts[2];
 
             // Validasi waktu

@@ -3,12 +3,63 @@
 namespace App\Models;
 
 use App\Traits\Auditable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\Rule;
 
 class Karyawan extends Model
 {
     use Auditable, HasFactory;
+
+    public const NIK_PATTERN = '/\AA[0-9]{4}\z/';
+
+    public static function nikAliases(string $nik): array
+    {
+        $nik = trim($nik);
+        if (preg_match('/\A[0-9]{4}\z/', $nik)) {
+            return [$nik, 'A'.$nik];
+        }
+
+        $uppercase = strtoupper($nik);
+        if (preg_match(self::NIK_PATTERN, $uppercase)) {
+            return array_values(array_unique([$nik, $uppercase, substr($uppercase, 1)]));
+        }
+
+        return [$nik];
+    }
+
+    public function scopeMatchingNik(Builder $query, string $nik): Builder
+    {
+        $column = $this->qualifyColumn('nik');
+
+        return $query->whereIn($column, self::nikAliases($nik))
+            ->orderByRaw("CASE WHEN {$column} = ? THEN 0 ELSE 1 END", [trim($nik)]);
+    }
+
+    public static function nikRules(mixed $value, ?self $employee = null): array
+    {
+        $unique = Rule::unique('karyawans', 'nik');
+        if ($employee !== null) {
+            $unique->ignore($employee->id);
+            if ($value === $employee->nik) {
+                return ['required', 'string', $unique];
+            }
+        }
+
+        return [
+            'bail', 'required', 'string', 'regex:'.self::NIK_PATTERN, $unique,
+            function ($attribute, $value, $fail) use ($employee) {
+                $legacy = self::where('nik', substr($value, 1));
+                if ($employee !== null) {
+                    $legacy->whereKeyNot($employee->id);
+                }
+                if ($legacy->exists()) {
+                    $fail('NIK sudah terdaftar dalam format lama.');
+                }
+            },
+        ];
+    }
 
     protected $table = 'karyawans';
 
@@ -135,31 +186,19 @@ class Karyawan extends Model
     }
 
     /**
-     * Generate the next available NIK starting from 1514
-     * This will use a specific range (1514-9999) for new employees,
-     * ignoring any existing higher NIKs from the old system
+     * Generate the next available NIK in the A1514–A9999 range.
      */
     public static function generateNextNik(): string
     {
-        // Define the range for new NIK system: 1514 to 9999
-        $minNik = 1514;
-        $maxNik = 9999;
-
-        // FORCED: Always start from 1514 and find the next available NIK
-        // This ignores any existing NIKs outside our intended range
-        $nextNikNumber = $minNik;
-
-        // Find the next available NIK starting from 1514
-        while ($nextNikNumber <= $maxNik && self::where('nik', (string) $nextNikNumber)->exists()) {
-            $nextNikNumber++;
+        $used = self::pluck('nik')->map(fn ($nik) => strtoupper($nik))->flip();
+        for ($number = 1514; $number <= 9999; $number++) {
+            $nik = 'A'.$number;
+            if (! $used->has($nik) && ! $used->has($number)) {
+                return $nik;
+            }
         }
 
-        // If we've exceeded our range, throw an exception
-        if ($nextNikNumber > $maxNik) {
-            throw new \Exception('NIK range (1514-9999) is exhausted. Please contact system administrator.');
-        }
-
-        return (string) $nextNikNumber;
+        throw new \RuntimeException('Rentang NIK A1514–A9999 sudah habis.');
     }
 
     public function saldoUtang()

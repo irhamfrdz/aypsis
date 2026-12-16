@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AttendanceNik;
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\AdmsCommand;
@@ -218,10 +219,7 @@ class ADMSController extends Controller
             // Contoh: 1511    2023-10-12 08:00:00    1    1
             $parts = preg_split('/\s+/', $line);
             if (count($parts) >= 3) {
-                $nik = trim($parts[0]);
-                if (is_numeric($nik)) {
-                    $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-                }
+                $nik = AttendanceNik::resolve($parts[0], $employees);
 
                 $dateStr = $parts[1]; // misal 2023-10-12
                 $timeStr = $parts[2]; // misal 08:00:00

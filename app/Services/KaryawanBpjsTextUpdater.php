@@ -21,11 +21,10 @@ class KaryawanBpjsTextUpdater
             try {
                 $data = $this->parse($line, $groups);
                 $changed = DB::transaction(function () use ($data) {
-                    $employees = Karyawan::where('nik', $data['nik'])->lockForUpdate()->get();
-                    if ($employees->count() !== 1) {
-                        $this->invalid('NIK tidak ditemukan atau terdaftar lebih dari sekali.');
+                    $employee = Karyawan::matchingNik($data['nik'])->lockForUpdate()->first();
+                    if ($employee === null) {
+                        $this->invalid('NIK tidak ditemukan.');
                     }
-                    $employee = $employees->first();
                     if ($this->normalizeName($data['nama']) !== $this->normalizeName($employee->nama_lengkap)) {
                         $this->invalid('Nama tidak cocok dengan karyawan pada NIK tersebut.');
                     }

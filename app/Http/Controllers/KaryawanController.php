@@ -1242,7 +1242,7 @@ class KaryawanController extends Controller
 
         $validated = $request->validate([
             ...$this->mcuDateRules($request),
-            'nik' => 'required|string|max:255|unique:karyawans',
+            'nik' => Karyawan::nikRules($request->input('nik')),
             'nama_panggilan' => 'required|string|max:255|unique:karyawans',
             'nama_lengkap' => 'required|string|max:255',
             'plat' => 'nullable|string|max:255',
@@ -1316,6 +1316,7 @@ class KaryawanController extends Controller
             'ktp.unique' => 'Nomor KTP sudah terdaftar dalam sistem.',
             'kk.unique' => 'Nomor KK sudah terdaftar dalam sistem.',
             'family_members.*.nik_ktp.regex' => 'NIK/KTP anggota keluarga harus berupa 16 digit angka saja.',
+            'nik.regex' => 'NIK harus diawali huruf A kapital dan diikuti 4 angka.',
         ]);
 
         // Data conversion and processing...
@@ -1571,7 +1572,7 @@ class KaryawanController extends Controller
         // Anda perlu menambahkan logika validasi di sini, mirip dengan metode store()
         $validated = $request->validate([
             ...$this->mcuDateRules($request, $karyawan->divisi),
-            'nik' => ['required', 'string', 'max:25', 'regex:/^[A-Za-z0-9]+$/', Rule::unique('karyawans')->ignore($karyawan->id)],
+            'nik' => Karyawan::nikRules($request->input('nik'), $karyawan),
             'nama_panggilan' => ['required', 'string', 'max:255', Rule::unique('karyawans')->ignore($karyawan->id)],
             'nama_lengkap' => 'required|string|max:255',
             'plat' => 'nullable|string|max:255',
@@ -1640,7 +1641,7 @@ class KaryawanController extends Controller
             'family_members.*.no_telepon' => 'nullable|string|max:20',
             'family_members.*.nik_ktp' => 'nullable|string|regex:/^[0-9]{16}$/',
         ], [
-            'nik.regex' => 'NIK hanya boleh berisi huruf dan angka.',
+            'nik.regex' => 'NIK harus diawali huruf A kapital dan diikuti 4 angka.',
             'ktp.regex' => 'Nomor KTP harus berupa 16 digit angka.',
             'kk.regex' => 'Nomor KK harus berupa 16 digit angka.',
             'nik.unique' => 'NIK sudah terdaftar dalam sistem.',
@@ -1784,7 +1785,7 @@ class KaryawanController extends Controller
         }
 
         $validated = $request->validate([
-            'nik' => ['required', 'string', 'regex:/^[0-9]+$/', Rule::unique('karyawans')->ignore($karyawan->id)],
+            'nik' => Karyawan::nikRules($request->input('nik'), $karyawan),
             'nama_panggilan' => 'required|string|max:255',
             'nama_lengkap' => 'required|string|max:255',
             'plat' => 'nullable|string|max:255',
@@ -1830,7 +1831,7 @@ class KaryawanController extends Controller
             'nik_supervisor' => 'nullable|string|max:255',
             'supervisor' => 'nullable|string|max:255',
         ], [
-            'nik.regex' => 'NIK harus berupa angka.',
+            'nik.regex' => 'NIK harus diawali huruf A kapital dan diikuti 4 angka.',
             'ktp.regex' => 'Nomor KTP harus berupa 16 digit angka.',
             'kk.regex' => 'Nomor KK harus berupa 16 digit angka.',
             'nik.unique' => 'NIK sudah terdaftar dalam sistem.',
@@ -2231,7 +2232,7 @@ class KaryawanController extends Controller
                 };
 
                 // Normalize numeric fields that are prone to scientific notation
-                $numericFields = ['nik', 'ktp', 'kk', 'no_hp'];
+                $numericFields = ['ktp', 'kk', 'no_hp'];
                 foreach ($numericFields as $field) {
                     if (isset($data[$field])) {
                         $data[$field] = $normalizeNumericField($data[$field]);
@@ -2239,12 +2240,13 @@ class KaryawanController extends Controller
                 }
 
                 // Use `nik` as unique key to create or update
-                $nik = trim($data['nik'] ?? '');
-                if (! $nik) {
+                $nik = strtoupper(ltrim(trim($data['nik'] ?? ''), "'"));
+                if ($nik === '') {
                     $failedRows[] = "Baris {$lineNumber}: NIK kosong atau tidak ditemukan";
 
                     continue;
                 }
+                $formattedNik = preg_match('/\A[0-9]{4}\z/', $nik) ? 'A'.$nik : $nik;
 
                 // Map only fillable attributes (best-effort) — case-insensitive keys
                 $allowed = [
@@ -2400,7 +2402,17 @@ class KaryawanController extends Controller
 
                 try {
                     $existingKaryawan = Karyawan::where('nik', $nik)->first();
-                    $karyawan = Karyawan::updateOrCreate(['nik' => $nik], $payload);
+                    if (! $existingKaryawan && preg_match(Karyawan::NIK_PATTERN, $formattedNik)) {
+                        $existingKaryawan = Karyawan::whereIn('nik', [$formattedNik, substr($formattedNik, 1)])->first();
+                    }
+                    if (! $existingKaryawan && ! preg_match(Karyawan::NIK_PATTERN, $formattedNik)) {
+                        $failedRows[] = "Baris {$lineNumber}: NIK baru harus berformat A diikuti 4 angka.";
+
+                        continue;
+                    }
+                    $nik = $existingKaryawan?->nik ?? $formattedNik;
+                    $payload['nik'] = $nik;
+                    Karyawan::updateOrCreate(['nik' => $nik], $payload);
 
                     $namaLengkap = $payload['nama_lengkap'] ?? $nik;
                     if ($existingKaryawan) {

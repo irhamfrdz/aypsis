@@ -85,9 +85,9 @@
                                     <!-- NIK (Only Karyawan Tetap) -->
                                     <div id="nik_container">
                                         <label for="nik" class="block text-xs font-medium text-gray-700">NIK *</label>
-                                        <input type="text" name="nik" id="nik" value="{{ old('nik') }}" required maxlength="25" pattern="[0-9]+"
-                                               class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:ring-green-500 focus:border-green-500" placeholder="Masukkan NIK (angka saja)">
-                                        <p class="text-[10px] text-gray-500 mt-1">Hanya angka, tidak boleh ada huruf</p>
+                                        <input type="text" name="nik" id="nik" value="{{ old('nik') }}" required maxlength="5" pattern="A[0-9]{4}"
+                                               class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-sm focus:ring-green-500 focus:border-green-500" placeholder="Contoh A1514">
+                                        <p class="text-[10px] text-gray-500 mt-1">Awali dengan A kapital, lalu masukkan 4 angka</p>
                                     </div>
 
                                     <!-- No Ketenagakerjaan (Only Karyawan Tetap) -->

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AttendanceNik;
 use App\Models\Absensi;
 use App\Models\Karyawan;
 use App\Models\Mesin;
@@ -297,10 +298,7 @@ class MesinController extends Controller
                         continue;
                     }
 
-                    $nik = trim($log['Badgenumber']);
-                    if (is_numeric($nik)) {
-                        $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-                    }
+                    $nik = AttendanceNik::resolve($log['Badgenumber'], $employees);
                     $type = \App\Helpers\AttendanceEventType::fromMachineCode($log['CHECKTYPE']) ?? 'Pulang';
                     $logTime = \Carbon\Carbon::parse($log['CHECKTIME'])->format('Y-m-d H:i:s');
                     $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $logTime, $type);
@@ -351,10 +349,7 @@ class MesinController extends Controller
         $syncedCount = 0;
 
         foreach ($logs as $log) {
-            $nik = trim($log['pin']);
-            if (is_numeric($nik)) {
-                $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-            }
+            $nik = AttendanceNik::resolve($log['pin']);
 
             if (AbsensiDeletionGuard::isDeleted($nik, $log['timestamp'], $log['type'])) {
                 continue;
@@ -412,10 +407,7 @@ class MesinController extends Controller
                 $mdbUsers = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
                 foreach ($mdbUsers as $user) {
-                    $nik = trim($user['Badgenumber']);
-                    if (is_numeric($nik)) {
-                        $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-                    }
+                    $nik = AttendanceNik::resolve($user['Badgenumber']);
 
                     $karyawan = Karyawan::where('nik', $nik)->first();
                     if ($karyawan) {
@@ -459,11 +451,7 @@ class MesinController extends Controller
         }
 
         foreach ($users as $uid => $userData) {
-            $nik = trim($userData[0]); // userid/pin
-
-            if (is_numeric($nik)) {
-                $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-            }
+            $nik = AttendanceNik::resolve($userData[0]);
 
             // Check if user exists in database
             $karyawan = Karyawan::where('nik', $nik)->first();

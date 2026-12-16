@@ -87,8 +87,8 @@
                     <div>
                         <label for="nik" class="{{ $labelClasses }}">NIK <span class="text-red-500">*</span></label>
                         <div class="flex items-center gap-2 mt-1">
-                            <input type="text" name="nik" id="nik" class="block w-full rounded-md border-gray-300 bg-white shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 focus:ring-opacity-50 text-[10px] p-2.5" required value="{{ old('nik') }}" placeholder="Masukkan NIK">
-                            <button type="button" id="btnAmbilNik" title="Ambil NIK terakhir dari database"
+                            <input type="text" name="nik" id="nik" class="block w-full rounded-md border-gray-300 bg-white shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 focus:ring-opacity-50 text-[10px] p-2.5" required value="{{ old('nik') }}" placeholder="Contoh A1514" pattern="A[0-9]{4}" maxlength="5">
+                            <button type="button" id="btnAmbilNik" title="Ambil NIK berikutnya"
                                 class="flex-shrink-0 inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-blue-500 whitespace-nowrap">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
@@ -96,7 +96,7 @@
                                 Auto NIK
                             </button>
                         </div>
-                        <div id="nikError" class="text-xs text-red-600 mt-1 hidden">NIK wajib diisi</div>
+                        <div id="nikError" class="text-xs text-red-600 mt-1 hidden">Gunakan format A diikuti 4 angka</div>
                     </div>
 
                     <div>
@@ -842,26 +842,13 @@
             const nikError = document.getElementById('nikError');
             const form = document.querySelector('form:not([action*="logout"])');
 
-            // Fungsi validasi NIK manual
             function validateNik(input, errorElement) {
                 const value = input.value.trim();
-                const isValid = value !== '' && value.length >= 3; // Minimal 3 karakter
-
-                if (value === '') {
-                    errorElement.textContent = 'NIK wajib diisi';
-                    errorElement.classList.remove('hidden');
-                    input.classList.add('border-red-500');
-                    return false;
-                } else if (value.length < 3) {
-                    errorElement.textContent = 'NIK minimal 3 karakter';
-                    errorElement.classList.remove('hidden');
-                    input.classList.add('border-red-500');
-                    return false;
-                } else {
-                    errorElement.classList.add('hidden');
-                    input.classList.remove('border-red-500');
-                    return true;
-                }
+                const isValid = /^A[0-9]{4}$/.test(value);
+                errorElement.textContent = value === '' ? 'NIK wajib diisi' : 'Gunakan format A diikuti 4 angka (contoh A1514)';
+                errorElement.classList.toggle('hidden', isValid);
+                input.classList.toggle('border-red-500', !isValid);
+                return isValid;
             }
 
             // Fungsi validasi nomor identitas (KTP/KK) - harus tepat 16 digit
@@ -887,29 +874,6 @@
                     return true;
                 }
             }
-
-            // Fungsi validasi NIK manual
-            function validateNik(input, errorElement) {
-                const value = input.value.trim();
-                const isValid = value !== '' && value.length >= 3; // Minimal 3 karakter
-
-                if (value === '') {
-                    errorElement.textContent = 'NIK wajib diisi';
-                    errorElement.classList.remove('hidden');
-                    input.classList.add('border-red-500');
-                    return false;
-                } else if (value.length < 3) {
-                    errorElement.textContent = 'NIK minimal 3 karakter';
-                    errorElement.classList.remove('hidden');
-                    input.classList.add('border-red-500');
-                    return false;
-                } else {
-                    errorElement.classList.add('hidden');
-                    input.classList.remove('border-red-500');
-                    return true;
-                }
-            }
-
             // Fungsi validasi No HP - hanya angka
             function validateNoHp(input, errorElement) {
                 const value = input.value.trim();

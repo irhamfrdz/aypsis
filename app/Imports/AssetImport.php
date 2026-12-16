@@ -72,7 +72,8 @@ class AssetImport implements ToCollection, WithHeadingRow, WithValidation
     public function prepareForValidation($data, $index)
     {
         $data['nomor_seri'] = trim((string) ($data['nomor_seri'] ?? ''));
-        $data['nik_pemegang'] = trim((string) ($data['nik_pemegang'] ?? ''));
+        $nik = trim((string) ($data['nik_pemegang'] ?? ''));
+        $data['nik_pemegang'] = $nik === '' ? '' : (Karyawan::matchingNik($nik)->value('nik') ?? $nik);
         $data['nama_pemegang'] = trim((string) ($data['nama_pemegang'] ?? ''));
 
         return $data;

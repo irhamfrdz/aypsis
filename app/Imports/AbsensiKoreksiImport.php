@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Helpers\AttendanceNik;
 use App\Models\Absensi;
 use App\Models\Karyawan;
 use Carbon\Carbon;
@@ -53,7 +54,7 @@ class AbsensiKoreksiImport implements ToCollection, WithStartRow
             }
 
             // Normalisasi NIK
-            $nik = is_numeric($nikRaw) ? str_pad($nikRaw, 4, '0', STR_PAD_LEFT) : $nikRaw;
+            $nik = AttendanceNik::resolve($nikRaw, $this->employees);
 
             // Format Tanggal (gunakan dari excel jika ada, jika tidak fallback ke form UI)
             $activeDate = $this->tanggalAbsensi;

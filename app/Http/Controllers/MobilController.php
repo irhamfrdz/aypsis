@@ -577,7 +577,7 @@ class MobilController extends Controller
                     // Find karyawan by NIK if provided
                     $karyawanId = null;
                     if (! empty($nik)) {
-                        $karyawan = \App\Models\Karyawan::where('nik', $nik)->first();
+                        $karyawan = \App\Models\Karyawan::matchingNik($nik)->first();
                         if ($karyawan) {
                             $karyawanId = $karyawan->id;
                         } else {

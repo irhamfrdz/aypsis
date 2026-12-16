@@ -116,7 +116,7 @@ class MasterMobilImportController extends Controller
                     // Find karyawan by NIK if provided
                     $karyawanId = null;
                     if (! empty($nik)) {
-                        $karyawanQuery = \App\Models\Karyawan::where('nik', $nik);
+                        $karyawanQuery = \App\Models\Karyawan::matchingNik($nik);
 
                         // Filter berdasarkan cabang user yang login
                         $currentUser = auth()->user();

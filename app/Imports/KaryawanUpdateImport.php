@@ -24,7 +24,7 @@ class KaryawanUpdateImport implements ToCollection, WithChunkReading, WithHeadin
             return trim((string) $nik);
         })->filter(function ($nik) {
             return $nik !== '';
-        })->toArray();
+        })->flatMap(fn ($nik) => Karyawan::nikAliases($nik))->unique()->values()->all();
 
         $namaLengkaps = $rows->pluck('nama_lengkap')->map(function ($nama) {
             return trim((string) $nama);
@@ -59,7 +59,12 @@ class KaryawanUpdateImport implements ToCollection, WithChunkReading, WithHeadin
 
                 // 1. Try to find by NIK
                 if ($nikStr !== '') {
-                    $karyawan = $byNik->get($nikStr);
+                    foreach (Karyawan::nikAliases($nikStr) as $candidate) {
+                        $karyawan = $byNik->get($candidate);
+                        if ($karyawan !== null) {
+                            break;
+                        }
+                    }
                 }
 
                 // 2. If not found by NIK, try to find by NAMA LENGKAP

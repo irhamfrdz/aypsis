@@ -13,7 +13,7 @@ class UangMakanImport implements ToModel, WithHeadingRow, WithValidation
 {
     public function model(array $row)
     {
-        $karyawan = Karyawan::where('nik', $row['nik'])->first();
+        $karyawan = Karyawan::matchingNik($row['nik'])->first();
         if (! $karyawan) {
             return null; // Skip if NIK not found
         }

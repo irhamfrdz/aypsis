@@ -272,9 +272,8 @@ class SaldoUtangSupirController extends Controller
                     if (! empty($nikInput)) {
                         // Pad NIK if necessary to match DB representation (e.g. "0012" vs "12")
                         $paddedNik = str_pad($nikInput, 4, '0', STR_PAD_LEFT);
-                        $karyawan = Karyawan::where('nik', $nikInput)
-                            ->orWhere('nik', $paddedNik)
-                            ->first();
+                        $karyawan = Karyawan::matchingNik($nikInput)->first()
+                            ?? Karyawan::matchingNik($paddedNik)->first();
                     }
 
                     // 2. Match by Name if NIK didn't yield a result

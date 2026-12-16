@@ -2,6 +2,7 @@
 
 namespace App\Imports;
 
+use App\Helpers\AttendanceNik;
 use App\Models\Absensi;
 use App\Models\Karyawan;
 use App\Services\AbsensiDeletionGuard;
@@ -82,9 +83,10 @@ class AbsensiImport implements ToCollection
 
                 // Cek NIK (angka yang mungkin ada di kolom-kolom awal)
                 // NIK kita format 4 digit
-                if (is_numeric($cellStr) && strlen($cellStr) <= 10 && strpos($cellStr, '.') === false) {
+                if (preg_match(Karyawan::NIK_PATTERN, strtoupper($cellStr))
+                    || (is_numeric($cellStr) && strlen($cellStr) <= 10 && strpos($cellStr, '.') === false)) {
                     if (! $nik) {
-                        $nik = str_pad($cellStr, 4, '0', STR_PAD_LEFT);
+                        $nik = AttendanceNik::resolve($cellStr, $this->employees);
                     }
                 }
 

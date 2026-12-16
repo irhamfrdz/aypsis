@@ -262,6 +262,7 @@ class AbsensiController extends Controller
     public function show($nik, $tanggal)
     {
         // Cari karyawan
+        $nik = \App\Helpers\AttendanceNik::resolve($nik);
         $karyawan = Karyawan::where('nik', $nik)->first();
         if (! $karyawan) {
             $karyawan = \App\Models\KaryawanTidakTetap::where('nik', $nik)->first();
@@ -515,7 +516,7 @@ class AbsensiController extends Controller
             'tanggal.*' => 'required|date',
         ]);
 
-        $nik = $request->nik;
+        $nik = \App\Helpers\AttendanceNik::resolve($request->nik);
 
         $karyawan = Karyawan::where('nik', $nik)->first();
         $karyawan_id = $karyawan ? $karyawan->id : null;
@@ -592,7 +593,7 @@ class AbsensiController extends Controller
             'tanggal' => 'required|date',
         ]);
 
-        $nik = $request->nik;
+        $nik = \App\Helpers\AttendanceNik::resolve($request->nik);
         $tanggal = Carbon::parse($request->tanggal)->toDateString();
 
         // Find existing employee
@@ -728,7 +729,7 @@ class AbsensiController extends Controller
             'tanggal' => 'required|date',
         ]);
 
-        $nik = $request->nik;
+        $nik = \App\Helpers\AttendanceNik::resolve($request->nik);
         $tanggal = Carbon::parse($request->tanggal)->toDateString();
 
         $deletedCount = $this->deleteLogsAndRemember(
@@ -752,7 +753,7 @@ class AbsensiController extends Controller
             'tanggal' => 'required|date',
         ]);
 
-        $nik = $request->nik;
+        $nik = \App\Helpers\AttendanceNik::resolve($request->nik);
         $tanggal = Carbon::parse($request->tanggal)->toDateString();
 
         $absensis = Absensi::where('nik', $nik)
@@ -809,7 +810,7 @@ class AbsensiController extends Controller
             default => [str_replace('_', ' ', $request->tipe)],
         };
         $deletedCount = $this->deleteLogsAndRemember(
-            Absensi::where('nik', $request->nik)
+            Absensi::where('nik', \App\Helpers\AttendanceNik::resolve($request->nik))
                 ->workDates($request->tanggal)
                 ->whereIn(DB::raw("LOWER(REPLACE(tipe, '_', ' '))"), $types)
         );

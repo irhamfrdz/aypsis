@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\AttendanceNik;
 use App\Imports\AbsensiImport;
 use App\Models\Absensi;
 use App\Models\Karyawan;
@@ -98,8 +99,7 @@ class AbsensiImportController extends Controller
 
             if (count($parts) >= 2) {
                 $nikRaw = trim($parts[0]);
-                // Format NIK to 4 digits if numeric
-                $nik = is_numeric($nikRaw) ? str_pad($nikRaw, 4, '0', STR_PAD_LEFT) : $nikRaw;
+                $nik = AttendanceNik::resolve($nikRaw, $employees);
 
                 $datetimeStr = trim($parts[1]);
 

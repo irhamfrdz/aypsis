@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\AttendanceNik;
 use App\Models\Absensi;
 use App\Models\Karyawan;
 use App\Models\Mesin;
@@ -88,10 +89,7 @@ class SyncAttendanceLocal extends Command
                         if (! empty($logs)) {
                             $syncedCount = 0;
                             foreach ($logs as $log) {
-                                $nik = trim($log['pin']);
-                                if (is_numeric($nik)) {
-                                    $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-                                }
+                                $nik = AttendanceNik::resolve($log['pin'], $employees);
                                 $type = $log['type'];
                                 $logTimeObj = Carbon::parse($log['timestamp']);
 
@@ -194,10 +192,7 @@ class SyncAttendanceLocal extends Command
                             continue;
                         }
 
-                        $nik = trim($log['Badgenumber']);
-                        if (is_numeric($nik)) {
-                            $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-                        }
+                        $nik = AttendanceNik::resolve($log['Badgenumber'], $employees);
 
                         $type = \App\Helpers\AttendanceEventType::fromMachineCode($log['CHECKTYPE']) ?? 'Pulang';
 

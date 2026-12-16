@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AttendanceNik;
 use App\Http\Controllers\Controller;
 use App\Models\Absensi;
 use App\Models\Karyawan;
@@ -58,10 +59,7 @@ class AbsensiSyncController extends Controller
         $syncedCount = 0;
 
         foreach ($logs as $log) {
-            $nik = trim($log['nik']);
-            if (is_numeric($nik)) {
-                $nik = str_pad($nik, 4, '0', STR_PAD_LEFT);
-            }
+            $nik = AttendanceNik::resolve($log['nik'], $employees);
             $type = $log['tipe'];
             $logTime = Carbon::parse($log['waktu'])->format('Y-m-d H:i:s');
             $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $logTime, $type, $employees[$nik] ?? null);
@@ -107,7 +105,7 @@ class AbsensiSyncController extends Controller
         $query = Absensi::whereDate('waktu', $date);
 
         if ($nik) {
-            $query->where('nik', $nik);
+            $query->where('nik', AttendanceNik::resolve($nik));
         }
 
         $logs = $query->orderBy('waktu', 'asc')->get();

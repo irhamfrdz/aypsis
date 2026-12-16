@@ -57,7 +57,7 @@ class KaryawanGroupImport implements ToCollection, WithHeadingRow
         // Proses setiap NIK
         foreach ($groupedByNik as $nik => $data) {
             $rowNumbers = implode(', ', $data['rows']);
-            $karyawan = Karyawan::where('nik', $nik)->first();
+            $karyawan = Karyawan::matchingNik($nik)->first();
 
             if (! $karyawan) {
                 $this->failedRows[] = [

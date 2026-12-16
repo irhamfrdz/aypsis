@@ -65,7 +65,7 @@ class User extends Authenticatable
 
     public function canEditTypeGajiId(): bool
     {
-        return (string) $this->karyawan?->nik === '1593';
+        return in_array((string) $this->karyawan?->nik, Karyawan::nikAliases('1593'), true);
     }
 
     /**

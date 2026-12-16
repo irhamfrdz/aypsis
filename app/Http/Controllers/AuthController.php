@@ -130,7 +130,7 @@ class AuthController extends Controller
             ]);
         } else {
             $validated = $request->validate([
-                'nik' => 'required|string|regex:/^[0-9]+$/|unique:karyawans',
+                'nik' => Karyawan::nikRules($request->input('nik')),
                 'nama_panggilan' => 'required|string|max:255|unique:karyawans',
                 'nama_lengkap' => 'required|string|max:255',
                 'plat' => 'nullable|string|max:255',
@@ -169,7 +169,7 @@ class AuthController extends Controller
                 'nik_supervisor' => 'nullable|string|max:255',
                 'supervisor' => 'nullable|string|max:255',
             ], [
-                'nik.regex' => 'NIK harus berupa angka saja, tidak boleh ada huruf.',
+                'nik.regex' => 'NIK harus diawali huruf A kapital dan diikuti 4 angka.',
                 'ktp.regex' => 'Nomor KTP harus berupa 16 digit angka saja, tidak boleh ada huruf.',
                 'kk.regex' => 'Nomor KK harus berupa 16 digit angka saja, tidak boleh ada huruf.',
                 'nik.unique' => 'NIK sudah terdaftar dalam sistem.',

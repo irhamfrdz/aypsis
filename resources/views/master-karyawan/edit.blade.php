@@ -70,13 +70,13 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                     <label for="nik" class="{{ $labelClasses }}">NIK <span class="text-red-500">*</span></label>
-                    <input type="text" name="nik" id="nik" class="{{ $isKiky ? $inputClasses : $readonlyInputClasses }}" @if($isKiky) pattern="[A-Za-z0-9]+" @else readonly @endif required placeholder="Masukkan NIK (huruf dan angka)" maxlength="25" value="{{ old('nik', $karyawan->nik) }}">
+                    <input type="text" name="nik" id="nik" class="{{ $isKiky ? $inputClasses : $readonlyInputClasses }}" @unless($isKiky) readonly @endunless required placeholder="Contoh A1514" data-original-nik="{{ $karyawan->nik }}" @if(preg_match(\App\Models\Karyawan::NIK_PATTERN, (string) $karyawan->nik)) pattern="A[0-9]{4}" maxlength="5" @endif value="{{ old('nik', $karyawan->nik) }}">
                     @if($isKiky)
                         <p class="text-xs text-gray-500 mt-1">NIK dapat diubah (Login sebagai Admin atau Kiky)</p>
                     @else
                         <p class="text-xs text-gray-500 mt-1">NIK tidak dapat diubah setelah data dibuat</p>
                     @endif
-                    <div id="nikError" class="text-xs text-red-600 mt-1 hidden">NIK hanya boleh berisi huruf dan angka</div>
+                    <div id="nikError" class="text-xs text-red-600 mt-1 hidden">NIK harus diawali huruf A kapital dan diikuti 4 angka</div>
                 </div>
 
                 <div>
@@ -929,28 +929,13 @@
                 }
             }
 
-            // NIK karyawan dapat berisi huruf dan angka.
             function validateNIK(input, errorElement) {
                 const value = input.value.trim();
-                const isValid = /^[A-Za-z0-9]+$/.test(value);
-
-                if (value === '') {
-                    // Kosongkan error jika field kosong (karena mungkin tidak wajib)
-                    errorElement.classList.add('hidden');
-                    input.classList.remove('border-red-500');
-                    return true;
-                }
-
-                if (!isValid) {
-                    errorElement.textContent = 'NIK hanya boleh berisi huruf dan angka';
-                    errorElement.classList.remove('hidden');
-                    input.classList.add('border-red-500');
-                    return false;
-                } else {
-                    errorElement.classList.add('hidden');
-                    input.classList.remove('border-red-500');
-                    return true;
-                }
+                const isValid = /^A[0-9]{4}$/.test(value) || (value !== '' && value === input.dataset.originalNik);
+                errorElement.textContent = value === '' ? 'NIK wajib diisi' : 'Gunakan format A diikuti 4 angka (contoh A1514)';
+                errorElement.classList.toggle('hidden', isValid);
+                input.classList.toggle('border-red-500', !isValid);
+                return isValid;
             }
 
             // Fungsi validasi No HP - hanya angka

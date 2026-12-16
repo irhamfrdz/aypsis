@@ -30,7 +30,7 @@ class KaryawanSupervisorImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            $karyawan = Karyawan::where('nik', $nik)->first();
+            $karyawan = Karyawan::matchingNik($nik)->first();
 
             if (! $karyawan) {
                 $this->failedRows[] = [
@@ -54,7 +54,7 @@ class KaryawanSupervisorImport implements ToCollection, WithHeadingRow
 
             try {
                 if ($nik_supervisor !== null && $nik_supervisor !== '') {
-                    $supervisor = Karyawan::where('nik', $nik_supervisor)->first();
+                    $supervisor = Karyawan::matchingNik($nik_supervisor)->first();
                     if (! $supervisor) {
                         $this->failedRows[] = [
                             'row' => $index + 2,
