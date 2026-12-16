@@ -3704,7 +3704,7 @@ class BiayaKapalController extends Controller
         if ($biayaKapal->klasifikasiBiaya &&
             (stripos($biayaKapal->klasifikasiBiaya->nama, 'dokumen') !== false ||
              $biayaKapal->jenis_biaya === 'KB001')) {
-            return view('biaya-kapal.print-dokumen', compact('biayaKapal'));
+            return $this->printDokumen($biayaKapal);
         }
 
         // Check if it's Biaya Trucking and use specific print template
@@ -3901,7 +3901,7 @@ class BiayaKapalController extends Controller
      */
     public function printDokumen(BiayaKapal $biayaKapal)
     {
-        $biayaKapal->load(['klasifikasiBiaya']);
+        $biayaKapal->loadMissing(['klasifikasiBiaya', 'dokumens', 'bank']);
 
         return view('biaya-kapal.print-dokumen', compact('biayaKapal'));
     }

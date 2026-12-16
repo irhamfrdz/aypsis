@@ -330,6 +330,16 @@
                 </div>
                 @endif
                 <div class="info-row">
+                    <span class="label">Nama Bank</span>
+                    <span class="separator">:</span>
+                    <span class="value">{{ $biayaKapal->bank?->name ?? '-' }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">Nomor Rekening</span>
+                    <span class="separator">:</span>
+                    <span class="value">{{ $biayaKapal->nomor_rekening ?: '-' }}</span>
+                </div>
+                <div class="info-row">
                     <span class="label">Jenis Biaya</span>
                     <span class="separator">:</span>
                     <span class="value">{{ $biayaKapal->jenis_biaya_label }}</span>
@@ -382,6 +392,9 @@
 
                             $subtotalDetail = (float) $detail->nominal;
                             $pphDetail = (float) $detail->pph;
+                            $pphPercent = $detail->pph_percent === null
+                                ? null
+                                : rtrim(rtrim(number_format((float) $detail->pph_percent, 2, ',', ''), '0'), ',');
                             $totalDetail = (float) $detail->total_biaya;
                             if ($totalDetail == 0 && $subtotalDetail > 0) {
                                 $totalDetail = $subtotalDetail - $pphDetail;
@@ -438,9 +451,9 @@
                                     <span>Subtotal:</span>
                                     <span>{{ number_format($subtotalDetail, 0, ',', '.') }}</span>
                                 </div>
-                                @if($pphDetail > 0)
+                                @if($pphDetail > 0 || $pphPercent !== null)
                                 <div class="rincian-item">
-                                    <span>PPh (2%):</span>
+                                    <span>PPh{{ $pphPercent !== null ? ' ('.$pphPercent.'%)' : '' }}:</span>
                                     <span>({{ number_format($pphDetail, 0, ',', '.') }})</span>
                                 </div>
                                 @endif
@@ -504,7 +517,7 @@
                             </div>
                             @if($pphDetail > 0)
                             <div class="rincian-item">
-                                <span>PPh (2%):</span>
+                                <span>PPh:</span>
                                 <span>({{ number_format($pphDetail, 0, ',', '.') }})</span>
                             </div>
                             @endif
@@ -532,7 +545,7 @@
                 </tr>
                 @if($grandTotalPph > 0)
                 <tr>
-                    <td class="label">PPh (2%):</td>
+                    <td class="label">PPh:</td>
                     <td class="value">(Rp {{ number_format($grandTotalPph, 0, ',', '.') }})</td>
                 </tr>
                 @endif
