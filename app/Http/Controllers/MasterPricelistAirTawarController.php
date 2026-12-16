@@ -7,6 +7,8 @@ use App\Models\MasterPricelistAirTawar;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class MasterPricelistAirTawarController extends Controller
 {
@@ -147,37 +149,36 @@ class MasterPricelistAirTawarController extends Controller
     }
 
     /**
-     * Download a CSV template for pricelist air tawar import
+     * Download an Excel template for pricelist air tawar import
      */
     public function exportTemplate()
     {
-        $filename = 'template_pricelist_air_tawar_'.date('Y-m-d').'.csv';
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->fromArray(['nama_agen', 'harga', 'lokasi', 'keterangan']);
+        $sheet->getStyle('A1:D1')->getFont()->setBold(true);
 
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
-            'Cache-Control' => 'no-cache, no-store, must-revalidate',
-            'Pragma' => 'no-cache',
-            'Expires' => '0',
-        ];
+        foreach (range('A', 'D') as $column) {
+            $sheet->getColumnDimension($column)->setWidth(20);
+        }
 
-        $callback = function () {
-            $file = fopen('php://output', 'w');
-            // Write header with semicolon delimiter
-            fputcsv($file, ['nama_agen', 'harga', 'lokasi', 'keterangan'], ';');
-            fclose($file);
-        };
-
-        return response()->stream($callback, 200, $headers);
+        return response()->streamDownload(function () use ($spreadsheet) {
+            (new Xlsx($spreadsheet))->save('php://output');
+        }, 'template_pricelist_air_tawar_'.date('Y-m-d').'.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     /**
-     * Import pricelist air tawar from CSV/XLSX
+     * Import pricelist air tawar from Excel
      */
     public function import(Request $request)
     {
         $request->validate([
-            'file' => 'required|mimes:csv,txt,xlsx,xls|max:5120',
+            'file' => 'required|file|mimes:xlsx,xls|extensions:xlsx,xls|max:5120',
+        ], [
+            'file.mimes' => 'File harus berformat Excel (.xlsx atau .xls).',
+            'file.extensions' => 'Gunakan ekstensi .xlsx atau .xls.',
         ]);
 
         $file = $request->file('file');

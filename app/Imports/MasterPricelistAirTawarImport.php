@@ -5,10 +5,9 @@ namespace App\Imports;
 use App\Models\MasterPricelistAirTawar;
 use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToModel;
-use Maatwebsite\Excel\Concerns\WithCustomCsvSettings;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 
-class MasterPricelistAirTawarImport implements SkipsEmptyRows, ToModel, WithCustomCsvSettings, WithHeadingRow
+class MasterPricelistAirTawarImport implements SkipsEmptyRows, ToModel, WithHeadingRow
 {
     private $successCount = 0;
 
@@ -96,14 +95,6 @@ class MasterPricelistAirTawarImport implements SkipsEmptyRows, ToModel, WithCust
         $cleaned = str_replace(',', '.', $cleaned);
 
         return (float) $cleaned;
-    }
-
-    public function getCsvSettings(): array
-    {
-        return [
-            'input_encoding' => 'UTF-8',
-            'delimiter' => ';',
-        ];
     }
 
     private function normalizeLokasi($value)

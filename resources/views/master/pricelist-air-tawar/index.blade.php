@@ -31,13 +31,13 @@
                         @can('master-pricelist-air-tawar-view')
                         <a href="{{ route('master.pricelist-air-tawar.export-template') }}" class="inline-flex items-center px-4 py-2 bg-white bg-opacity-20 hover:bg-opacity-30 text-white text-sm font-medium rounded-md transition duration-150 ease-in-out">
                             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12m0 0l-4-4m4 4l4-4M20 20H4"/></svg>
-                            Download Template CSV
+                            Download Template Excel
                         </a>
                         @endcan
                         @can('master-pricelist-air-tawar-create')
                         <button onclick="document.getElementById('importModal').classList.remove('hidden')" class="inline-flex items-center px-4 py-2 bg-white bg-opacity-20 hover:bg-opacity-30 text-white text-sm font-medium rounded-md transition duration-150 ease-in-out">
                             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v12m0 0l-4-4m4 4l4-4M20 20H4"/></svg>
-                            Import CSV / Excel
+                            Import Excel
                         </button>
                         @endcan
                     </div>
@@ -98,7 +98,7 @@
             <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
                 <div class="mt-3">
                     <div class="flex items-center justify-between mb-4">
-                        <h3 class="text-lg font-medium text-gray-900">Import Data CSV / Excel</h3>
+                        <h3 class="text-lg font-medium text-gray-900">Import Data Excel</h3>
                         <button onclick="document.getElementById('importModal').classList.add('hidden')" class="text-gray-400 hover:text-gray-600">
                             <span class="text-2xl">&times;</span>
                         </button>
@@ -107,17 +107,17 @@
                     <form action="{{ route('master.pricelist-air-tawar.import') }}" method="POST" enctype="multipart/form-data">
                         @csrf
                         <div class="mb-4">
-                            <label for="file" class="block text-sm font-medium text-gray-700 mb-2">Pilih File CSV atau Excel</label>
-                            <input type="file" name="file" id="file" accept=".csv,.txt,.xlsx,.xls" required
+                            <label for="file" class="block text-sm font-medium text-gray-700 mb-2">Pilih File Excel</label>
+                            <input type="file" name="file" id="file" accept=".xlsx,.xls" required
                                 class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
-                            <p class="mt-1 text-sm text-gray-500">Format file: CSV (delimiter ; ) atau Excel (.xlsx) dengan header sesuai template</p>
+                            <p class="mt-1 text-sm text-gray-500">Gunakan file Excel (.xlsx atau .xls) dengan judul kolom sesuai template.</p>
                         </div>
 
                         <div class="mb-4 p-4 bg-blue-50 rounded-lg">
                             <h4 class="text-sm font-medium text-blue-800 mb-2">Format yang Diharapkan:</h4>
                             <p class="text-xs text-blue-700 mb-2">Header kolom (case-insensitive):</p>
                             <div class="text-xs text-blue-700 font-mono bg-white p-2 rounded border">
-                                nama_agen;harga;keterangan
+                                nama_agen, harga, lokasi, keterangan
                             </div>
                         </div>
 
