@@ -296,6 +296,7 @@
                                             @foreach($kontainerList as $k)
                                                 <li>
                                                     {{ $k['nomor_kontainer'] ?? 'Unknown' }} {{ isset($k['size']) && $k['size'] !== '-' ? '('.$k['size'].')' : '' }}@if(!empty($k['nominal']) && (float)$k['nominal'] > 0): Rp {{ number_format((float)$k['nominal'], 0, ',', '.') }}@endif
+                                                    <br><span style="overflow-wrap: anywhere;">BL: {{ $nomorBlByManifestId->get($k['bl_id'] ?? '') ?: '-' }}</span>
                                                 </li>
                                             @endforeach
                                         </ul>

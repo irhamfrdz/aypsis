@@ -4219,12 +4219,21 @@ class BiayaKapalController extends Controller
     {
         $biayaKapal->load(['klasifikasiBiaya', 'buruhBatamDetails', 'bank', 'auditLogs.user']);
 
+        $manifestIds = $biayaKapal->buruhBatamDetails
+            ->flatMap(fn ($detail) => $detail->kontainer_ids ?? [])
+            ->pluck('bl_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $nomorBlByManifestId = Manifest::whereIn('id', $manifestIds)->pluck('nomor_bl', 'id');
+
         // BiayaKapal does not store created_by directly. The Auditable trait
         // records the user who created it in the first "created" audit log.
         $creatorLog = $biayaKapal->auditLogs->firstWhere('action', 'created');
         $creatorName = $creatorLog?->user?->name ?? $creatorLog?->user_name;
 
-        return view('biaya-kapal.print-buruh-batam', compact('biayaKapal', 'creatorName'));
+        return view('biaya-kapal.print-buruh-batam', compact('biayaKapal', 'creatorName', 'nomorBlByManifestId'));
     }
 
     /**
