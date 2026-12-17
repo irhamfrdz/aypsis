@@ -6,9 +6,7 @@ use App\Models\InvoiceAktivitasLain;
 use App\Models\PembatalanSuratJalan;
 use App\Models\PembayaranAktivitasLain;
 use App\Models\PembayaranPranotaOb;
-use App\Models\PembayaranPranotaObAntarGudang;
 use App\Models\PembayaranPranotaUangJalan;
-use App\Models\PranotaObAntarGudang;
 use App\Models\PranotaObMuatTemas;
 use App\Models\UangJalan;
 use Carbon\Carbon;
@@ -504,7 +502,6 @@ class ReportUangJalanController extends Controller
     private function appendPranotaObRows(&$uangJalans, $startDate, $endDate, $search)
     {
         $sources = [
-            [PranotaObAntarGudang::class, PembayaranPranotaObAntarGudang::class, 'pranota_ob_antar_gudang_ids', 'OB Antar Gudang', 1000000000],
             [PranotaObMuatTemas::class, PembayaranPranotaOb::class, 'pranota_ob_muat_temas_ids', 'OB Muat Temas', 2000000000],
         ];
 
