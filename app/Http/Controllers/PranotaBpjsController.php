@@ -18,7 +18,7 @@ class PranotaBpjsController extends Controller
     public function __construct()
     {
         $this->middleware('auth');
-        $this->middleware('permission:pranota-bpjs-view')->only(['index', 'show', 'print']);
+        $this->middleware('permission:pranota-bpjs-view')->only(['index', 'show', 'print', 'printMultiple']);
         $this->middleware('permission:pranota-bpjs-view')->only(['exportExcel']);
         $this->middleware('permission:pranota-bpjs-create')->only(['create', 'store']);
         $this->middleware('permission:pranota-bpjs-update')->only(['edit', 'update', 'refreshData', 'storeRefresh']);
@@ -474,6 +474,20 @@ class PranotaBpjsController extends Controller
             'accountAllocations' => $accountAllocations,
             'employeeCount' => $pranota_bpj->details->unique(fn ($detail) => $detail->tipe_karyawan.'|'.$detail->karyawan_id)->count(),
         ]);
+    }
+
+    public function printMultiple(Request $request)
+    {
+        $data = $request->validate([
+            'pranota_ids' => ['required', 'array', 'min:1', 'max:100'],
+            'pranota_ids.*' => ['required', 'integer', 'distinct', 'exists:pranota_bpjs_headers,id'],
+        ]);
+        $pranotas = PranotaBpjsHeader::whereIn('id', $data['pranota_ids'])
+            ->with('details.karyawan', 'createdBy')->orderBy('id')->get();
+        abort_unless($pranotas->count() === count($data['pranota_ids']), 404);
+        $documents = $pranotas->map(fn ($pranota) => $this->print($pranota)->getData());
+
+        return view('pranota-bpjs.print-multiple', compact('documents'));
     }
 
     public function exportExcel(PranotaBpjsHeader $pranota_bpj)

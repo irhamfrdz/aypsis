@@ -17,6 +17,33 @@ use Tests\TestCase;
 
 class PembayaranPranotaBpjsTest extends TestCase
 {
+    public function test_multiple_pranotas_print_as_separate_documents_without_changing_records(): void
+    {
+        $first = $this->pranota('draft', 100);
+        $second = $this->pranota('unpaid', 200);
+        $view = (new PranotaBpjsController)->printMultiple(Request::create('/', 'GET', ['pranota_ids' => [$second->id, $first->id]]));
+        $documents = $view->getData()['documents'];
+        $this->assertCount(2, $documents);
+        $this->assertEquals(100, $documents[0]['pranota']->grand_total);
+        $this->assertEquals(200, $documents[1]['pranota']->grand_total);
+        $html = $view->render();
+        $this->assertSame(2, substr_count($html, '<main class="sheet">'));
+        $this->assertSame(1, substr_count($html, 'onclick="window.print()"'));
+        $this->assertStringContainsString($first->nomor_pranota, $html);
+        $this->assertStringContainsString($second->nomor_pranota, $html);
+        $this->assertStringContainsString('break-before: page', $html);
+        $this->assertSame('draft', $first->fresh()->status);
+        $this->assertSame(0, PembayaranPranotaBpjs::count());
+        foreach ([[], [$first->id, $first->id], [999999]] as $ids) {
+            try {
+                (new PranotaBpjsController)->printMultiple(Request::create('/', 'GET', ['pranota_ids' => $ids]));
+                $this->fail('Invalid print selection must be rejected.');
+            } catch (ValidationException $e) {
+                $this->assertNotEmpty($e->errors());
+            }
+        }
+    }
+
     public function test_pranota_print_includes_all_accounts_and_unique_employee_counts_after_payment(): void
     {
         Schema::create('karyawans', function (Blueprint $table) {

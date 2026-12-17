@@ -143,6 +143,13 @@
             <span class="rounded-full bg-gray-100 px-3 py-1 text-xs text-gray-600">{{ number_format($pranotas->total(), 0, ',', '.') }} pranota</span>
         </div>
         <div class="overflow-x-auto">
+            @can('pranota-bpjs-view')
+            <form id="bpjs-print-selection" method="GET" action="{{ route('pranota-bpjs.print-multiple') }}" target="_blank" rel="noopener" class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-5 py-3">
+                <label class="inline-flex items-center gap-2 text-sm"><input id="bpjs-print-all" type="checkbox">Pilih semua pada halaman ini</label>
+                <button id="bpjs-print-selected" type="submit" disabled class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><i class="fas fa-print mr-2" aria-hidden="true"></i>Cetak Pranota Terpilih</button>
+                <span id="bpjs-print-count" class="text-xs text-gray-500" aria-live="polite">0 pranota dipilih</span>
+            </form>
+            @endcan
             <table class="bpjs-list-table table-auto w-full">
                 @unless($isHistory)
                 <colgroup><col style="width:3%"><col style="width:11%"><col style="width:9%"><col style="width:7%"><col style="width:7%"><col style="width:11%"><col style="width:11%"><col style="width:11%"><col style="width:13%"><col style="width:7%"><col style="width:10%"></colgroup>
@@ -167,6 +174,7 @@
                         <tr class="hover:bg-gray-50 transition-colors duration-150">
                             {{-- No --}}
                             <td class="px-4 py-3 text-gray-400 text-xs">
+                                @can('pranota-bpjs-view')<input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" form="bpjs-print-selection" data-print-pranota aria-label="Cetak {{ $pranota->nomor_pranota }}" class="mr-1">@endcan
                                 {{ $pranotas->firstItem() + $index }}
                             </td>
 
@@ -328,4 +336,7 @@
 
 </div>
 @endsection
+@push('scripts')
+<script src="{{ asset('js/pranota-bpjs-print-selection.js') }}?v={{ filemtime(public_path('js/pranota-bpjs-print-selection.js')) }}"></script>
+@endpush
 

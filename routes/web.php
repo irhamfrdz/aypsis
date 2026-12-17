@@ -369,6 +369,7 @@ Route::middleware([
     Route::post('pranota-bpjs/{pranota_bpj}/update-data', [PranotaBpjsController::class, 'storeRefresh'])->name('pranota-bpjs.store-refresh');
     Route::get('pranota-bpjs/{pranota_bpj}/export-excel', [PranotaBpjsController::class, 'exportExcel'])->name('pranota-bpjs.export-excel');
     Route::get('pranota-bpjs-perubahan-karyawan', [PranotaBpjsController::class, 'employeeChanges'])->name('pranota-bpjs.employee-changes');
+    Route::get('pranota-bpjs/print-multiple', [PranotaBpjsController::class, 'printMultiple'])->name('pranota-bpjs.print-multiple');
     Route::get('pranota-bpjs/{pranota_bpj}/print', [PranotaBpjsController::class, 'print'])->name('pranota-bpjs.print');
     Route::get('pranota-bpjs/gabung', [PranotaBpjsController::class, 'mergeSelection'])->name('pranota-bpjs.merge-selection');
     Route::post('pranota-bpjs/gabung', [PranotaBpjsController::class, 'merge'])->name('pranota-bpjs.merge');
