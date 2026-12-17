@@ -1,6 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Pisah Pembayaran Pranota BPJS')
-@section('page_title', 'Pisah Pembayaran Pranota BPJS')
+@section('title', 'Pembayaran Pranota BPJS')
+@section('page_title', 'Pembayaran Pranota BPJS')
 @section('content')
 <div class="max-w-7xl mx-auto space-y-6 px-4 sm:px-6 lg:px-8 pb-10">
     <div class="flex flex-wrap items-start justify-between gap-4">
@@ -13,7 +13,7 @@
         @csrf
         <input type="hidden" name="select_employees" value="1">
         <div class="bg-white border border-gray-200 rounded-2xl p-5 sm:p-6 shadow-sm">
-            <div class="flex items-start gap-3 mb-5"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-sm font-bold text-indigo-700">1</span><div><h2 class="font-semibold text-gray-900">Pilih Group BPJS</h2><p class="text-sm text-gray-500 mt-1">Pranota <span class="font-medium text-gray-700">{{ $pranota->nomor_pranota }}</span> · Group dengan tagihan yang belum dibayar.</p></div></div>
+            <div class="flex items-start gap-3 mb-5"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-sm font-bold text-indigo-700">1</span><div><h2 class="font-semibold text-gray-900">Pilih Group BPJS</h2><p class="text-sm text-gray-500 mt-1">Pranota <span class="font-medium text-gray-700">{{ $pranotas->pluck('nomor_pranota')->implode(', ') }}</span> · Group dengan tagihan yang belum dibayar.</p></div></div>
             <label for="payment-group" class="block text-sm font-medium mb-2">Group BPJS *</label>
             <select id="payment-group" name="bpjs_groups[]" multiple size="5" required aria-describedby="payment-group-help" class="w-full max-w-xl rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 focus:border-indigo-500 focus:ring-indigo-500">
                 @foreach(collect($groups)->unique('selection_key') as $group)
@@ -26,7 +26,7 @@
         <div id="payment-details" hidden class="space-y-6">
         <div class="bg-white border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
             <div class="flex items-start gap-3 p-5 border-b border-gray-200"><span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-sm font-bold text-indigo-700">2</span><div><h2 class="font-semibold text-gray-900">Rincian Tagihan Karyawan</h2><p class="text-sm text-gray-500 mt-1">Pilih tipe, lalu centang karyawan yang akan dibayar. Total pembayaran hanya menghitung karyawan yang dipilih.</p></div></div>
-            <input type="hidden" name="pranota_ids[]" value="{{ $pranota->id }}">
+            @foreach($pranotas as $item)<input type="hidden" name="pranota_ids[]" value="{{ $item->id }}">@endforeach
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
                     <thead class="bg-gray-50 text-xs uppercase tracking-wide text-gray-500"><tr><th class="p-4"><label class="inline-flex items-center gap-2 cursor-pointer"><input id="select-all-types" type="checkbox" aria-label="Pilih semua tipe pada group BPJS ini"><span>Pilih semua</span></label></th><th class="p-4">Tipe</th><th class="p-4 text-right">Tunjangan</th><th class="p-4 text-right">Biaya</th><th class="p-4 text-right">Hutang</th><th class="p-4 text-right">Sisa Tagihan</th></tr></thead>
@@ -53,7 +53,7 @@
                             @foreach($group['employees'] as $employee)
                                 <tr data-payment-employee="{{ $group['key'] }}" data-employee-name="{{ $employee['nama'] }}" data-employee-branch="{{ $employee['cabang_bpjs'] }}" hidden>
                                     <td class="p-4"><input type="checkbox" name="employee_keys[]" value="{{ $employee['key'] }}" data-group-key="{{ $group['key'] }}" data-amount="{{ $employee['amount'] }}" data-tunjangan="{{ $employee['tunjangan'] }}" data-biaya="{{ $employee['biaya'] }}" data-hutang="{{ $employee['hutang'] }}" data-credit-id="{{ $group['credit_id'] }}" data-credit-label="{{ $group['credit_label'] }}" aria-label="Bayar BPJS {{ $employee['nama'] }} NIK {{ $employee['nik'] }}" @checked(in_array($employee['key'], old('employee_keys', [])))></td>
-                                    <td class="p-4 whitespace-nowrap">{{ $employee['nik'] }}</td><td class="p-4 font-medium">{{ $employee['nama'] }}</td><td class="p-4">{{ $group['tipe'] }}</td><td class="p-4">{{ $employee['cabang_bpjs'] }}</td><td class="p-4 text-right whitespace-nowrap">Rp {{ number_format($employee['amount'], 2, ',', '.') }}</td>
+                                    <td class="p-4 whitespace-nowrap">{{ $employee['nik'] }}</td><td class="p-4 font-medium">{{ $employee['nama'] }}<span class="block text-xs font-normal text-gray-500">{{ $employee['nomor_pranota'] }}</span></td><td class="p-4">{{ $group['tipe'] }}</td><td class="p-4">{{ $employee['cabang_bpjs'] }}</td><td class="p-4 text-right whitespace-nowrap">Rp {{ number_format($employee['amount'], 2, ',', '.') }}</td>
                                 </tr>
                             @endforeach
                         @endforeach

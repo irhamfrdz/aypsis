@@ -57,6 +57,9 @@
     @media (max-width: 359px) { .bpjs-dashboard .bpjs-summary { grid-template-columns: 1fr; } }
 </style>
 @endpush
+@push('scripts')
+<script src="{{ asset('js/pembayaran-pranota-bpjs.js') }}?v={{ filemtime(public_path('js/pembayaran-pranota-bpjs.js')) }}"></script>
+@endpush
 
 @section('content')
 @php
@@ -111,6 +114,13 @@
             </form>
         </div>
         @if($rows->isNotEmpty())
+        @can('pembayaran-pranota-bpjs-create')
+        <form id="combined-bpjs-payment" method="GET" action="{{ route('pembayaran-pranota-bpjs.create') }}" class="flex flex-wrap items-center gap-3 border-b border-gray-100 px-4 py-3">
+            <label class="inline-flex items-center gap-2 text-sm"><input type="checkbox" id="select-all-pranotas">Pilih semua yang dapat dibayar</label>
+            <button id="pay-selected-pranotas" type="submit" disabled class="bpjs-btn bpjs-btn-primary disabled:opacity-50">Bayar Pranota Terpilih</button>
+            <span id="selected-pranotas-summary" class="text-xs text-gray-500" aria-live="polite">0 pranota dipilih</span>
+        </form>
+        @endcan
         <table class="bpjs-table bpjs-pranotas">
             <thead><tr><th>Nomor Pranota</th><th>Tanggal / Periode</th><th class="bpjs-money">Total Tagihan</th><th class="bpjs-money">Terbayar</th><th class="bpjs-money">Sisa Tagihan</th><th>Status</th><th>Aksi</th></tr></thead>
             <tbody>
@@ -122,7 +132,7 @@
                     $statusColor = $pranota->status === 'cancelled' ? 'bg-gray-100 text-gray-600' : ($pranota->status === 'paid' ? 'bg-emerald-50 text-emerald-700' : ($paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'));
                 @endphp
                 <tr>
-                    <td data-label="Nomor Pranota"><a href="{{ route('pranota-bpjs.show', $pranota) }}" class="bpjs-link">{{ $pranota->nomor_pranota }}</a></td>
+                    <td data-label="Nomor Pranota">@can('pembayaran-pranota-bpjs-create')@if($remaining > 0 && in_array($pranota->status, ['draft', 'approved', 'unpaid', 'partial']))<input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" form="combined-bpjs-payment" data-pranota-payment aria-label="Pilih {{ $pranota->nomor_pranota }}" class="mr-2">@endif @endcan<a href="{{ route('pranota-bpjs.show', $pranota) }}" class="bpjs-link">{{ $pranota->nomor_pranota }}</a></td>
                     <td data-label="Tanggal / Periode"><span class="text-xs font-medium text-gray-800">{{ $pranota->tanggal_pranota->format('d/m/Y') }}</span><span class="mt-1 block text-xs text-gray-500">{{ sprintf('%02d', $pranota->periode_bulan) }}/{{ $pranota->periode_tahun }}</span></td>
                     <td data-label="Total Tagihan" class="bpjs-money font-medium"><span class="block text-xs text-gray-400">Rp</span>{{ number_format($pranota->grand_total, 2, ',', '.') }}</td>
                     <td data-label="Terbayar" class="bpjs-money font-semibold text-emerald-700"><span class="block text-xs font-normal text-gray-400">Rp</span>{{ number_format($paid, 2, ',', '.') }}</td>

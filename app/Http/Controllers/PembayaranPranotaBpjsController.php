@@ -32,15 +32,23 @@ class PembayaranPranotaBpjsController extends Controller
 
     public function create(Request $request)
     {
-        if (! $request->filled('pranota_id')) {
+        if (! $request->filled('pranota_id') && ! $request->filled('pranota_ids')) {
             return redirect()->route('pembayaran-pranota-bpjs.index');
         }
-        $pranota = PranotaBpjsHeader::findOrFail($request->integer('pranota_id'));
-        abort_unless(in_array($pranota->status, ['draft', 'approved', 'unpaid', 'partial']), 422, 'Pranota tidak dapat dibayar.');
-        $groups = (new \App\Services\BpjsPaymentParts)->groups($pranota);
+        $data = $request->validate([
+            'pranota_ids' => ['sometimes', 'array', 'min:1', 'max:100'],
+            'pranota_ids.*' => ['integer', 'distinct', 'exists:pranota_bpjs_headers,id'],
+            'pranota_id' => ['sometimes', 'integer', 'exists:pranota_bpjs_headers,id'],
+        ]);
+        $pranotas = PranotaBpjsHeader::whereIn('id', $data['pranota_ids'] ?? [$data['pranota_id']])->orderBy('id')->get();
+        foreach ($pranotas as $pranota) {
+            abort_unless(in_array($pranota->status, ['draft', 'approved', 'unpaid', 'partial']), 422, 'Pranota tidak dapat dibayar.');
+        }
+        $pranota = $pranotas->first();
+        $groups = (new \App\Services\BpjsPaymentParts)->combinedGroups($pranotas);
         $accounts = Coa::orderBy('nomor_akun')->get();
 
-        return view('pembayaran-pranota-bpjs.create', compact('pranota', 'groups', 'accounts'));
+        return view('pembayaran-pranota-bpjs.create', compact('pranota', 'pranotas', 'groups', 'accounts'));
     }
 
     public function store(Request $request)
@@ -75,18 +83,25 @@ class PembayaranPranotaBpjsController extends Controller
                     }
                 }
                 $allocations = [];
+                if (isset($data['group_keys'])) {
+                    $availableGroups = (new \App\Services\BpjsPaymentParts)->combinedGroups($pranotas);
+                    $selectedGroups = array_intersect_key($availableGroups, array_flip($data['group_keys']));
+                    if (isset($data['employee_keys'])) {
+                        $availableEmployees = collect($selectedGroups)->flatMap(fn ($group) => array_column($group['employees'], 'key'))->all();
+                        if (array_diff($data['employee_keys'], $availableEmployees)) {
+                            throw ValidationException::withMessages(['employee_keys' => 'Ada karyawan yang sudah dibayar atau tidak sesuai group dan tipe yang dipilih. Muat ulang halaman.']);
+                        }
+                    }
+                    if (count($selectedGroups) !== count($data['group_keys'])) {
+                        throw ValidationException::withMessages(['group_keys' => 'Tipe sudah dibayar atau tidak tersedia. Muat ulang halaman.']);
+                    }
+                }
                 $creditAmounts = [];
                 $journalDebits = [];
                 foreach ($pranotas as $pranota) {
                     if (isset($data['group_keys'])) {
-                        if ($pranotas->count() !== 1) {
-                            throw ValidationException::withMessages(['group_keys' => 'Pilih satu pranota untuk pembayaran terpisah.']);
-                        }
                         $available = (new \App\Services\BpjsPaymentParts)->groups($pranota);
                         $selected = array_intersect_key($available, array_flip($data['group_keys']));
-                        if (count($selected) !== count($data['group_keys'])) {
-                            throw ValidationException::withMessages(['group_keys' => 'Tipe sudah dibayar atau tidak tersedia. Muat ulang halaman.']);
-                        }
                         if (isset($data['bpjs_group']) && collect($selected)->contains(fn ($group) => $group['selection_key'] !== $data['bpjs_group'])) {
                             throw ValidationException::withMessages(['group_keys' => 'Karyawan harus berasal dari Group BPJS yang dipilih.']);
                         }
@@ -95,20 +110,22 @@ class PembayaranPranotaBpjsController extends Controller
                         }
                         if (isset($data['employee_keys'])) {
                             $wanted = array_flip($data['employee_keys']);
-                            $matched = 0;
                             foreach ($selected as $key => &$group) {
                                 $group['parts'] = array_values(array_filter($group['parts'], fn ($part) => isset($wanted[$part['pranota_bpjs_detail_id'].':'.$part['komponen']])));
-                                $matched += count($group['parts']);
                                 $group['amount'] = round(array_sum(array_column($group['parts'], 'subtotal')), 2);
                             }
                             unset($group);
-                            if ($matched !== count($data['employee_keys'])) {
-                                throw ValidationException::withMessages(['employee_keys' => 'Ada karyawan yang sudah dibayar atau tidak sesuai group dan tipe yang dipilih. Muat ulang halaman.']);
-                            }
                             $selected = array_filter($selected, fn ($group) => count($group['parts']) > 0);
                         }
-                        $creditAmounts = (new \App\Services\BpjsJournalAccount)->selectedAmounts(array_values($selected));
-                        $journalDebits = (new \App\Services\BpjsPaymentJournal)->allocations($selected, $pranota->details->keyBy('id'));
+                        if (empty($selected)) {
+                            continue;
+                        }
+                        foreach ((new \App\Services\BpjsJournalAccount)->selectedAmounts(array_values($selected)) as $id => $amount) {
+                            $creditAmounts[$id] = round(($creditAmounts[$id] ?? 0) + $amount, 2);
+                        }
+                        foreach ((new \App\Services\BpjsPaymentJournal)->allocations($selected, $pranota->details->keyBy('id')) as $id => $amount) {
+                            $journalDebits[$id] = round(($journalDebits[$id] ?? 0) + $amount, 2);
+                        }
                         $parts = array_merge(...array_column(array_values($selected), 'parts'));
                         $detailMap = $pranota->details->keyBy('id');
                         $amountResolver = new \App\Services\BpjsJournalAmounts;
@@ -179,6 +196,9 @@ class PembayaranPranotaBpjsController extends Controller
                     'bank_allocations' => $bankAllocations, 'journal_allocations' => $journalAllocations,
                 ]);
                 foreach ($pranotas as $pranota) {
+                    if (! isset($allocations[$pranota->id])) {
+                        continue;
+                    }
                     $allocation = $allocations[$pranota->id];
                     $payment->pranotas()->attach($pranota->id, ['subtotal' => $allocation['subtotal']]);
                     foreach ($allocation['parts'] as $part) {

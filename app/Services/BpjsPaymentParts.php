@@ -7,6 +7,31 @@ use Illuminate\Support\Facades\DB;
 
 class BpjsPaymentParts
 {
+    public function combinedGroups(iterable $pranotas): array
+    {
+        $combined = [];
+        foreach ($pranotas as $pranota) {
+            foreach ($this->groups($pranota) as $key => $group) {
+                foreach ($group['employees'] as &$employee) {
+                    $employee['nomor_pranota'] = $pranota->nomor_pranota;
+                }
+                unset($employee);
+                if (! isset($combined[$key])) {
+                    $combined[$key] = $group;
+                    continue;
+                }
+                $combined[$key]['amount'] = round($combined[$key]['amount'] + $group['amount'], 2);
+                $combined[$key]['parts'] = array_merge($combined[$key]['parts'], $group['parts']);
+                $combined[$key]['employees'] = array_merge($combined[$key]['employees'], $group['employees']);
+                if ($combined[$key]['credit_id'] !== $group['credit_id']) {
+                    $combined[$key]['credit_id'] = null;
+                }
+            }
+        }
+
+        return $combined;
+    }
+
     public function groups(PranotaBpjsHeader $pranota, bool $includePaid = false): array
     {
         $paid = $includePaid ? collect() : DB::table('pembayaran_pranota_bpjs_parts')->where('pranota_bpjs_header_id', $pranota->id)->get();

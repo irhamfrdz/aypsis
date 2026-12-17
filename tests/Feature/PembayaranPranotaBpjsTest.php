@@ -662,6 +662,58 @@ class PembayaranPranotaBpjsTest extends TestCase
         $this->assertEquals(999700, Coa::find(1)->saldo);
     }
 
+    public function test_multiple_pranotas_share_one_payment_with_combined_groups_and_balanced_journal(): void
+    {
+        $first = $this->pranota('draft', 100);
+        $second = $this->pranota('unpaid', 200);
+        foreach ([$first, $second] as $pranota) {
+            DB::table('pranota_bpjs_details')->insert([
+                'pranota_bpjs_header_id' => $pranota->id, 'karyawan_id' => 1,
+                'snapshot_bpjs' => json_encode(['karyawan' => ['group_jkn' => 'JKN-KIS', 'tipe_jkn' => 'LAPANGAN']]),
+                'bpjs_kesehatan' => $pranota->grand_total, 'total' => $pranota->grand_total,
+            ]);
+        }
+        DB::table('akun_coa')->insert(['id' => 4, 'nomor_akun' => '6201.002', 'nama_akun' => 'Biaya Upah Harian Batam', 'tipe_akun' => 'Biaya', 'saldo' => 0]);
+        $controller = new PembayaranPranotaBpjsController(new CoaTransactionService);
+        $view = $controller->create(Request::create('/', 'GET', ['pranota_ids' => [$first->id, $second->id]]));
+        $this->assertCount(2, $view->getData()['pranotas']);
+        $groups = array_values($view->getData()['groups']);
+        $this->assertCount(1, $groups);
+        $this->assertSame(300.0, $groups[0]['amount']);
+        $this->assertSame([$first->nomor_pranota, $second->nomor_pranota], array_column($groups[0]['employees'], 'nomor_pranota'));
+        $payload = [
+            'pranota_ids' => [$first->id, $second->id], 'tanggal_pembayaran' => '2026-11-03', 'akun_coa_id' => 1,
+            'select_employees' => 1, 'bpjs_groups' => array_column($groups, 'selection_key'),
+            'group_keys' => array_column($groups, 'key'), 'employee_keys' => array_column($groups[0]['employees'], 'key'),
+        ];
+        $journal = $this->mock(CoaTransactionService::class);
+        $journal->shouldReceive('recordDoubleEntry')->once()->andReturn(false);
+        $this->pay($payload, $journal);
+        $this->assertSame(0, PembayaranPranotaBpjs::count());
+        $this->assertSame(0, DB::table('pembayaran_pranota_bpjs_parts')->count());
+        $this->assertSame('draft', $first->fresh()->status);
+        $this->assertSame('unpaid', $second->fresh()->status);
+        $this->assertEquals(1000000, Coa::find(1)->saldo);
+        $this->pay($payload);
+        $payment = PembayaranPranotaBpjs::firstOrFail();
+        $this->assertSame(1, PembayaranPranotaBpjs::count());
+        $this->assertSame('300.00', $payment->total_pembayaran);
+        $this->assertCount(2, $payment->pranotas);
+        $this->assertEquals(100, $payment->pranotas->firstWhere('id', $first->id)->pivot->subtotal);
+        $this->assertEquals(200, $payment->pranotas->firstWhere('id', $second->id)->pivot->subtotal);
+        $this->assertSame('paid', $first->fresh()->status);
+        $this->assertSame('paid', $second->fresh()->status);
+        $this->assertEquals(300, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(300, DB::table('coa_transactions')->sum('kredit'));
+        $this->assertEquals(999700, Coa::find(1)->saldo);
+        try {
+            $this->pay($payload);
+            $this->fail('Paid pranotas cannot be paid twice.');
+        } catch (ValidationException $e) {
+            $this->assertSame(1, PembayaranPranotaBpjs::count());
+        }
+    }
+
     public function test_journal_account_mapping_and_selection_validation(): void
     {
         DB::table('akun_coa')->insert([

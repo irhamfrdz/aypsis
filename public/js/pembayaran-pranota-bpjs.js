@@ -1,4 +1,24 @@
 document.addEventListener('DOMContentLoaded', function () {
+    const pranotaBoxes = Array.from(document.querySelectorAll('[data-pranota-payment]'));
+    const paySelected = document.getElementById('pay-selected-pranotas');
+    if (paySelected) {
+        const allPranotas = document.getElementById('select-all-pranotas');
+        const updatePranotas = () => {
+            const count = pranotaBoxes.filter(box => box.checked).length;
+            paySelected.disabled = count === 0;
+            allPranotas.disabled = pranotaBoxes.length === 0;
+            allPranotas.checked = count > 0 && count === pranotaBoxes.length;
+            allPranotas.indeterminate = count > 0 && count < pranotaBoxes.length;
+            document.getElementById('selected-pranotas-summary').textContent = count + ' pranota dipilih · satu transaksi pembayaran';
+        };
+        pranotaBoxes.forEach(box => box.addEventListener('change', updatePranotas));
+        allPranotas.addEventListener('change', () => {
+            pranotaBoxes.forEach(box => { box.checked = allPranotas.checked; });
+            updatePranotas();
+        });
+        updatePranotas();
+    }
+    if (!document.getElementById('save-payment')) return;
     const boxes = Array.from(document.querySelectorAll('input[name="group_keys[]"]'));
     const employees = Array.from(document.querySelectorAll('input[name="employee_keys[]"]'));
     const selectAll = document.getElementById('select-all-employees');
