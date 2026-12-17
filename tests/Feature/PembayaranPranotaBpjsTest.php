@@ -17,21 +17,42 @@ use Tests\TestCase;
 
 class PembayaranPranotaBpjsTest extends TestCase
 {
-    public function test_multiple_pranotas_print_as_separate_documents_without_changing_records(): void
+    public function test_multiple_pranotas_print_as_one_combined_document_without_changing_records(): void
     {
         $first = $this->pranota('draft', 100);
         $second = $this->pranota('unpaid', 200);
+        Schema::create('karyawans', fn (Blueprint $table) => $table->id());
+        DB::table('akun_coa')->insert([
+            ['id' => 3, 'nomor_akun' => '6101.001', 'nama_akun' => 'Biaya Gaji Karyawan Tetap Jakarta', 'tipe_akun' => 'Biaya', 'saldo' => 0],
+            ['id' => 4, 'nomor_akun' => '2103.002', 'nama_akun' => 'Utang Biaya BPJS', 'tipe_akun' => 'Hutang', 'saldo' => 0],
+            ['id' => 5, 'nomor_akun' => '6101.006', 'nama_akun' => 'Biaya BPJS Jakarta', 'tipe_akun' => 'Biaya', 'saldo' => 0],
+        ]);
+        foreach ([$first, $second] as $pranota) {
+            $factor = (float) $pranota->grand_total / 100;
+            \App\Models\PranotaBpjsDetail::create([
+                'pranota_bpjs_header_id' => $pranota->id, 'karyawan_id' => 1,
+                'tipe_karyawan' => \App\Models\Karyawan::class,
+                'bpjs_kesehatan' => 80 * $factor, 'bpjs_ketenagakerjaan' => 20 * $factor, 'total' => 100 * $factor,
+                'snapshot_bpjs' => ['kis_biaya' => 30 * $factor, 'karyawan' => ['tipe_jkn' => 'TRANSFER', 'group_jkn' => 'JKN']],
+            ]);
+        }
         $view = (new PranotaBpjsController)->printMultiple(Request::create('/', 'GET', ['pranota_ids' => [$second->id, $first->id]]));
-        $documents = $view->getData()['documents'];
-        $this->assertCount(2, $documents);
-        $this->assertEquals(100, $documents[0]['pranota']->grand_total);
-        $this->assertEquals(200, $documents[1]['pranota']->grand_total);
+        $pranotas = $view->getData()['pranotas'];
+        $this->assertCount(2, $pranotas);
+        $this->assertEquals(300, $pranotas->sum('grand_total'));
+        $accounts = $view->getData()['accountAllocations']->keyBy('nomor_akun');
+        $this->assertCount(3, $accounts);
+        $this->assertEquals(150, $accounts['6101.001']['subtotal']);
+        $this->assertEquals(90, $accounts['6101.006']['subtotal']);
+        $this->assertEquals(60, $accounts['2103.002']['subtotal']);
+        $this->assertSame(1, $view->getData()['employeeCount']);
+        $this->assertSame(1, $accounts['6101.001']['employee_count']);
         $html = $view->render();
-        $this->assertSame(2, substr_count($html, '<main class="sheet">'));
+        $this->assertSame(1, substr_count($html, '<main class="sheet">'));
         $this->assertSame(1, substr_count($html, 'onclick="window.print()"'));
         $this->assertStringContainsString($first->nomor_pranota, $html);
         $this->assertStringContainsString($second->nomor_pranota, $html);
-        $this->assertStringContainsString('break-before: page', $html);
+        $this->assertStringContainsString('300,00', $html);
         $this->assertSame('draft', $first->fresh()->status);
         $this->assertSame(0, PembayaranPranotaBpjs::count());
         foreach ([[], [$first->id, $first->id], [999999]] as $ids) {

@@ -462,6 +462,7 @@ class PranotaBpjsController extends Controller
                 'nama_akun' => $account?->nama_akun ?? 'Alokasi akun belum dapat ditentukan',
                 'subtotal' => $cents / 100,
                 'employee_count' => count($accountEmployees[$id]),
+                'employee_keys' => array_keys($accountEmployees[$id]),
             ];
         })->sortBy(fn ($allocation) => match ($allocation['nomor_akun']) {
             null => 'zzzzz',
@@ -486,8 +487,24 @@ class PranotaBpjsController extends Controller
             ->with('details.karyawan', 'createdBy')->orderBy('id')->get();
         abort_unless($pranotas->count() === count($data['pranota_ids']), 404);
         $documents = $pranotas->map(fn ($pranota) => $this->print($pranota)->getData());
+        $accountAllocations = $documents->flatMap(fn ($document) => $document['accountAllocations'])
+            ->groupBy(fn ($allocation) => ($allocation['nomor_akun'] ?? '').'|'.$allocation['nama_akun'])
+            ->map(function ($allocations) {
+                $allocation = $allocations->first();
+                $allocation['subtotal'] = $allocations->sum(fn ($item) => (int) round($item['subtotal'] * 100)) / 100;
+                $allocation['employee_keys'] = $allocations->flatMap(fn ($item) => $item['employee_keys'])->unique()->values()->all();
+                $allocation['employee_count'] = count($allocation['employee_keys']);
 
-        return view('pranota-bpjs.print-multiple', compact('documents'));
+                return $allocation;
+            })->sortBy(fn ($allocation) => match ($allocation['nomor_akun']) {
+                null => 'zzzzz',
+                '2103.002' => 'zzzz',
+                default => $allocation['nomor_akun'],
+            })->values();
+        $employeeCount = $pranotas->flatMap(fn ($pranota) => $pranota->details)
+            ->unique(fn ($detail) => $detail->tipe_karyawan.'|'.$detail->karyawan_id)->count();
+
+        return view('pranota-bpjs.print-multiple', compact('pranotas', 'accountAllocations', 'employeeCount'));
     }
 
     public function exportExcel(PranotaBpjsHeader $pranota_bpj)
