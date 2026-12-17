@@ -132,8 +132,8 @@
                     $statusColor = $pranota->status === 'cancelled' ? 'bg-gray-100 text-gray-600' : ($pranota->status === 'paid' ? 'bg-emerald-50 text-emerald-700' : ($paid > 0 ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'));
                 @endphp
                 <tr>
-                    <td data-label="Nomor Pranota">@can('pembayaran-pranota-bpjs-create')@if($remaining > 0 && in_array($pranota->status, ['draft', 'approved', 'unpaid', 'partial']))<input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" form="combined-bpjs-payment" data-pranota-payment aria-label="Pilih {{ $pranota->nomor_pranota }}" class="mr-2">@endif @endcan<a href="{{ route('pranota-bpjs.show', $pranota) }}" class="bpjs-link">{{ $pranota->nomor_pranota }}</a></td>
-                    <td data-label="Tanggal / Periode"><span class="text-xs font-medium text-gray-800">{{ $pranota->tanggal_pranota->format('d/m/Y') }}</span><span class="mt-1 block text-xs text-gray-500">{{ sprintf('%02d', $pranota->periode_bulan) }}/{{ $pranota->periode_tahun }}</span></td>
+                    <td data-label="Nomor Pranota">@can('pembayaran-pranota-bpjs-create')@if($remaining > 0 && in_array($pranota->status, ['draft', 'approved', 'unpaid', 'partial']))<input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" form="combined-bpjs-payment" data-pranota-payment data-period="{{ $pranota->periode_label }}" aria-label="Pilih {{ $pranota->nomor_pranota }}" class="mr-2">@endif @endcan<a href="{{ route('pranota-bpjs.show', $pranota) }}" class="bpjs-link">{{ $pranota->nomor_pranota }}</a></td>
+                    <td data-label="Tanggal / Periode"><span class="text-xs font-medium text-gray-800">{{ $pranota->tanggal_pranota->format('d/m/Y') }}</span><span class="mt-1 block text-xs text-gray-500">{{ $pranota->periode_label }}</span></td>
                     <td data-label="Total Tagihan" class="bpjs-money font-medium"><span class="block text-xs text-gray-400">Rp</span>{{ number_format($pranota->grand_total, 2, ',', '.') }}</td>
                     <td data-label="Terbayar" class="bpjs-money font-semibold text-emerald-700"><span class="block text-xs font-normal text-gray-400">Rp</span>{{ number_format($paid, 2, ',', '.') }}</td>
                     <td data-label="Sisa Tagihan" class="bpjs-money font-semibold {{ $remaining > 0 ? 'text-amber-700' : 'text-gray-500' }}"><span class="block text-xs font-normal text-gray-400">Rp</span>{{ number_format($remaining, 2, ',', '.') }}</td>
@@ -174,7 +174,7 @@
                 @php ['pranota' => $pranota, 'payment' => $payment] = $entry; @endphp
                 <tr data-history-search="{{ $payment->nomor_pembayaran }} {{ $pranota->nomor_pranota }}">
                     <td data-label="Nomor Pembayaran"><a class="bpjs-link" href="{{ route('pembayaran-pranota-bpjs.show', $payment) }}">{{ $payment->nomor_pembayaran }}</a></td>
-                    <td data-label="Nomor Pranota"><a class="bpjs-link" href="{{ route('pranota-bpjs.show', $pranota) }}">{{ $pranota->nomor_pranota }}</a></td>
+                    <td data-label="Nomor Pranota"><a class="bpjs-link" href="{{ route('pranota-bpjs.show', $pranota) }}">{{ $pranota->nomor_pranota }}</a><span class="mt-1 block text-xs text-gray-500">Periode: {{ $pranota->periode_label }}</span></td>
                     <td data-label="Nominal Pembayaran" class="bpjs-money font-semibold text-emerald-700">Rp {{ number_format($payment->pivot->subtotal, 2, ',', '.') }}</td>
                     <td class="bpjs-row-action" data-label="Aksi"><div class="flex flex-wrap items-center gap-2">
                         <a class="bpjs-btn" href="{{ route('pembayaran-pranota-bpjs.show', $payment) }}#karyawan-dibayar" aria-label="Lihat karyawan pembayaran {{ $payment->nomor_pembayaran }}"><i class="fa-solid fa-users" aria-hidden="true"></i>Lihat Karyawan</a>

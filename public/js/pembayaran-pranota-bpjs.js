@@ -5,11 +5,13 @@ document.addEventListener('DOMContentLoaded', function () {
         const allPranotas = document.getElementById('select-all-pranotas');
         const updatePranotas = () => {
             const count = pranotaBoxes.filter(box => box.checked).length;
+            const periods = [...new Set(pranotaBoxes.filter(box => box.checked).map(box => box.dataset?.period).filter(Boolean))];
             paySelected.disabled = count === 0;
             allPranotas.disabled = pranotaBoxes.length === 0;
             allPranotas.checked = count > 0 && count === pranotaBoxes.length;
             allPranotas.indeterminate = count > 0 && count < pranotaBoxes.length;
-            document.getElementById('selected-pranotas-summary').textContent = count + ' pranota dipilih · satu transaksi pembayaran';
+            document.getElementById('selected-pranotas-summary').textContent = count + ' pranota dipilih · satu transaksi pembayaran'
+                + (periods.length ? ' · Periode: ' + periods.join(', ') : '');
         };
         pranotaBoxes.forEach(box => box.addEventListener('change', updatePranotas));
         allPranotas.addEventListener('change', () => {

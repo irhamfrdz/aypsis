@@ -14,6 +14,7 @@ class BpjsPaymentParts
             foreach ($this->groups($pranota) as $key => $group) {
                 foreach ($group['employees'] as &$employee) {
                     $employee['nomor_pranota'] = $pranota->nomor_pranota;
+                    $employee['periode'] = $pranota->periode_label;
                 }
                 unset($employee);
                 if (! isset($combined[$key])) {

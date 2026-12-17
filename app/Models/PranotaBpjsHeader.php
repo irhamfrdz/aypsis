@@ -26,6 +26,12 @@ class PranotaBpjsHeader extends Model
         return $this->hasMany(PranotaBpjsDetail::class, 'pranota_bpjs_header_id');
     }
 
+    public function getPeriodeLabelAttribute(): string
+    {
+        return \Carbon\Carbon::createFromDate((int) $this->periode_tahun, (int) $this->periode_bulan, 1)
+            ->locale('id')->translatedFormat('F Y');
+    }
+
     public function pembayaran()
     {
         return $this->belongsToMany(PembayaranPranotaBpjs::class, 'pembayaran_pranota_bpjs_items', 'pranota_bpjs_header_id', 'pembayaran_pranota_bpjs_id')->withPivot('subtotal')->withTimestamps();

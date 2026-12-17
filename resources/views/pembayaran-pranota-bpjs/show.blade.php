@@ -54,11 +54,12 @@
             @endcan
         </div>
         <div><p class="text-gray-500">Dibuat Oleh</p><p>{{ $payment->createdBy?->name ?? '-' }}</p></div>
+        <div class="md:col-span-2">@include('pembayaran-pranota-bpjs.partials.periods', ['periodPranotas' => $payment->pranotas])</div>
         <div class="md:col-span-2"><p class="text-gray-500">Keterangan</p><p class="whitespace-pre-line">{{ $payment->keterangan ?? '-' }}</p></div>
     </div>
     <div class="bg-white border rounded-xl overflow-x-auto"><table class="w-full text-sm text-left"><thead class="bg-gray-50"><tr><th class="p-4">Nomor Pranota</th><th class="p-4">Periode</th><th class="p-4 text-right">Dibayar</th></tr></thead><tbody class="divide-y">
         @foreach($payment->pranotas as $pranota)
-        <tr><td class="p-4">@can('pranota-bpjs-view')<a class="text-blue-600" href="{{ route('pranota-bpjs.show', $pranota) }}">{{ $pranota->nomor_pranota }}</a>@else{{ $pranota->nomor_pranota }}@endcan</td><td class="p-4">{{ sprintf('%02d', $pranota->periode_bulan) }}/{{ $pranota->periode_tahun }}</td><td class="p-4 text-right">Rp {{ number_format($pranota->pivot->subtotal, 2, ',', '.') }}</td></tr>
+        <tr><td class="p-4">@can('pranota-bpjs-view')<a class="text-blue-600" href="{{ route('pranota-bpjs.show', $pranota) }}">{{ $pranota->nomor_pranota }}</a>@else{{ $pranota->nomor_pranota }}@endcan</td><td class="p-4">{{ $pranota->periode_label }}</td><td class="p-4 text-right">Rp {{ number_format($pranota->pivot->subtotal, 2, ',', '.') }}</td></tr>
         @endforeach
     </tbody><tfoot class="bg-green-50 font-bold"><tr><td colspan="2" class="p-4">Total Pembayaran</td><td class="p-4 text-right">Rp {{ number_format($payment->total_pembayaran, 2, ',', '.') }}</td></tr></tfoot></table></div>
     <section id="karyawan-dibayar" class="scroll-mt-6 bg-white border rounded-xl overflow-hidden" aria-labelledby="karyawan-dibayar-heading">
