@@ -262,8 +262,8 @@ class PembayaranPranotaObController extends Controller
 
             // Total pembayaran = Total Biaya - DP (SISA yang harus dibayar)
             $totalPembayaran = $totalBiayaPranota - $dpAmount;
-            if ($totalPembayaran < 0) {
-                throw new \Exception('Potongan DP tidak boleh melebihi total biaya pranota.');
+            if ($totalPembayaran + $penyesuaian < -0.01) {
+                throw new \Exception('Potongan DP melebihi total biaya pranota setelah penyesuaian. Catat selisih lebih bayar pada penyesuaian dan akun penampung.');
             }
             $breakdownSupir = json_decode($request->input('breakdown_supir', '[]'), true) ?? [];
             $akunItems = $this->includeDriverDebt(collect($request->input('akun_items')), $breakdownSupir);

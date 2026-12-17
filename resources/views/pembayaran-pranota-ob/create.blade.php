@@ -478,6 +478,7 @@
                                 <label for="total_tagihan_penyesuaian" class="{{ $labelClasses }}">Penyesuaian</label>
                                 <input type="text" name="total_tagihan_penyesuaian" id="total_tagihan_penyesuaian"
                                     class="{{ $inputClasses }}" value="0">
+                                <p class="text-xs text-gray-500 mt-1">Jika DP melebihi biaya pranota, isi selisih lebih bayar sebagai penyesuaian positif dan tambahkan akun penampung pada rincian akun.</p>
                             </div>
                             <div>
                                 <label for="total_tagihan_setelah_penyesuaian" class="{{ $labelClasses }}">Total Akhir</label>
@@ -986,10 +987,10 @@
         // Format penyesuaian on focus/blur
         const penyesuaianInput = document.getElementById('total_tagihan_penyesuaian');
         penyesuaianInput.addEventListener('focus', function() {
-            this.value = this.value.replace(/\./g, '').replace(',', '.');
+            this.value = this.value.replace(/\./g, '');
         });
         penyesuaianInput.addEventListener('blur', function() {
-            const num = parseFloat(this.value) || 0;
+            const num = parseFloat(this.value.replace(/\./g, '').replace(',', '.')) || 0;
             this.value = num.toLocaleString('id-ID');
             updateTotalAkhir();
         });

@@ -184,6 +184,55 @@ class PembayaranPranotaObMuatTemasTest extends TestCase
         $this->assertStringNotContainsString('Memo:', $entries[2][3]);
     }
 
+    public function test_excess_dp_can_be_allocated_to_a_clearing_account(): void
+    {
+        DB::table('akun_coa')->insert(['id' => 5, 'nama_akun' => 'Pos Silang Kas/Bank']);
+        DB::table('pembayaran_obs')->insert(['id' => 1, 'dp_amount' => 400000, 'akun_coa_id' => 4]);
+        $entries = [];
+        $service = $this->mock(CoaTransactionService::class);
+        $service->shouldReceive('recordTransaction')->times(3)
+            ->andReturnUsing(function ($nama, $debit, $kredit) use (&$entries) {
+                $entries[] = [$nama, $debit, $kredit];
+
+                return new CoaTransaction;
+            });
+
+        $request = $this->paymentRequest(['1', 'muat_temas:1']);
+        $request->merge([
+            'akun_items' => [
+                ['akun_coa_id' => 1, 'nominal' => 360000],
+                ['akun_coa_id' => 5, 'nominal' => 40000, 'memo' => 'Kelebihan bayar'],
+            ],
+            'dp_ids' => [1],
+            'akun_dp_id' => 4,
+            'total_tagihan_penyesuaian' => '40.000',
+        ]);
+        (new PembayaranPranotaObController($service))->store($request);
+
+        $payment = PembayaranPranotaOb::firstOrFail();
+        $this->assertEquals(-40000, $payment->total_pembayaran);
+        $this->assertEquals(0, $payment->total_setelah_penyesuaian);
+        $this->assertEquals([
+            ['Biaya OB', 360000, 0],
+            ['Pos Silang Kas/Bank', 40000, 0],
+            ['Uang Muka OB', 0, 400000],
+        ], $entries);
+    }
+
+    public function test_excess_dp_without_sufficient_adjustment_is_rejected(): void
+    {
+        DB::table('pembayaran_obs')->insert(['id' => 1, 'dp_amount' => 400000, 'akun_coa_id' => 4]);
+        $service = $this->mock(CoaTransactionService::class);
+        $service->shouldNotReceive('recordTransaction');
+        $request = $this->paymentRequest(['1', 'muat_temas:1']);
+        $request->merge(['dp_ids' => [1], 'akun_dp_id' => 4]);
+
+        (new PembayaranPranotaObController($service))->store($request);
+
+        $this->assertDatabaseCount('pembayaran_pranota_obs', 0);
+        $this->assertDatabaseHas('pranota_obs', ['id' => 1, 'status' => 'unpaid']);
+    }
+
     public function test_create_books_driver_debt_once_as_receivable_credit(): void
     {
         DB::table('akun_coa')->insert(['id' => 5, 'nama_akun' => 'Piutang Lain-Lain']);
