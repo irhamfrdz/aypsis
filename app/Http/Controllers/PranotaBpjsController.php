@@ -230,7 +230,9 @@ class PranotaBpjsController extends Controller
         if ($refreshPranota) {
             $existing = $refreshPranota->details()->get()->map(fn ($detail) => class_basename($detail->tipe_karyawan).'_'.$detail->karyawan_id);
             $karyawans = $karyawans->reject(fn ($employee) => $existing->contains($employee->unique_id))->values();
-            $rumusBpjs = $refreshPranota->snapshot_rumus ?? $rumusBpjs;
+            $rumusBpjs = $refreshPranota->snapshot_rumus === null ? $rumusBpjs
+                : \App\Services\BpjsSnapshotExclusions::forNewEmployees(
+                    $refreshPranota->snapshot_rumus, $rumusBpjs->toArray(), $existing->all());
         }
 
         if ($request->expectsJson()) {
@@ -295,6 +297,11 @@ class PranotaBpjsController extends Controller
 
             if ($refreshPranota) {
                 $header = PranotaBpjsHeader::whereKey($refreshPranota->id)->lockForUpdate()->firstOrFail();
+                if ($header->snapshot_rumus !== null) {
+                    $header->snapshot_rumus = \App\Services\BpjsSnapshotExclusions::forNewEmployees(
+                        $header->snapshot_rumus, json_decode($request->input('snapshot_rumus_json'), true),
+                        $header->details()->get()->map(fn ($detail) => class_basename($detail->tipe_karyawan).'_'.$detail->karyawan_id)->all());
+                }
                 $existing = $header->details()->get()->map(fn ($detail) => $detail->tipe_karyawan.'_'.$detail->karyawan_id)->all();
             } else {
                 $nomorPranota = $this->generateNomorPranota();
@@ -523,6 +530,10 @@ class PranotaBpjsController extends Controller
         $rumusBpjs = $pranota_bpj->snapshot_rumus ?? \App\Models\MasterRumusBpjs::all();
         if ($pranota_bpj->snapshot_rumus === null) {
             \App\Services\BpjsEffectiveValues::attach($rumusBpjs);
+        } else {
+            $rumusBpjs = \App\Services\BpjsSnapshotExclusions::forNewEmployees(
+                $rumusBpjs, \App\Models\MasterRumusBpjs::all()->toArray(),
+                $pranota_bpj->details->map(fn ($detail) => class_basename($detail->tipe_karyawan).'_'.$detail->karyawan_id)->all());
         }
 
         // Keep saved employees available even if they have left or were removed from the master.
@@ -602,7 +613,11 @@ class PranotaBpjsController extends Controller
                 'periode_tahun' => $request->periode_tahun,
                 'keterangan' => $request->keterangan,
                 'updated_by' => auth()->id(),
-                'snapshot_rumus' => $pranota_bpj->snapshot_rumus ?? json_decode($request->input('snapshot_rumus_json', 'null'), true),
+                'snapshot_rumus' => $pranota_bpj->snapshot_rumus === null
+                    ? json_decode($request->input('snapshot_rumus_json', 'null'), true)
+                    : \App\Services\BpjsSnapshotExclusions::forNewEmployees(
+                        $pranota_bpj->snapshot_rumus, json_decode($request->input('snapshot_rumus_json'), true),
+                        $pranota_bpj->details()->get()->map(fn ($detail) => class_basename($detail->tipe_karyawan).'_'.$detail->karyawan_id)->all()),
             ]);
 
             // Preserve the detail IDs referenced by partial payments.
