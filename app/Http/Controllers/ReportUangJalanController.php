@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\HistoryKontainer;
 use App\Models\InvoiceAktivitasLain;
 use App\Models\PembatalanSuratJalan;
 use App\Models\PembayaranAktivitasLain;
 use App\Models\PembayaranPranotaOb;
+use App\Models\PembayaranPranotaObAntarGudang;
 use App\Models\PembayaranPranotaUangJalan;
+use App\Models\PranotaObAntarGudang;
 use App\Models\PranotaObMuatTemas;
 use App\Models\UangJalan;
 use Carbon\Carbon;
@@ -502,6 +505,7 @@ class ReportUangJalanController extends Controller
     private function appendPranotaObRows(&$uangJalans, $startDate, $endDate, $search)
     {
         $sources = [
+            [PranotaObAntarGudang::class, PembayaranPranotaObAntarGudang::class, 'pranota_ob_antar_gudang_ids', 'OB Antar Gudang', 1000000000],
             [PranotaObMuatTemas::class, PembayaranPranotaOb::class, 'pranota_ob_muat_temas_ids', 'OB Muat Temas', 2000000000],
         ];
 
@@ -530,6 +534,10 @@ class ReportUangJalanController extends Controller
             if ($pranotas->isEmpty()) {
                 continue;
             }
+
+            $depotMovements = $model === PranotaObAntarGudang::class
+                ? $this->findDepotMovements($pranotas)
+                : collect();
 
             $pranotaIds = $pranotas->pluck('id')->mapWithKeys(fn ($id) => [(int) $id => true]);
             $buktiByPranotaId = [];
@@ -574,6 +582,10 @@ class ReportUangJalanController extends Controller
                             : (float) $pranota->adjustment / $items->count()), 2);
                     $remaining = round($remaining - $amount, 2);
 
+                    if (! $isMuatTemas && ! $this->isReportableObAntarGudang($detail, $depotMovements)) {
+                        continue;
+                    }
+
                     $suratJalan = $item->tagihanOb?->suratJalan;
                     $fakeSj = new \App\Models\SuratJalan;
                     $fakeSj->no_surat_jalan = $detail->nomor_surat_jalan ?? $suratJalan?->no_surat_jalan ?? '-';
@@ -611,6 +623,42 @@ class ReportUangJalanController extends Controller
         }
 
         $uangJalans = $uangJalans->sortByDesc('tanggal_uang_jalan')->values();
+    }
+
+    private function isDepotRoute(?string $route): bool
+    {
+        return (bool) preg_match('/\b(?:zona|dpe|spm|fortune|depo petikemas expressindo)\b/i', $route ?? '');
+    }
+
+    private function findDepotMovements($pranotas)
+    {
+        // Custom descriptions can hide the route; use the movement recorded on the OB date.
+        $bills = $pranotas->flatMap(fn ($pranota) => $pranota->items->pluck('tagihanOb'))
+            ->filter(fn ($bill) => $bill && $bill->status_kontainer !== null && ! $bill->tujuan_gudang && $bill->tanggal_ob && $bill->nomor_kontainer);
+
+        if ($bills->isEmpty()) {
+            return collect();
+        }
+
+        return HistoryKontainer::whereIn('nomor_kontainer', $bills->pluck('nomor_kontainer')->unique())
+            ->whereBetween('tanggal_kegiatan', [$bills->min('tanggal_ob'), $bills->max('tanggal_ob')])
+            ->where('keterangan', 'like', 'OB Antar Gudang:%')
+            ->get(['nomor_kontainer', 'tanggal_kegiatan', 'keterangan'])
+            ->filter(fn ($movement) => $this->isDepotRoute($movement->keterangan))
+            ->keyBy(fn ($movement) => strtoupper(trim($movement->nomor_kontainer)).'|'.$movement->tanggal_kegiatan->toDateString());
+    }
+
+    private function isReportableObAntarGudang($bill, $depotMovements): bool
+    {
+        if ($bill->status_kontainer === null || $bill->is_zona_mobil_panjang || $bill->is_sekalian_antar || $bill->is_langsung_antar) {
+            return true;
+        }
+
+        if ($bill->tujuan_gudang) {
+            return $this->isDepotRoute($bill->keterangan);
+        }
+
+        return $bill->tanggal_ob && $depotMovements->has(strtoupper(trim($bill->nomor_kontainer)).'|'.Carbon::parse($bill->tanggal_ob)->toDateString());
     }
 
     public function view(Request $request)
