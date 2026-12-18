@@ -72,6 +72,14 @@
                     <input type="text" name="operasional_sections[${sectionIndex}][catatan]" class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" placeholder="Catatan operasional...">
                 </div>
                 <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Bank</label>
+                    <select name="operasional_sections[${sectionIndex}][bank]" class="w-full px-3 py-2 border border-gray-300 rounded-lg"><option value="">-- Pilih Bank --</option></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Rekening</label>
+                    <input type="text" maxlength="255" name="operasional_sections[${sectionIndex}][nomor_rekening]" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                </div>
+                <div>
                      <label class="block text-sm font-medium text-gray-700 mb-1">Nominal</label>
                      <div class="relative">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">Rp</span>
@@ -81,6 +89,9 @@
             </div>
         `;
         
+        const bankSelect = section.querySelector('[name$="[bank]"]');
+        const bankNames = @json($banks->pluck('name')->values());
+        bankNames.forEach(name => bankSelect.add(new Option(name, name)));
         operasionalSectionsContainer.appendChild(section);
 
         // Add event listener for kapal change

@@ -16,6 +16,8 @@ class BiayaKapalOperasional extends Model
         'dp',
         'sisa_pembayaran',
         'catatan',
+        'bank',
+        'nomor_rekening',
     ];
 
     public function biayaKapal()

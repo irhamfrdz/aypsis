@@ -1361,6 +1361,8 @@ class BiayaKapalController extends Controller
             'operasional_sections.*.total_nominal' => 'nullable|numeric|min:0',
             'operasional_sections.*.dp' => 'nullable|numeric|min:0',
             'operasional_sections.*.sisa_pembayaran' => 'nullable|numeric|min:0',
+            'operasional_sections.*.bank' => 'nullable|string|max:255',
+            'operasional_sections.*.nomor_rekening' => 'nullable|string|max:255',
             'operasional_sections.*.catatan' => 'nullable|string',
 
             // TRUCKING SECTIONS: New structure
@@ -3398,6 +3400,8 @@ class BiayaKapalController extends Controller
                         'total_nominal' => 0,
                         'dp' => 0,
                         'sisa_pembayaran' => 0,
+                        'bank' => $section['bank'] ?? null,
+                        'nomor_rekening' => $section['nomor_rekening'] ?? null,
                         'catatan' => $section['catatan'] ?? null,
                     ]);
 
@@ -5055,6 +5059,8 @@ class BiayaKapalController extends Controller
             'operasional_sections.*.nominal' => 'nullable|numeric|min:0',
             'operasional_sections.*.kapal' => 'nullable|string|max:255',
             'operasional_sections.*.voyage' => 'nullable|string|max:255',
+            'operasional_sections.*.bank' => 'nullable|string|max:255',
+            'operasional_sections.*.nomor_rekening' => 'nullable|string|max:255',
             'operasional_sections.*.catatan' => 'nullable|string',
 
             // Buruh sections validation
@@ -5807,6 +5813,8 @@ class BiayaKapalController extends Controller
                             'total_nominal' => 0,
                             'dp' => 0,
                             'sisa_pembayaran' => 0,
+                            'bank' => $section['bank'] ?? null,
+                            'nomor_rekening' => $section['nomor_rekening'] ?? null,
                             'catatan' => $section['catatan'] ?? null,
                         ]);
                     }

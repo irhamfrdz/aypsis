@@ -70,6 +70,14 @@
                     </select>
                 </div>
                 <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Bank</label>
+                    <select name="operasional_sections[${sectionIndex}][bank]" class="w-full px-3 py-2 border border-gray-300 rounded-lg"><option value="">-- Pilih Bank --</option></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Rekening</label>
+                    <input type="text" maxlength="255" name="operasional_sections[${sectionIndex}][nomor_rekening]" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                </div>
+                <div>
                      <label class="block text-sm font-medium text-gray-700 mb-1">Nominal</label>
                      <div class="relative">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 text-xs">Rp</span>
@@ -79,6 +87,9 @@
             </div>
         `;
         
+        const bankSelect = section.querySelector('[name$="[bank]"]');
+        const bankNames = @json($banks->pluck('name')->values());
+        bankNames.forEach(name => bankSelect.add(new Option(name, name)));
         operasionalSectionsContainer.appendChild(section);
         
         // Add event listener for kapal change with Select2
@@ -181,6 +192,12 @@
                  const sec = operasionalSectionsContainer.lastElementChild;
                  const sectionIndex = sec.getAttribute('data-section-index');
                  
+                 const bankSelect = sec.querySelector('[name$="[bank]"]');
+                 if (data.bank && !Array.from(bankSelect.options).some(option => option.value === data.bank)) {
+                     bankSelect.add(new Option(data.bank, data.bank));
+                 }
+                 bankSelect.value = data.bank || '';
+                 sec.querySelector('[name$="[nomor_rekening]"]').value = data.nomor_rekening || '';
                  const kapalSel = sec.querySelector('.kapal-select-operasional');
                   if (kapalSel) {
                       kapalSel.value = data.kapal;

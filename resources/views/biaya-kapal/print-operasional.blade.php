@@ -274,7 +274,7 @@
                             <td class="text-center">{{ $index + 1 }}</td>
                             <td>{{ $detail->kapal ?? '-' }}</td>
                             <td class="text-center">{{ $detail->voyage ?? '-' }}</td>
-                            <td>{{ $detail->catatan ?? '-' }}</td>
+                            <td>{{ $detail->catatan ?? '-' }}<br>Bank: {{ $detail->bank ?? '-' }}<br>No. Rekening: {{ $detail->nomor_rekening ?? '-' }}</td>
                             <td class="text-right">Rp {{ number_format($detail->nominal, 0, ',', '.') }}</td>
                         </tr>
                     @empty
