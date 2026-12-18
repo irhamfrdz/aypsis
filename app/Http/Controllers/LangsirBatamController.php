@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Karyawan;
 use App\Models\LangsirBatam;
 use App\Models\MasterChasisBatam;
+use App\Models\MasterPricelistLangsirBatam;
 use App\Models\MasterPricelistLoloBatam;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -68,7 +69,9 @@ class LangsirBatamController extends Controller
         $tarifLoloBatam = MasterPricelistLoloBatam::aktif()->orderByDesc('id')->get(['size', 'tarif'])
             ->unique('size')->mapWithKeys(fn ($tarif) => [(string) $tarif->size => (int) $tarif->tarif]);
 
-        return view('langsir-batam.index', compact('langsirs', 'search', 'tanggal_dari', 'tanggal_sampai', 'containerSizes', 'tarifLoloBatam'));
+        $tarifLangsirBatam = MasterPricelistLangsirBatam::activeTariffs();
+
+        return view('langsir-batam.index', compact('langsirs', 'search', 'tanggal_dari', 'tanggal_sampai', 'containerSizes', 'tarifLoloBatam', 'tarifLangsirBatam'));
     }
 
     /**
@@ -107,7 +110,11 @@ class LangsirBatamController extends Controller
         $tarifLoloBatam = MasterPricelistLoloBatam::aktif()->orderByDesc('id')->get(['size', 'tarif'])
             ->unique('size')->mapWithKeys(fn ($tarif) => [(string) $tarif->size => (int) $tarif->tarif]);
 
-        return view('langsir-batam.create', compact('no_transaksi', 'supirs', 'all_kontainers', 'locations', 'gudangs', 'chasisBatams', 'operatorLolos', 'tarifLoloBatam'));
+        $tarifLangsirBatam = MasterPricelistLangsirBatam::activeTariffs();
+        $locations = collect($locations)->merge($tarifLangsirBatam->flatMap(fn ($tariff) => [$tariff->dari, $tariff->ke]))
+            ->reject(fn ($location) => $location === '*')->unique()->values();
+
+        return view('langsir-batam.create', compact('no_transaksi', 'supirs', 'all_kontainers', 'locations', 'gudangs', 'chasisBatams', 'operatorLolos', 'tarifLoloBatam', 'tarifLangsirBatam'));
     }
 
     public function getContainerManifestHistory(Request $request)
@@ -161,7 +168,7 @@ class LangsirBatamController extends Controller
             'no_plat' => 'nullable|string',
             ...$this->chasisRules(true),
             'supir' => 'nullable|string',
-            'biaya' => 'required|numeric',
+            'biaya' => 'nullable|numeric|min:0',
             'biaya_lolo' => 'nullable|numeric|min:0',
             'keterangan' => 'nullable|string',
             'status' => 'required|string',
@@ -195,6 +202,7 @@ class LangsirBatamController extends Controller
             }
         }
 
+        $this->fillMissingLangsirBiaya($validated);
         $langsir = LangsirBatam::createWithAutomaticNumber($validated);
         $validated['no_transaksi'] = $langsir->no_transaksi;
 
@@ -247,6 +255,7 @@ class LangsirBatamController extends Controller
 
         $successCount = 0;
         $errors = [];
+        $tarifLangsirBatam = null;
 
         $knownContainerNumbers = collect([
             ...\App\Models\StockKontainer::whereNotNull('nomor_seri_gabungan')->pluck('nomor_seri_gabungan')->all(),
@@ -455,6 +464,15 @@ class LangsirBatamController extends Controller
                     }
                 }
 
+                $biayaLangsir = floatval(str_replace(['Rp', '.', ',', ' '], '', $row['biaya'] ?? 0));
+                if ($biayaLangsir == 0) {
+                    $tarifLangsirBatam ??= MasterPricelistLangsirBatam::activeTariffs();
+                    $biayaLangsir = MasterPricelistLangsirBatam::resolveTariff(
+                        $tarifLangsirBatam, $row['dari'] ?? null, $row['ke'] ?? null,
+                        $row['size'], $row['status'] ?? 'FULL', $obDalamPelabuhan, $row['gudang_tujuan'] ?? null
+                    ) ?? 0;
+                }
+
                 $dataInsert = [
                     'no_surat_jalan' => ! empty($row['no_surat_jalan']) ? trim($row['no_surat_jalan']) : null,
                     'tanggal' => $row['tanggal'],
@@ -469,7 +487,7 @@ class LangsirBatamController extends Controller
                     'sumber_chasis' => $sumberChasis,
                     'chasis_mobil_id' => $chasisMobilId,
                     'no_chasis' => $noChasis,
-                    'biaya' => floatval(str_replace(['Rp', '.', ',', ' '], '', $row['biaya'] ?? 0)),
+                    'biaya' => $biayaLangsir,
                     'keterangan' => $row['keterangan'] ?? null,
                     'status' => strtoupper(trim($row['status'] ?? 'FULL')),
                     'ob_dalam_pelabuhan' => $obDalamPelabuhan,
@@ -587,7 +605,11 @@ class LangsirBatamController extends Controller
         $tarifLoloBatam = MasterPricelistLoloBatam::aktif()->orderByDesc('id')->get(['size', 'tarif'])
             ->unique('size')->mapWithKeys(fn ($tarif) => [(string) $tarif->size => (int) $tarif->tarif]);
 
-        return view('langsir-batam.edit', compact('langsir', 'supirs', 'all_kontainers', 'locations', 'chasisBatams', 'operatorLolos', 'tarifLoloBatam'));
+        $tarifLangsirBatam = MasterPricelistLangsirBatam::activeTariffs();
+        $locations = collect($locations)->merge($tarifLangsirBatam->flatMap(fn ($tariff) => [$tariff->dari, $tariff->ke]))
+            ->reject(fn ($location) => $location === '*')->unique()->values();
+
+        return view('langsir-batam.edit', compact('langsir', 'supirs', 'all_kontainers', 'locations', 'chasisBatams', 'operatorLolos', 'tarifLoloBatam', 'tarifLangsirBatam'));
     }
 
     /**
@@ -615,7 +637,7 @@ class LangsirBatamController extends Controller
             'no_plat' => 'nullable|string',
             ...$this->chasisRules(false),
             'supir' => 'nullable|string',
-            'biaya' => 'required|numeric',
+            'biaya' => 'nullable|numeric|min:0',
             'biaya_lolo' => 'nullable|numeric|min:0',
             'keterangan' => 'nullable|string',
             'status' => 'required|string',
@@ -647,6 +669,7 @@ class LangsirBatamController extends Controller
             }
         }
 
+        $this->fillMissingLangsirBiaya($validated);
         $langsir->update($validated);
 
         // Update HistoryKontainer
@@ -714,6 +737,21 @@ class LangsirBatamController extends Controller
         }
 
         return redirect()->route('langsir-batam.index')->with('success', count($request->ids).' Data Langsir Batam berhasil dihapus.');
+    }
+
+    private function fillMissingLangsirBiaya(array &$validated): void
+    {
+        if (isset($validated['biaya'])) {
+            return;
+        }
+
+        $validated['biaya'] = MasterPricelistLangsirBatam::resolveTariff(
+            MasterPricelistLangsirBatam::activeTariffs(), $validated['dari'] ?? null, $validated['ke'] ?? null,
+            $validated['size'], $validated['status'], $validated['ob_dalam_pelabuhan']
+        );
+        if ($validated['biaya'] === null) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['biaya' => 'Tarif Langsir tidak tersedia. Isi biaya secara manual.']);
+        }
     }
 
     private function loloOperatorRules(Request $request): array

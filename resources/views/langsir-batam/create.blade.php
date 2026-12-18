@@ -281,6 +281,7 @@
 @endsection
 
 @push('scripts')
+@include('langsir-batam.partials.pricelist-script')
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const loloRadios = document.querySelectorAll('input[name="menggunakan_lolo"]');
@@ -586,59 +587,20 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Automatic Fee Calculation
+    // Automatic fee from the active master pricelist; unmatched routes remain manual.
+    let lastAutomaticTariff = null;
     function autoCalculateBiaya() {
-        const obCheckbox = document.getElementById('ob_dalam_pelabuhan');
-        if (obCheckbox && obCheckbox.checked) {
-            if (biayaDisplay && biayaHidden) {
-                biayaHidden.value = 20000;
-                biayaDisplay.value = formatRupiah('20000');
-            }
-            return;
+        const isOb = document.getElementById('ob_dalam_pelabuhan')?.checked || false;
+        const price = resolveLangsirTariff(dariSearch?.value, keSearch?.value, sizeSelect?.value, document.getElementById('status_select')?.value, isOb);
+        if (!biayaDisplay || !biayaHidden) return;
+        if (price !== null) {
+            biayaHidden.value = price;
+            biayaDisplay.value = formatRupiah(String(price));
+        } else if (lastAutomaticTariff !== null && Number(biayaHidden.value) === lastAutomaticTariff) {
+            biayaHidden.value = '';
+            biayaDisplay.value = '';
         }
-
-        const dariVal = (dariSearch?.value || '').trim().toUpperCase();
-        const keVal = (keSearch?.value || '').trim().toUpperCase();
-        const sizeVal = sizeSelect?.value || '';
-        const statusSelect = document.getElementById('status_select');
-        const statusVal = statusSelect?.value || '';
-
-        // Check if route is SRIMAS -> PELABUHAN or PELABUHAN -> SRIMAS
-        const isSrimasPelabuhan = (dariVal === 'SRIMAS' && keVal === 'PELABUHAN') || (dariVal === 'PELABUHAN' && keVal === 'SRIMAS');
-        // Check if route is TPK/RTG -> SRIMAS or SRIMAS -> TPK/RTG
-        const isTpkSrimas = (dariVal === 'TPK/RTG' && keVal === 'SRIMAS') || (dariVal === 'SRIMAS' && keVal === 'TPK/RTG');
-
-        if (isSrimasPelabuhan) {
-            let price = 0;
-            if (sizeVal === '20FT') {
-                price = statusVal === 'FULL' ? 40000 : 35000;
-            } else if (sizeVal === '40FT') {
-                price = statusVal === 'FULL' ? 50000 : 45000;
-            }
-
-            if (price > 0) {
-                if (biayaDisplay && biayaHidden) {
-                    biayaHidden.value = price;
-                    biayaDisplay.value = formatRupiah(price.toString());
-                }
-            }
-        } else if (isTpkSrimas) {
-            let price = 0;
-            if (statusVal === 'FULL') {
-                if (sizeVal === '20FT') {
-                    price = 50000;
-                } else if (sizeVal === '40FT') {
-                    price = 60000;
-                }
-            }
-
-            if (price > 0) {
-                if (biayaDisplay && biayaHidden) {
-                    biayaHidden.value = price;
-                    biayaDisplay.value = formatRupiah(price.toString());
-                }
-            }
-        }
+        lastAutomaticTariff = price;
     }
 
     if (sizeSelect) {
@@ -653,7 +615,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const obCheckbox = document.getElementById('ob_dalam_pelabuhan');
     const ruteRow = document.getElementById('rute_grid_container');
 
-    function handleObChange() {
+    function handleObChange(initial = false) {
         const isOb = obCheckbox?.checked;
         if (isOb) {
             if (ruteRow) ruteRow.classList.add('hidden');
@@ -665,21 +627,17 @@ document.addEventListener('DOMContentLoaded', function() {
                 keSearch.removeAttribute('required');
                 keSearch.value = '';
             }
-            if (biayaDisplay && biayaHidden) {
-                biayaHidden.value = 20000;
-                biayaDisplay.value = formatRupiah('20000');
-            }
         } else {
             if (ruteRow) ruteRow.classList.remove('hidden');
             if (dariSearch) dariSearch.setAttribute('required', 'required');
             if (keSearch) keSearch.setAttribute('required', 'required');
-            autoCalculateBiaya();
         }
+        if (initial !== true || !biayaDisplay?.value) autoCalculateBiaya();
     }
 
     if (obCheckbox) {
         obCheckbox.addEventListener('change', handleObChange);
-        handleObChange();
+        handleObChange(true);
     }
 });
 </script>

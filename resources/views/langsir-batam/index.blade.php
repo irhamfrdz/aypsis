@@ -13,6 +13,9 @@
                         <h1 class="text-2xl font-bold text-gray-900">Langsir Kontainer Batam</h1>
                         <p class="text-gray-600 mt-1">Kelola data langsir kontainer di wilayah Batam</p>
                     </div>
+                    @can('master-pricelist-langsir-batam-view')
+                    <a href="{{ route('master.pricelist-langsir-batam.index') }}" class="inline-flex items-center px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-lg">Master Pricelist Langsir</a>
+                    @endcan
                     @can('langsir-batam-create')
                     <div class="flex gap-2">
                         <button onclick="buatLangsirMassal()" 
@@ -468,6 +471,7 @@
 @endsection
 
 @push('scripts')
+@include('langsir-batam.partials.pricelist-script')
 <script>
 function confirmDelete(id, identifier) {
     document.getElementById('deleteItemName').textContent = identifier;
@@ -543,34 +547,7 @@ const containerSizesMap = @json($containerSizes ?? []);
 const bulkLoloTariffs = @json($tarifLoloBatam ?? []);
 
 function calculateLangsirBiaya(dari, ke, size, status, obDalamPelabuhan, gudangTujuan) {
-    if (obDalamPelabuhan && obDalamPelabuhan.trim().toUpperCase() === 'YA') {
-        return 20000;
-    }
-
-    const dariVal = (dari || '').trim().toUpperCase();
-    const keVal = (ke || '').trim().toUpperCase();
-    const sizeVal = (size || '').trim().toUpperCase();
-    const statusVal = (status || '').trim().toUpperCase();
-    const gudangTujuanVal = (gudangTujuan || '').trim().toUpperCase();
-
-    const isSrimasPelabuhan = (dariVal === 'SRIMAS' && keVal === 'PELABUHAN') || (dariVal === 'PELABUHAN' && keVal === 'SRIMAS');
-    const isRtgRoute = dariVal === 'TPK/RTG' || keVal === 'TPK/RTG' || gudangTujuanVal === 'TPK/RTG';
-
-    let price = 0;
-    if (isRtgRoute && statusVal === 'FULL') {
-        if (sizeVal === '20FT' || sizeVal === '20') {
-            price = 50000;
-        } else if (sizeVal === '40FT' || sizeVal === '40') {
-            price = 60000;
-        }
-    } else if (isSrimasPelabuhan) {
-        if (sizeVal === '20FT' || sizeVal === '20') {
-            price = statusVal === 'FULL' ? 40000 : 35000;
-        } else if (sizeVal === '40FT' || sizeVal === '40') {
-            price = statusVal === 'FULL' ? 50000 : 45000;
-        }
-    }
-    return price;
+    return resolveLangsirTariff(dari, ke, size, status, String(obDalamPelabuhan).trim().toUpperCase() === 'YA', gudangTujuan) ?? 0;
 }
 
 function parseBulkData() {

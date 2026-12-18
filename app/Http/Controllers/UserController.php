@@ -773,6 +773,7 @@ class UserController extends Controller
                 'tagihan-service-kendaraan-batam' => 'tagihan-service-kendaraan-batam',
                 'pranota-tagihan-lain-lain-batam' => 'pranota-tagihan-lain-lain-batam',
                 'master-pricelist-lolo-batam' => 'master-pricelist-lolo-batam',
+                'master-pricelist-langsir-batam' => 'master-pricelist-langsir-batam',
                 'order-management' => 'order', // Map order-management to order for permission names
                 'pembayaran-aktivitas-lain' => 'pembayaran-aktivitas-lain',
                 'pembayaran-ob' => 'pembayaran-ob',
@@ -1386,6 +1387,10 @@ class UserController extends Controller
                             // For master-pricelist-freight-view, extract the action
                             $action = str_replace('pricelist-freight-', '', $action);
                             $module = 'master-pricelist-freight';
+                        }
+                        elseif (strpos($action, 'pricelist-langsir-batam-') === 0) {
+                            $action = str_replace('pricelist-langsir-batam-', '', $action);
+                            $module = 'master-pricelist-langsir-batam';
                         }
                         // Special handling for master-pricelist-lolo-batam permissions
                         elseif (strpos($action, 'pricelist-lolo-batam-') === 0) {
@@ -3199,6 +3204,14 @@ class UserController extends Controller
                         }
                     }
 
+                    if ($module === 'master-pricelist-langsir-batam' && in_array($action, ['view', 'create', 'update', 'delete'])) {
+                        $directPermission = Permission::where('name', $module.'-'.$action)->first();
+                        if ($directPermission) {
+                            $permissionIds[] = $directPermission->id;
+                            $found = true;
+                        }
+                    }
+
                     // DIRECT FIX: Handle master-pricelist-lolo-batam permissions explicitly
                     if ($module === 'master-pricelist-lolo-batam' && in_array($action, ['view', 'create', 'update', 'delete'])) {
                         $actionMap = [
@@ -4720,6 +4733,14 @@ class UserController extends Controller
                                 $permissionIds[] = $directPermission->id;
                                 $found = true;
                             }
+                        }
+                    }
+
+                    if ($module === 'master-pricelist-langsir-batam' && in_array($action, ['view', 'create', 'update', 'delete'])) {
+                        $directPermission = Permission::where('name', $module.'-'.$action)->first();
+                        if ($directPermission) {
+                            $permissionIds[] = $directPermission->id;
+                            $found = true;
                         }
                     }
 

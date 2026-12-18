@@ -1660,6 +1660,23 @@
                                 <td class="empty-cell"></td>
                             </tr>
 
+                            {{-- Pricelist Langsir Batam --}}
+                            <tr class="submodule-row" data-parent="master-tarif">
+                                <td class="submodule">
+                                    <div class="flex items-center">
+                                        <span class="text-sm mr-2">└─</span>
+                                        <span>Pricelist Langsir Batam</span>
+                                    </div>
+                                </td>
+                                <td><input type="checkbox" name="permissions[master-pricelist-langsir-batam][view]" value="1" class="permission-checkbox" @checked($userMatrixPermissions['master-pricelist-langsir-batam']['view'] ?? false)></td>
+                                <td><input type="checkbox" name="permissions[master-pricelist-langsir-batam][create]" value="1" class="permission-checkbox" @checked($userMatrixPermissions['master-pricelist-langsir-batam']['create'] ?? false)></td>
+                                <td><input type="checkbox" name="permissions[master-pricelist-langsir-batam][update]" value="1" class="permission-checkbox" @checked($userMatrixPermissions['master-pricelist-langsir-batam']['update'] ?? false)></td>
+                                <td><input type="checkbox" name="permissions[master-pricelist-langsir-batam][delete]" value="1" class="permission-checkbox" @checked($userMatrixPermissions['master-pricelist-langsir-batam']['delete'] ?? false)></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                            </tr>
+
                             {{-- Pricelist Biaya Storage --}}
                             <tr class="submodule-row" data-parent="master-tarif">
                                 <td class="submodule">

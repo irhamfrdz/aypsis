@@ -2203,6 +2203,15 @@ Route::middleware([
             ->name('pricelist-lolo.destroy')
             ->middleware('can:master-pricelist-lolo-delete');
 
+        // Master Pricelist Langsir Batam
+        Route::resource('pricelist-langsir-batam', \App\Http\Controllers\MasterPricelistLangsirBatamController::class)
+            ->except('show')
+            ->parameters(['pricelist-langsir-batam' => 'pricelistLangsirBatam'])
+            ->middlewareFor('index', 'can:master-pricelist-langsir-batam-view')
+            ->middlewareFor(['create', 'store'], 'can:master-pricelist-langsir-batam-create')
+            ->middlewareFor(['edit', 'update'], 'can:master-pricelist-langsir-batam-update')
+            ->middlewareFor('destroy', 'can:master-pricelist-langsir-batam-delete');
+
         // Master Pricelist LOLO Batam
         Route::get('pricelist-lolo-batam', [\App\Http\Controllers\MasterPricelistLoloBatamController::class, 'index'])
             ->name('pricelist-lolo-batam.index')

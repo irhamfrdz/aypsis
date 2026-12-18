@@ -21,6 +21,7 @@ return [
     ['label' => 'Pricelist Tanto', 'route' => 'master.pricelist-tanto.index', 'permission' => 'master-pricelist-tanto-view'],
     ['label' => 'Pricelist Biaya LOLO', 'route' => 'master.pricelist-lolo.index', 'permission' => 'master-pricelist-lolo-view'],
     ['label' => 'Pricelist LOLO Batam', 'route' => 'master.pricelist-lolo-batam.index', 'permission' => 'master-pricelist-lolo-batam-view', 'admin' => true],
+    ['label' => 'Pricelist Langsir Batam', 'route' => 'master.pricelist-langsir-batam.index', 'permission' => 'master-pricelist-langsir-batam-view'],
     ['label' => 'Pricelist Biaya Storage', 'route' => 'master-pricelist-biaya-storage.index', 'permission' => 'master-pricelist-biaya-storage-view'],
     ['label' => 'Pricelist Biaya Storage Pelindo', 'route' => 'master-pricelist-biaya-storage-pelindo.index', 'permission' => 'master-pricelist-biaya-storage-pelindo-view'],
     ['label' => 'Pricelist Kanisir Ban', 'route' => 'master.pricelist-kanisir-ban.index', 'permission' => 'master-pricelist-kanisir-ban-view'],

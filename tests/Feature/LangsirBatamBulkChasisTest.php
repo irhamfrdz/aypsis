@@ -144,6 +144,25 @@ class LangsirBatamBulkChasisTest extends TestCase
         $this->assertDatabaseCount('langsir_batams', 0);
     }
 
+    public function test_bulk_missing_cost_uses_master_pricelist_and_manual_cost_is_preserved(): void
+    {
+        Schema::create('permissions', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->unique();
+            $table->string('description');
+            $table->timestamps();
+        });
+        (require database_path('migrations/2026_12_17_190000_create_master_pricelist_langsir_batams_table.php'))->up();
+        DB::table('master_pricelist_langsir_batams')->where('dari', 'PELABUHAN')->where('ke', 'SRIMAS')->where('size', '20FT')->where('status_kontainer', 'FULL')->update(['tarif' => 52500]);
+
+        $automatic = array_replace($this->row('CONT-AUTO', 'PB', 'PB-01'), ['biaya' => '']);
+        $manual = array_replace($this->row('CONT-MANUAL', 'PB', 'PB-02'), ['biaya' => '65000']);
+        $response = $this->storeRows([$automatic, $manual]);
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+        $this->assertDatabaseHas('langsir_batams', ['no_kontainer' => 'CONT-AUTO', 'biaya' => 52500]);
+        $this->assertDatabaseHas('langsir_batams', ['no_kontainer' => 'CONT-MANUAL', 'biaya' => 65000]);
+    }
+
     private function row(string $container, string $source, string $number): array
     {
         DB::table('kontainers')->updateOrInsert(['nomor_seri_gabungan' => $container]);
