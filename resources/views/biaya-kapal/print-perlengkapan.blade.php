@@ -170,7 +170,10 @@
                     <td>{{ $item->nama_kapal ?? '-' }}</td>
                     <td>{{ $item->no_voyage ?? '-' }}</td>
                     <td>{{ $item->tanggal?->format('d/m/Y') ?? '-' }}</td>
-                    <td>{{ $item->keterangan ?? '-' }}</td>
+                    <td>{{ $item->keterangan ?? '-' }}
+                        <br>Bank: {{ $item->bank ?? '-' }}
+                        <br>No. Rekening: {{ $item->nomor_rekening ?? '-' }}
+                    </td>
                     <td class="right">Rp {{ number_format($item->jumlah_biaya, 0, ',', '.') }}</td>
                 </tr>
                 @empty

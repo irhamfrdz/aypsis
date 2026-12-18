@@ -1525,6 +1525,8 @@ class BiayaKapalController extends Controller
             'perlengkapan_sections.*.nama_kapal' => 'nullable|string|max:255',
             'perlengkapan_sections.*.no_voyage' => 'nullable|string|max:255',
             'perlengkapan_sections.*.tanggal' => 'nullable|date',
+            'perlengkapan_sections.*.bank' => 'nullable|string|max:255',
+            'perlengkapan_sections.*.nomor_rekening' => 'nullable|string|max:255',
             'perlengkapan_sections.*.keterangan' => 'nullable|string',
             'perlengkapan_sections.*.jumlah_biaya' => 'nullable|numeric|min:0',
 
@@ -3429,6 +3431,8 @@ class BiayaKapalController extends Controller
                         'nama_kapal' => $section['nama_kapal'] ?? null,
                         'no_voyage' => $section['no_voyage'] ?? null,
                         'tanggal' => $section['tanggal'] ?? null,
+                        'bank' => $section['bank'] ?? null,
+                        'nomor_rekening' => $section['nomor_rekening'] ?? null,
                         'keterangan' => $section['keterangan'] ?? null,
                         'jumlah_biaya' => $jumlah,
                     ]);
@@ -5098,6 +5102,8 @@ class BiayaKapalController extends Controller
             'perlengkapan_sections.*.nama_kapal' => 'nullable|string|max:255',
             'perlengkapan_sections.*.no_voyage' => 'nullable|string|max:255',
             'perlengkapan_sections.*.tanggal' => 'nullable|date',
+            'perlengkapan_sections.*.bank' => 'nullable|string|max:255',
+            'perlengkapan_sections.*.nomor_rekening' => 'nullable|string|max:255',
             'perlengkapan_sections.*.keterangan' => 'nullable|string',
             'perlengkapan_sections.*.jumlah_biaya' => 'nullable|numeric|min:0',
 
@@ -6506,6 +6512,8 @@ class BiayaKapalController extends Controller
                             'nama_kapal' => $section['nama_kapal'] ?? null,
                             'no_voyage' => $section['no_voyage'] ?? null,
                             'tanggal' => $section['tanggal'] ?? null,
+                            'bank' => $section['bank'] ?? null,
+                            'nomor_rekening' => $section['nomor_rekening'] ?? null,
                             'keterangan' => $section['keterangan'] ?? null,
                             'jumlah_biaya' => $jumlah,
                         ]);

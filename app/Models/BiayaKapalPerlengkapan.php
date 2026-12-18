@@ -13,6 +13,8 @@ class BiayaKapalPerlengkapan extends Model
         'nama_kapal',
         'no_voyage',
         'tanggal',
+        'bank',
+        'nomor_rekening',
         'keterangan',
         'jumlah_biaya',
     ];

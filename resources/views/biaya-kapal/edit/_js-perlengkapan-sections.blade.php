@@ -65,6 +65,14 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal</label>
                     <input type="date" name="perlengkapan_sections[${idx}][tanggal]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
                 </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Bank</label>
+                    <input type="text" maxlength="255" name="perlengkapan_sections[${idx}][bank]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Rekening</label>
+                    <input type="text" maxlength="255" name="perlengkapan_sections[${idx}][nomor_rekening]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                </div>
                 <div class="md:col-span-2">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Keterangan</label>
                     <textarea name="perlengkapan_sections[${idx}][keterangan]"
@@ -212,7 +220,7 @@
     }
 
     // SPECIAL FUNCTION FOR EDIT MODE
-    window.addPerlengkapanSectionWithValue = function(id, namaKapal, noVoyage, keterangan, jumlahBiaya, tanggal = '') {
+    window.addPerlengkapanSectionWithValue = function(id, namaKapal, noVoyage, keterangan, jumlahBiaya, tanggal = '', bank = '', nomorRekening = '') {
         perlengkapanSectionCounter++;
         const idx = perlengkapanSectionCounter;
 
@@ -262,6 +270,14 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal</label>
                     <input type="date" name="perlengkapan_sections[${idx}][tanggal]" value="${tanggal || ''}" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
                 </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Bank</label>
+                    <input type="text" maxlength="255" name="perlengkapan_sections[${idx}][bank]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Rekening</label>
+                    <input type="text" maxlength="255" name="perlengkapan_sections[${idx}][nomor_rekening]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                </div>
                 <div class="md:col-span-2">
                     <label class="block text-sm font-medium text-gray-700 mb-1">Keterangan</label>
                     <textarea name="perlengkapan_sections[${idx}][keterangan]"
@@ -294,6 +310,9 @@
 
         perlengkapanSectionsContainer.appendChild(section);
         
+        section.querySelector('[name$="[bank]"]').value = bank || '';
+        section.querySelector('[name$="[nomor_rekening]"]').value = nomorRekening || '';
+
         // Format initial price
         const priceInput = section.querySelector('.perlengkapan-jumlah-input');
         if (priceInput) formatPerlengkapanBiaya(priceInput);
@@ -320,7 +339,9 @@
                 p.no_voyage,
                 p.keterangan,
                 parseInt(p.jumlah_biaya || 0),
-                p.tanggal || ''
+                p.tanggal || '',
+                p.bank || '',
+                p.nomor_rekening || ''
             );
         });
     };
