@@ -492,6 +492,21 @@ class KasTruckController extends Controller
                 }
             }
 
+            // CAT stores all selected accounts in detail rows; the header holds only the first account.
+            $rincianAkunCatMap = [];
+            if (! empty($referensiList) && Schema::hasTable('pembayaran_pranota_cat_akun_items')) {
+                $payments = \App\Models\PembayaranPranotaCat::with('akunItems.akunCoa')
+                    ->whereIn('nomor_pembayaran', $referensiList)->get();
+                foreach ($payments as $payment) {
+                    $rincianAkunCatMap[$payment->nomor_pembayaran] = $payment->akunItems->map(fn ($item) => [
+                        'nama_akun' => $item->akunCoa?->nama_akun ?? '-',
+                        'nomor_akun' => $item->akunCoa?->nomor_akun,
+                        'nominal' => (float) $item->nominal,
+                        'memo' => $item->memo,
+                    ])->all();
+                }
+            }
+
             // -------------------------------------------------------
             // Attach nomor_accurate dan Sortir
             // -------------------------------------------------------
@@ -503,7 +518,9 @@ class KasTruckController extends Controller
                 $t->nomor_accurate = $t->getRawOriginal('nomor_accurate') ?? $nomorAccurateMap[$t->nomor_referensi] ?? null;
                 $akun = $akunPembayaranMap[$t->nomor_referensi] ?? null;
                 $t->akun_pembayaran = $namaAkunMap[$akun] ?? $akun;
-                if ($t->akun_coa_id && $akunModels->has($t->akun_coa_id)) {
+                if (! empty($rincianAkunCatMap[$t->nomor_referensi])) {
+                    $t->rincian_akun_pembayaran = $rincianAkunCatMap[$t->nomor_referensi];
+                } elseif ($t->akun_coa_id && $akunModels->has($t->akun_coa_id)) {
                     $account = $akunModels->get($t->akun_coa_id);
                     $t->akun_pembayaran = $account->nama_akun;
                     $t->rincian_akun_pembayaran = [[
