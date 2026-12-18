@@ -3,13 +3,18 @@
     <div class="relative mx-auto my-4 flex max-w-5xl flex-col rounded-xl bg-white shadow-xl" style="max-height: calc(100vh - 32px); width: calc(100% - 32px)">
         <div class="flex shrink-0 items-center justify-between border-b border-gray-200 p-5">
             <div>
-                <h3 id="add-pranota-employees-title" class="text-lg font-bold text-gray-900">Tambah Karyawan ke Pranota</h3>
+                <h3 id="add-pranota-employees-title" class="text-lg font-bold text-gray-900">Tambah Karyawan / Hari Lembur</h3>
                 <p id="add-pranota-employees-period" class="mt-1 text-sm text-gray-500"></p>
             </div>
             <button type="button" onclick="closeTambahKaryawanPranota()" class="p-2 text-gray-500 hover:text-gray-800" aria-label="Tutup pilihan karyawan">✕</button>
         </div>
         <div class="flex-1 overflow-y-auto p-5" style="min-height: 0">
-            <p class="mb-4 text-sm text-gray-600">Pilih rentang tanggal dan tampilkan lembur, lalu pilih karyawan yang akan ditambahkan. Hanya tanggal yang belum masuk pranota lain yang dihitung.</p>
+            <label for="add-pranota-mode" class="mb-1 block text-sm font-medium text-gray-700">Jenis penambahan</label>
+            <select id="add-pranota-mode" class="mb-4 w-full rounded-lg border-gray-300 text-sm">
+                <option value="new">Tambah karyawan baru</option>
+                <option value="existing">Tambah hari lembur karyawan yang sudah ada</option>
+            </select>
+            <p class="mb-4 text-sm text-gray-600">Pilih rentang tanggal hari yang ingin ditambahkan, klik Tampilkan Lembur, lalu pilih karyawan. Hanya hari yang belum masuk pranota mana pun yang ditambahkan. Nilai adjustment dan catatan lama tetap tersimpan.</p>
             <div class="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
                 <div class="flex-1">
                     <label for="add-pranota-start-date" class="mb-1 block text-sm font-medium text-gray-700">Tanggal Dari</label>
@@ -48,6 +53,7 @@
     const startDate = document.getElementById('add-pranota-start-date');
     const endDate = document.getElementById('add-pranota-end-date');
     const applyRange = document.getElementById('add-pranota-apply-range');
+    const mode = document.getElementById('add-pranota-mode');
     const rangeInfo = document.getElementById('add-pranota-range-info');
     const candidatesUrl = @json(route('pranota-lembur-karyawan.employee-candidates', ['id' => '__PRANOTA__']));
     const addUrl = @json(route('pranota-lembur-karyawan.add-employees', ['id' => '__PRANOTA__']));
@@ -147,6 +153,7 @@
         message.textContent = 'Menghitung lembur karyawan...';
         try {
             const url = new URL(candidatesUrl.replace('__PRANOTA__', pranotaId), window.location.origin);
+            url.searchParams.set('existing_only', mode.value === 'existing' ? '1' : '0');
             if (useDates) {
                 url.searchParams.set('start_date', startDate.value);
                 url.searchParams.set('end_date', endDate.value);
@@ -161,7 +168,7 @@
             rangeInfo.textContent = result.periode_berubah
                 ? `Setelah penambahan, periode pranota menjadi ${result.periode_setelah_penambahan}. Data karyawan lama tetap mengikuti rentang semula.`
                 : `Periode pranota: ${dateLabel(result.periode_mulai)} – ${dateLabel(result.periode_selesai)}.`;
-            activeRange = {start_date: result.start_date, end_date: result.end_date};
+            activeRange = {start_date: result.start_date, end_date: result.end_date, existing_only: mode.value === 'existing'};
             document.getElementById('add-pranota-employees-period').textContent = `${result.nomor_pranota} · ${result.periode}`;
             render();
             totals();
@@ -176,6 +183,7 @@
         previousFocus = document.activeElement;
         pranotaId = id;
         search.value = '';
+        mode.value = 'new';
         [startDate, endDate].forEach(input => { input.value = ''; input.min = ''; input.max = ''; });
         document.getElementById('add-pranota-employees-period').textContent = '';
         modal.classList.remove('hidden');
@@ -199,6 +207,7 @@
         loadCandidates(true);
     });
     search.addEventListener('input', render);
+    mode.addEventListener('change', () => loadCandidates(Boolean(startDate.value && endDate.value)));
     document.addEventListener('keydown', event => {
         if (modal.classList.contains('hidden')) return;
         if (event.key === 'Escape' && !modal.classList.contains('hidden')) window.closeTambahKaryawanPranota();
@@ -214,6 +223,7 @@
         busy = true;
         totals();
         search.disabled = true;
+        mode.disabled = true;
         startDate.disabled = endDate.disabled = applyRange.disabled = true;
         list.querySelectorAll('input').forEach(input => input.disabled = true);
         message.textContent = 'Menambahkan karyawan dan memperbarui total pranota...';
@@ -230,6 +240,7 @@
             message.textContent = error.message;
             busy = false;
             search.disabled = false;
+            mode.disabled = false;
             startDate.disabled = endDate.disabled = applyRange.disabled = false;
             list.querySelectorAll('input').forEach(input => input.disabled = false);
             totals();

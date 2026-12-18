@@ -130,6 +130,49 @@ class PranotaLemburAddEmployeesTest extends TestCase
         Gate::define('payroll-view', fn () => true);
     }
 
+    public function test_existing_employee_days_are_merged_once_preserving_adjustment_and_puml_totals(): void
+    {
+        DB::table('pranota_lembur_karyawans')->where('karyawan_id', 2)->update([
+            'jam_lembur' => '3 Jam', 'adjustment' => 2500, 'total_akhir' => 12500, 'catatan' => 'Tetap disimpan',
+        ]);
+        DB::table('pranota_pumls')->insert(['id' => 1, 'status' => 'draft', 'total_lembur' => 22500, 'total_uang_makan' => 100000, 'grand_total' => 122500]);
+        DB::table('pranota_lembur_karyawan_headers')->where('id', 2)->update(['pranota_puml_id' => 1]);
+        $range = ['existing_only' => true, 'start_date' => '2026-10-19', 'end_date' => '2026-10-20'];
+        $this->getJson(route('pranota-lembur-karyawan.employee-candidates', 2).'?'.http_build_query($range))
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.karyawan_id', 2)
+            ->assertJsonPath('data.0.tanggal_lembur', ['2026-10-20']);
+        $url = route('pranota-lembur-karyawan.add-employees', 2);
+        $payload = array_merge($range, ['karyawan_ids' => [2], 'nominal_awal' => 999999]);
+        $this->postJson($url, $payload)->assertOk();
+        $detail = PranotaLemburKaryawanHeader::findOrFail(2)->karyawans()->where('karyawan_id', 2)->firstOrFail();
+        $this->assertSame(['2026-10-19', '2026-10-20'], $detail->tanggal_lembur);
+        $this->assertSame('6 Jam', $detail->jam_lembur);
+        $this->assertEquals(25000, $detail->nominal_awal);
+        $this->assertEquals(2500, $detail->adjustment);
+        $this->assertEquals(27500, $detail->total_akhir);
+        $this->assertSame('Tetap disimpan', $detail->catatan);
+        $this->assertDatabaseHas('pranota_pumls', ['id' => 1, 'total_lembur' => 37500, 'grand_total' => 137500]);
+        $this->postJson($url, $payload)->assertUnprocessable();
+        $this->assertSame(2, DB::table('pranota_lembur_karyawans')->where('pranota_lembur_karyawan_header_id', 2)->count());
+        foreach (['approved', 'paid'] as $status) {
+            DB::table('pranota_pumls')->where('id', 1)->update(['status' => $status]);
+            $this->postJson($url, $payload)->assertForbidden();
+        }
+    }
+
+    public function test_existing_employee_cannot_add_days_reserved_by_another_pranota(): void
+    {
+        DB::table('pranota_lembur_karyawans')->insert([
+            'pranota_lembur_karyawan_header_id' => 3, 'karyawan_id' => 2,
+            'tanggal_lembur' => '["2026-10-20"]', 'nominal_awal' => 15000, 'total_akhir' => 15000,
+        ]);
+        $this->getJson(route('pranota-lembur-karyawan.employee-candidates', 2).'?existing_only=1')
+            ->assertOk()->assertJsonCount(0, 'data');
+        $this->postJson(route('pranota-lembur-karyawan.add-employees', 2), ['existing_only' => true, 'karyawan_ids' => [2]])
+            ->assertUnprocessable();
+    }
+
     public function test_candidates_only_include_new_employees_and_unbilled_dates(): void
     {
         $this->getJson(route('pranota-lembur-karyawan.employee-candidates', 1))

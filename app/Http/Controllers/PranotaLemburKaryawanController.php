@@ -22,7 +22,7 @@ class PranotaLemburKaryawanController extends Controller
             'periode_selesai' => $periodEnd->toDateString(),
             'periode_setelah_penambahan' => $periodStart->min($start)->format('d/m/Y').' – '.$periodEnd->max($end)->format('d/m/Y'),
             'periode_berubah' => $start->lt($periodStart) || $end->gt($periodEnd),
-            'data' => $service->candidates($pranota, null, $start, $end),
+            'data' => $service->candidates($pranota, null, $start, $end, $request->boolean('existing_only')),
         ]);
     }
 
@@ -41,7 +41,7 @@ class PranotaLemburKaryawanController extends Controller
             [$start, $end] = $this->employeeSelectionPeriod($request, $pranota, $service);
             // Serialize additions of the same employee even across different pranotas.
             \App\Models\Karyawan::whereIn('id', $validated['karyawan_ids'])->orderBy('id')->lockForUpdate()->get();
-            $candidates = $service->candidates($pranota, $validated['karyawan_ids'], $start, $end);
+            $candidates = $service->candidates($pranota, $validated['karyawan_ids'], $start, $end, $request->boolean('existing_only'));
             if ($candidates->count() !== count($validated['karyawan_ids'])) {
                 throw \Illuminate\Validation\ValidationException::withMessages([
                     'karyawan_ids' => 'Pilihan tidak lagi tersedia. Karyawan sudah masuk pranota atau tidak memiliki lembur yang belum dipranotakan pada periode ini. Muat ulang pilihan karyawan.',
@@ -54,6 +54,31 @@ class PranotaLemburKaryawanController extends Controller
                 $pranota->karyawans()->whereNull('periode_selesai')->update(['periode_selesai' => $periodEnd]);
             }
             foreach ($candidates as $employee) {
+                if ($request->boolean('existing_only')) {
+                    $detail = $pranota->karyawans()->where('karyawan_id', $employee['karyawan_id'])->firstOrFail();
+                    $dates = $detail->tanggal_lembur;
+                    // Legacy rows reserve their original period when explicit dates are missing.
+                    if (! is_array($dates) || empty($dates)) {
+                        $dates = [];
+                        $legacyEnd = $detail->periode_selesai ?? $periodEnd;
+                        for ($day = ($detail->periode_mulai ?? $periodStart)->copy(); $day->lte($legacyEnd); $day->addDay()) {
+                            $dates[] = $day->toDateString();
+                        }
+                    }
+                    $dates = array_values(array_unique(array_merge($dates, $employee['tanggal_lembur'])));
+                    sort($dates);
+                    $amount = (float) $detail->nominal_awal + $employee['nominal_awal'];
+                    $detail->update([
+                        'periode_mulai' => ($detail->periode_mulai ?? $periodStart)->copy()->min($start),
+                        'periode_selesai' => ($detail->periode_selesai ?? $periodEnd)->copy()->max($end),
+                        'tanggal_lembur' => $dates,
+                        'jam_lembur' => ((float) $detail->jam_lembur + $employee['total_jam']).' Jam',
+                        'nominal_awal' => $amount,
+                        'total_akhir' => $amount + (float) $detail->adjustment,
+                    ]);
+
+                    continue;
+                }
                 $pranota->karyawans()->create([
                     'karyawan_id' => $employee['karyawan_id'],
                     'periode_mulai' => $start,
@@ -81,10 +106,13 @@ class PranotaLemburKaryawanController extends Controller
 
             return $candidates->count();
         });
-        $request->session()->flash('success', $count.' karyawan berhasil ditambahkan ke pranota lembur.');
+        $message = $request->boolean('existing_only')
+            ? 'Hari lembur untuk '.$count.' karyawan berhasil ditambahkan ke pranota.'
+            : $count.' karyawan berhasil ditambahkan ke pranota lembur.';
+        $request->session()->flash('success', $message);
         $request->session()->flash('open_riwayat', true);
 
-        return response()->json(['message' => $count.' karyawan berhasil ditambahkan ke pranota lembur.']);
+        return response()->json(['message' => $message]);
     }
 
     private function employeeSelectionPeriod(Request $request, \App\Models\PranotaLemburKaryawanHeader $pranota, \App\Services\PranotaLemburEmployeeService $service): array

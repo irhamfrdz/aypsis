@@ -750,7 +750,7 @@
                                                     $isPumlLocked = $item->pranota_puml_id && in_array(optional($item->pranotaPuml)->status, ['approved', 'paid']);
                                                 @endphp
                                                 @if(!$isPumlLocked)
-                                                    <button type="button" onclick="openTambahKaryawanPranota({{ $item->id }})" class="p-1.5 rounded-md text-blue-600 hover:bg-blue-100 transition-colors cursor-pointer" title="Tambah Karyawan ke Pranota" aria-label="Tambah karyawan ke pranota {{ $item->nomor_pranota }}">
+                                                    <button type="button" onclick="openTambahKaryawanPranota({{ $item->id }})" class="p-1.5 rounded-md text-blue-600 hover:bg-blue-100 transition-colors cursor-pointer" title="Tambah Karyawan / Hari Lembur ke Pranota" aria-label="Tambah karyawan ke pranota {{ $item->nomor_pranota }}">
                                                         <i class="fas fa-user-plus"></i>
                                                     </button>
                                                     <button type="button" onclick="openEditPranotaModal({{ $item->id }})" class="p-1.5 rounded-md text-amber-600 hover:bg-amber-100 transition-colors cursor-pointer" title="Edit Pranota">

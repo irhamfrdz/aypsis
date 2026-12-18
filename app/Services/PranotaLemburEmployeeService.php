@@ -20,12 +20,15 @@ class PranotaLemburEmployeeService
         ];
     }
 
-    public function candidates(PranotaLemburKaryawanHeader $pranota, ?array $ids = null, ?Carbon $start = null, ?Carbon $end = null): Collection
+    public function candidates(PranotaLemburKaryawanHeader $pranota, ?array $ids = null, ?Carbon $start = null, ?Carbon $end = null, bool $existingOnly = false): Collection
     {
         [$defaultStart, $defaultEnd] = $this->period($pranota);
         $start ??= $defaultStart;
         $end ??= $defaultEnd;
-        $employees = Karyawan::whereNotIn('id', $pranota->karyawans()->select('karyawan_id'))
+        $employees = Karyawan::query()
+            ->when($existingOnly,
+                fn ($query) => $query->whereIn('id', $pranota->karyawans()->select('karyawan_id')),
+                fn ($query) => $query->whereNotIn('id', $pranota->karyawans()->select('karyawan_id')))
             ->when($ids !== null, fn ($query) => $query->whereIn('id', $ids))
             ->whereHas('absensi', function ($query) use ($start, $end) {
                 $query->where('waktu', '>=', $start->copy()->startOfDay())
