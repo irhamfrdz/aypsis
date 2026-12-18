@@ -640,6 +640,12 @@
         }
         // Show operasional wrapper if "Operasional" is selected
         else if (selectedText.toLowerCase().includes('operasional')) {
+            if (nomorRekeningWrapper) nomorRekeningWrapper.classList.remove('hidden');
+            if (bankIdWrapper) {
+                bankIdWrapper.classList.remove('hidden');
+                bankIdWrapper.querySelector('select').disabled = false;
+            }
+
             operasionalWrapper.classList.remove('hidden');
             if (operasionalSectionsContainer.children.length === 0) {
                 addOperasionalSection();
