@@ -82,7 +82,7 @@ class PerhitunganLemburMidnightTest extends TestCase
     {
         return [
             'renamed employee group' => ['JAKARTA PELABUHAN 1', 'PELABUHAN 1', '06:00:00', 'Hari Biasa', 6, 30000],
-            'renamed master group with rounding' => ['PELABUHAN 1', 'JAKARTA PELABUHAN 1', '06:01:00', 'Hari Biasa', 7, 35000],
+            'renamed master group ignores extra minute' => ['PELABUHAN 1', 'JAKARTA PELABUHAN 1', '06:01:00', 'Hari Biasa', 6, 30000],
             'both renamed on holiday' => ['JAKARTA PELABUHAN 1', 'JAKARTA PELABUHAN 1', '06:00:00', 'Hari Libur', 6, 30000],
             'legacy group' => ['PELABUHAN 1', 'PELABUHAN 1', '06:00:00', 'Hari Biasa', 6, 30000],
         ];
@@ -94,6 +94,53 @@ class PerhitunganLemburMidnightTest extends TestCase
             'checkout at one' => ['01:00:00', 7],
             'checkout at seven' => ['07:00:00', 13],
         ];
+    }
+
+    public static function overtimeSecondsCases(): array
+    {
+        return [
+            'ignore leftover seconds' => ['00:54:24', 6],
+            'ignore a complete extra minute' => ['00:54:26', 6],
+            'ignore fifty-nine minutes and seconds' => ['01:53:25', 7],
+            'count the next completed hour' => ['02:00:00', 8],
+        ];
+    }
+
+    public function test_only_start_time_is_rounded_at_the_thirty_minute_boundary(): void
+    {
+        $end = \Carbon\Carbon::parse('2026-12-13 00:54:24');
+        foreach (['17:20:00' => '17:00:00', '17:30:59' => '17:00:00', '17:31:00' => '18:00:00', '23:59:59' => '00:00:00'] as $actual => $rounded) {
+            $expectedStart = \Carbon\Carbon::parse(($rounded === '00:00:00' ? '2026-12-13 ' : '2026-12-12 ').$rounded);
+            $this->assertEquals(
+                $expectedStart->diffInMinutes($end),
+                \App\Services\OvertimeAttendanceService::payableMinutes(\Carbon\Carbon::parse('2026-12-12 '.$actual), $end)
+            );
+        }
+        $this->assertSame('00:54:24', $end->format('H:i:s'));
+    }
+
+    #[DataProvider('overtimeSecondsCases')]
+    public function test_only_completed_overtime_hours_are_paid(string $checkout, int $hours): void
+    {
+        DB::table('karyawans')->insert(['id' => 1, 'nik' => '101', 'nama_lengkap' => 'NUR YAHYA', 'grup' => json_encode(['LEMBUR:PELABUHAN 1'])]);
+        DB::table('master_uang_lemburs')->insert(['id' => 1, 'group' => 'LEMBUR', 'sub_group' => 'PELABUHAN 1']);
+        DB::table('uang_lembur_rules')->insert([
+            'uang_lembur_id' => 1, 'tipe_hari' => 'Hari Biasa', 'jam_mulai' => '18:00:00',
+            'jam_selesai' => '08:00:00', 'satuan' => 'Jam', 'nominal' => 5000,
+        ]);
+        DB::table('absensis')->insert([
+            ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur masuk', 'waktu' => '2026-12-12 17:53:26'],
+            ['karyawan_id' => 1, 'nik' => '101', 'tipe' => 'lembur pulang', 'waktu' => '2026-12-13 '.$checkout],
+        ]);
+
+        $view = app(PerhitunganLemburController::class)->index(Request::create('/', 'GET', ['start_date' => '2026-12-12', 'end_date' => '2026-12-12']));
+        $detail = collect($view->getData()['rekapData'])->first()['detail'][0];
+        $this->assertEquals($hours, $detail['durasi_jam']);
+        $this->assertEquals($hours * 5000, $detail['nominal']);
+
+        $pranota = PerhitunganLemburController::calculateAttendanceForKaryawans([1], '2026-12-12', '2026-12-12')[1];
+        $this->assertEquals($hours, $pranota['total_jam']);
+        $this->assertEquals($hours * 5000, $pranota['nominal_lembur']);
     }
 
     #[DataProvider('garasiNightCases')]

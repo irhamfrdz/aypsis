@@ -8,6 +8,16 @@ use Illuminate\Support\Facades\DB;
 
 class OvertimeAttendanceService
 {
+    public static function payableMinutes(Carbon $start, Carbon $end): float
+    {
+        $roundedStart = $start->copy()->startOfHour();
+        if ($start->minute > 30) {
+            $roundedStart->addHour();
+        }
+
+        return max(0, $roundedStart->diffInMinutes($end, false));
+    }
+
     private const START_TYPES = ['lembur masuk', 'mulai lembur', 'lembur'];
 
     private const END_TYPES = ['lembur pulang', 'selesai lembur', 'lembur keluar'];
@@ -159,7 +169,7 @@ class OvertimeAttendanceService
                 $day->waktu_lembur_masuk = min(array_column($pairs, 'start'));
                 $day->waktu_lembur_pulang = max(array_column($pairs, 'end'));
                 $day->durasi_menit = array_sum(array_map(
-                    fn ($pair) => Carbon::parse($pair['start'])->diffInMinutes(Carbon::parse($pair['end'])),
+                    fn ($pair) => self::payableMinutes(Carbon::parse($pair['start']), Carbon::parse($pair['end'])),
                     array_values($pairs)
                 ));
             }

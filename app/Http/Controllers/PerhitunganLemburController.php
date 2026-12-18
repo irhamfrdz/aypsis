@@ -240,11 +240,12 @@ class PerhitunganLemburController extends Controller
                         $lp->addDay();
                     }
 
-                    $durationMinutes = $dayLog->durasi_menit ?? $lm->diffInMinutes($lp);
+                    // Count completed hours only; ignore leftover minutes and seconds.
+                    $durationMinutes = (int) floor($dayLog->durasi_menit ?? \App\Services\OvertimeAttendanceService::payableMinutes($lm, $lp));
                     if ($durationMinutes <= 0) {
                         continue;
                     }
-                    $durasiJam = (int) ceil($durationMinutes / 60);
+                    $durasiJam = (int) floor($durationMinutes / 60);
 
                     if ($durasiJam > 24) {
                         $durasiJam = 24;
@@ -645,11 +646,12 @@ class PerhitunganLemburController extends Controller
                     $lp->addDay();
                 }
 
-                $durationMinutes = $dayLog->durasi_menit ?? $lm->diffInMinutes($lp);
+                // Count completed hours only; ignore leftover minutes and seconds.
+                $durationMinutes = (int) floor($dayLog->durasi_menit ?? \App\Services\OvertimeAttendanceService::payableMinutes($lm, $lp));
                 if ($durationMinutes <= 0) {
                     continue;
                 }
-                $durasiJam = (int) ceil($durationMinutes / 60);
+                $durasiJam = (int) floor($durationMinutes / 60);
 
                 if ($durasiJam > 24) {
                     $durasiJam = 24;
