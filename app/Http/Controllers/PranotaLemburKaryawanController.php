@@ -23,6 +23,15 @@ class PranotaLemburKaryawanController extends Controller
             'periode_setelah_penambahan' => $periodStart->min($start)->format('d/m/Y').' – '.$periodEnd->max($end)->format('d/m/Y'),
             'periode_berubah' => $start->lt($periodStart) || $end->gt($periodEnd),
             'data' => $service->candidates($pranota, null, $start, $end, $request->boolean('existing_only')),
+            'existing_employees' => $request->boolean('existing_only')
+                ? $pranota->karyawans()->with('karyawan')->get()->map(fn ($detail) => [
+                    'karyawan_id' => $detail->karyawan_id,
+                    'nama_lengkap' => $detail->karyawan?->nama_lengkap ?? 'Karyawan tidak ditemukan',
+                    'nik' => $detail->karyawan?->nik ?? '-',
+                    'jam_lembur' => $detail->jam_lembur ?? '0 Jam',
+                    'nominal_awal' => $detail->nominal_awal,
+                ])->values()
+                : [],
         ]);
     }
 

@@ -58,7 +58,7 @@
     const candidatesUrl = @json(route('pranota-lembur-karyawan.employee-candidates', ['id' => '__PRANOTA__']));
     const addUrl = @json(route('pranota-lembur-karyawan.add-employees', ['id' => '__PRANOTA__']));
     const rupiah = value => 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
-    let pranotaId = null, candidates = [], selected = new Set(), busy = false, loading = null, previousFocus = null, activeRange = null;
+    let pranotaId = null, candidates = [], existingEmployees = [], selected = new Set(), busy = false, loading = null, previousFocus = null, activeRange = null;
     function totals() {
         const chosen = candidates.filter(item => selected.has(item.karyawan_id));
         document.getElementById('add-pranota-employees-total').textContent = `${chosen.length} karyawan dipilih · ${rupiah(chosen.reduce((sum, item) => sum + Number(item.nominal_awal), 0))}`;
@@ -78,8 +78,12 @@
     function render() {
         list.replaceChildren();
         const query = search.value.trim().toLocaleLowerCase();
-        const visible = candidates.filter(item => `${item.nama_lengkap} ${item.nik}`.toLocaleLowerCase().includes(query));
+        const availableIds = new Set(candidates.map(item => item.karyawan_id));
+        const employees = [...candidates, ...existingEmployees.filter(item => !availableIds.has(item.karyawan_id))];
+        employees.sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, 'id'));
+        const visible = employees.filter(item => `${item.nama_lengkap} ${item.nik}`.toLocaleLowerCase().includes(query));
         visible.forEach(item => {
+            const available = availableIds.has(item.karyawan_id);
             const card = document.createElement('article');
             card.className = 'rounded-lg border border-gray-200 overflow-hidden';
             const label = document.createElement('label');
@@ -87,7 +91,7 @@
             const checkbox = document.createElement('input');
             checkbox.type = 'checkbox';
             checkbox.checked = selected.has(item.karyawan_id);
-            checkbox.disabled = busy;
+            checkbox.disabled = busy || !available;
             checkbox.className = 'mt-1';
             checkbox.addEventListener('change', () => {
                 checkbox.checked ? selected.add(item.karyawan_id) : selected.delete(item.karyawan_id);
@@ -100,13 +104,19 @@
             name.textContent = `${item.nama_lengkap} (${item.nik})`;
             const detail = document.createElement('p');
             detail.className = 'mt-1 text-xs text-gray-500';
-            detail.textContent = `${item.total_hari} hari · ${item.jam_lembur}`;
+            detail.textContent = available
+                ? `${item.total_hari} hari tambahan · ${item.jam_lembur}`
+                : `Sudah diinput di pranota · ${item.jam_lembur}. Tidak ada hari lembur baru yang tersedia pada rentang tanggal ini.`;
             const amount = document.createElement('p');
             amount.className = 'font-bold text-emerald-700';
             amount.textContent = rupiah(item.nominal_awal);
             info.append(name, detail);
             label.append(checkbox, info, amount);
             card.append(label);
+            if (!available) {
+                list.append(card);
+                return;
+            }
             const details = document.createElement('details');
             const summary = textNode('summary', `Lihat rincian lembur per hari (${item.total_hari} hari)`, 'cursor-pointer border-t border-gray-100 px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50');
             const wrapper = document.createElement('div');
@@ -131,7 +141,9 @@
             card.append(details);
             list.append(card);
         });
-        message.textContent = visible.length ? `${visible.length} karyawan tersedia.` : 'Tidak ada karyawan dengan lembur yang tersedia untuk pilihan ini.';
+        message.textContent = visible.length
+            ? `${visible.length} karyawan ditampilkan. ${visible.filter(item => availableIds.has(item.karyawan_id)).length} dapat ditambahkan hari lemburnya.`
+            : (query ? 'Tidak ada karyawan yang cocok dengan pencarian.' : 'Tidak ada karyawan dengan lembur yang tersedia untuk pilihan ini.');
     }
     window.closeTambahKaryawanPranota = () => {
         if (busy) return;
@@ -144,6 +156,7 @@
         loading = new AbortController();
         const signal = loading.signal;
         candidates = [];
+        existingEmployees = [];
         selected = new Set();
         activeRange = null;
         list.replaceChildren();
@@ -163,6 +176,7 @@
             if (!response.ok) throw new Error(result.message || 'Gagal memuat karyawan.');
             if (signal.aborted) return;
             candidates = result.data;
+            existingEmployees = result.existing_employees || [];
             startDate.value = result.start_date;
             endDate.value = result.end_date;
             rangeInfo.textContent = result.periode_berubah
@@ -195,6 +209,7 @@
         activeRange = null;
         rangeInfo.textContent = '';
         candidates = [];
+        existingEmployees = [];
         selected = new Set();
         list.replaceChildren();
         totals();
@@ -242,7 +257,7 @@
             search.disabled = false;
             mode.disabled = false;
             startDate.disabled = endDate.disabled = applyRange.disabled = false;
-            list.querySelectorAll('input').forEach(input => input.disabled = false);
+            render();
             totals();
         }
     });

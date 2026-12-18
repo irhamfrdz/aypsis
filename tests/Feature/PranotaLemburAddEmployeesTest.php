@@ -168,7 +168,11 @@ class PranotaLemburAddEmployeesTest extends TestCase
             'tanggal_lembur' => '["2026-10-20"]', 'nominal_awal' => 15000, 'total_akhir' => 15000,
         ]);
         $this->getJson(route('pranota-lembur-karyawan.employee-candidates', 2).'?existing_only=1')
-            ->assertOk()->assertJsonCount(0, 'data');
+            ->assertOk()->assertJsonCount(0, 'data')
+            ->assertJsonCount(2, 'existing_employees')
+            ->assertJsonPath('existing_employees.0.karyawan_id', 2)
+            ->assertJsonPath('existing_employees.0.nama_lengkap', 'Karyawan 2')
+            ->assertJsonPath('existing_employees.1.karyawan_id', 3);
         $this->postJson(route('pranota-lembur-karyawan.add-employees', 2), ['existing_only' => true, 'karyawan_ids' => [2]])
             ->assertUnprocessable();
     }
@@ -177,6 +181,7 @@ class PranotaLemburAddEmployeesTest extends TestCase
     {
         $this->getJson(route('pranota-lembur-karyawan.employee-candidates', 1))
             ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonCount(0, 'existing_employees')
             ->assertJsonPath('data.0.karyawan_id', 2)
             ->assertJsonPath('data.0.tanggal_lembur', ['2026-10-20'])
             ->assertJsonPath('data.0.nominal_awal', 15000);
