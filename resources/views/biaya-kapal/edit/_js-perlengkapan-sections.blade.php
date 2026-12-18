@@ -67,7 +67,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Bank</label>
-                    <input type="text" maxlength="255" name="perlengkapan_sections[${idx}][bank]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                    <select name="perlengkapan_sections[${idx}][bank]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"><option value="">-- Pilih Bank --</option></select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Rekening</label>
@@ -103,6 +103,9 @@
             </div>
         `;
 
+        const bankSelect = section.querySelector('[name$="[bank]"]');
+        const bankNames = @json($banks->pluck('name')->values());
+        bankNames.forEach(name => bankSelect.add(new Option(name, name)));
         perlengkapanSectionsContainer.appendChild(section);
         updatePerlengkapanGrandTotal();
     }
@@ -272,7 +275,7 @@
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Bank</label>
-                    <input type="text" maxlength="255" name="perlengkapan_sections[${idx}][bank]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500">
+                    <select name="perlengkapan_sections[${idx}][bank]" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500"><option value="">-- Pilih Bank --</option></select>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Rekening</label>
@@ -308,9 +311,15 @@
             </div>
         `;
 
+        const bankSelect = section.querySelector('[name$="[bank]"]');
+        const bankNames = @json($banks->pluck('name')->values());
+        bankNames.forEach(name => bankSelect.add(new Option(name, name)));
         perlengkapanSectionsContainer.appendChild(section);
         
-        section.querySelector('[name$="[bank]"]').value = bank || '';
+        if (bank && !Array.from(bankSelect.options).some(option => option.value === bank)) {
+            bankSelect.add(new Option(bank, bank));
+        }
+        bankSelect.value = bank || '';
         section.querySelector('[name$="[nomor_rekening]"]').value = nomorRekening || '';
 
         // Format initial price
