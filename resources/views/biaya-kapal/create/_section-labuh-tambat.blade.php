@@ -12,6 +12,15 @@
                             <span>Tambah Kapal</span>
                         </button>
                     </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 p-3 bg-slate-50 border border-slate-200 rounded-lg">
+                        <label class="block text-sm font-medium text-gray-700">Tanggal Mulai
+                            <input type="date" id="labuh_tambat_voyage_start" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                        </label>
+                        <label class="block text-sm font-medium text-gray-700">Tanggal Akhir
+                            <input type="date" id="labuh_tambat_voyage_end" class="w-full px-3 py-2 border border-gray-300 rounded-lg">
+                        </label>
+                        <p class="md:col-span-2 text-xs text-gray-500">Pilih rentang tanggal untuk menampilkan voyage JP dan JB sesuai tanggal aktivitas kapal.</p>
+                    </div>
                     <div id="labuh_tambat_sections_container"></div>
 
                     <!-- Adjustment & Final Total -->

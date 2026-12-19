@@ -16,6 +16,19 @@
     addLabuhTambatSectionBtn.addEventListener('click', function() {
         addLabuhTambatSection();
     });
+
+    ['labuh_tambat_voyage_start', 'labuh_tambat_voyage_end'].forEach(id => {
+        document.getElementById(id).addEventListener('change', function() {
+            const startDate = document.getElementById('labuh_tambat_voyage_start');
+            const endDate = document.getElementById('labuh_tambat_voyage_end');
+            endDate.min = startDate.value;
+            startDate.max = endDate.value;
+            document.querySelectorAll('.labuh-tambat-section').forEach(section => {
+                const kapalSelect = section.querySelector('.kapal-select-labuh-tambat');
+                loadVoyagesForLabuhTambatSection(section.dataset.sectionIndex, kapalSelect.value);
+            });
+        });
+    });
     
     window.updateLabuhTambatPriceFromSelect = function(select) {
         const container = select.closest('.flex.flex-col');
@@ -132,15 +145,6 @@
                     </select>
                 </div>
                 <div>
-                    <div class="grid grid-cols-2 gap-2 mb-3">
-                        <label class="block text-sm font-medium text-gray-700">Tanggal Mulai
-                            <input type="date" class="voyage-start-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg">
-                        </label>
-                        <label class="block text-sm font-medium text-gray-700">Tanggal Akhir
-                            <input type="date" class="voyage-end-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg">
-                        </label>
-                    </div>
-                    <p class="text-xs text-gray-500 mb-2">Pilih rentang tanggal untuk menampilkan voyage JP dan JB sesuai tanggal aktivitas kapal.</p>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Voyage</label>
                     <div class="flex gap-2">
                         <select name="labuh_tambat[${sectionIndex}][voyage]" class="voyage-select-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500" disabled required>
@@ -254,13 +258,6 @@
         
         // Setup listeners
         const kapalSelect = section.querySelector('.kapal-select-labuh-tambat');
-        const startDate = section.querySelector('.voyage-start-labuh-tambat');
-        const endDate = section.querySelector('.voyage-end-labuh-tambat');
-        [startDate, endDate].forEach(input => input.addEventListener('change', function() {
-            endDate.min = startDate.value;
-            startDate.max = endDate.value;
-            loadVoyagesForLabuhTambatSection(sectionIndex, kapalSelect.value);
-        }));
         kapalSelect.addEventListener('change', function() {
             loadVoyagesForLabuhTambatSection(sectionIndex, this.value);
             
@@ -345,8 +342,8 @@
     function loadVoyagesForLabuhTambatSection(sectionIndex, kapalNama) {
         const section = document.querySelector(`.labuh-tambat-section[data-section-index="${sectionIndex}"]`);
         const voyageSelect = section.querySelector('.voyage-select-labuh-tambat');
-        const startDate = section.querySelector('.voyage-start-labuh-tambat').value;
-        const endDate = section.querySelector('.voyage-end-labuh-tambat').value;
+        const startDate = document.getElementById('labuh_tambat_voyage_start').value;
+        const endDate = document.getElementById('labuh_tambat_voyage_end').value;
         const requestId = (section.voyageRequestId || 0) + 1;
         section.voyageRequestId = requestId;
         
