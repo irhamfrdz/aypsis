@@ -21,6 +21,9 @@ class AbsensiRecapNonEmployeeTest extends TestCase
                     $table->string($column)->nullable();
                 }
                 $table->text($name === 'karyawans' ? 'grup' : 'group')->nullable();
+                if ($name === 'karyawan_tidak_tetaps') {
+                    $table->text('sub_group')->nullable();
+                }
                 $table->date('tanggal_berhenti')->nullable();
             });
         }
@@ -66,6 +69,16 @@ class AbsensiRecapNonEmployeeTest extends TestCase
         $this->app->instance('request', $request);
 
         return (new AbsensiController)->rekap($request)->getData();
+    }
+
+    public function test_subgroup_alone_and_combined_with_group_match_non_employee_subgroup(): void
+    {
+        DB::table('karyawan_tidak_tetaps')->where('id', 3)->update(['sub_group' => '["JAKARTA PELABUHAN"]']);
+        foreach ([['sub_grup' => 'JAKARTA PELABUHAN'], ['grup' => 'UANG MAKAN', 'sub_grup' => 'JAKARTA PELABUHAN']] as $filter) {
+            $this->assertSame(['P0023'], $this->recap($filter)['karyawans']->pluck('nik')->all());
+        }
+        $this->assertSame([], $this->recap(['grup' => 'GAJI', 'sub_grup' => 'JAKARTA PELABUHAN'])['karyawans']->pluck('nik')->all());
+        $this->assertSame([], $this->recap(['sub_grup' => 'KANTOR JAKARTA'])['karyawans']->pluck('nik')->all());
     }
 
     public function test_non_employee_uses_own_placement_and_nik_without_overwriting_same_employee_id(): void

@@ -29,6 +29,10 @@ class AttendanceRecapEmployees
             $non->selectRaw($expression.' as '.$alias);
         }
 
-        return Karyawan::query()->fromSub(DB::table('karyawans')->select($columns)->unionAll($non), 'karyawans');
+        $non->selectRaw(in_array('sub_group', $nonColumns, true)
+            ? $grammar->wrap('sub_group').' as recap_sub_group' : 'NULL as recap_sub_group');
+        $employees = DB::table('karyawans')->select($columns)->selectRaw('NULL as recap_sub_group');
+
+        return Karyawan::query()->fromSub($employees->unionAll($non), 'karyawans');
     }
 }

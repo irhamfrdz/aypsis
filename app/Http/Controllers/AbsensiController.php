@@ -1001,7 +1001,13 @@ class AbsensiController extends Controller
             if ($request->filled('sub_grup')) {
                 $subGrupReq = $request->sub_grup;
                 $searchStr = $grupReq.':'.$subGrupReq;
-                $karyawansQuery->where('grup', 'LIKE', '%"'.$searchStr.'"%');
+                $karyawansQuery->where(function ($q) use ($searchStr, $grupReq, $subGrupReq) {
+                    $q->where('grup', 'LIKE', '%"'.$searchStr.'"%')
+                        ->orWhere(function ($non) use ($grupReq, $subGrupReq) {
+                            $non->where('id', '<', 0)->where('grup', 'LIKE', '%"'.$grupReq.'"%')
+                                ->where('recap_sub_group', 'LIKE', '%"'.$subGrupReq.'"%');
+                        });
+                });
             } else {
                 $karyawansQuery->where(function ($q) use ($grupReq) {
                     $q->where('grup', 'LIKE', '%"'.$grupReq.':%')
@@ -1010,7 +1016,12 @@ class AbsensiController extends Controller
             }
         } elseif ($request->filled('sub_grup')) {
             $subGrupReq = $request->sub_grup;
-            $karyawansQuery->where('grup', 'LIKE', '%:'.$subGrupReq.'"%');
+            $karyawansQuery->where(function ($q) use ($subGrupReq) {
+                $q->where('grup', 'LIKE', '%:'.$subGrupReq.'"%')
+                    ->orWhere(function ($non) use ($subGrupReq) {
+                        $non->where('id', '<', 0)->where('recap_sub_group', 'LIKE', '%"'.$subGrupReq.'"%');
+                    });
+            });
         }
 
         if ($request->filled('grup_bpjs')) {
