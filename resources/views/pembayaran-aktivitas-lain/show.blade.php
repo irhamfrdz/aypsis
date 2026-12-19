@@ -104,6 +104,29 @@
                         <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->jenis_aktivitas }}</p>
                     </div>
 
+                    @if($pembayaranAktivitasLain->jenis_aktivitas === 'Pembayaran Pengantaran Palka')
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">No Kartu OB</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->no_kartu_ob ?: '-' }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Barang</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->jenis_barang_palka ?: '-' }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Supir</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palkaSupir?->nama_lengkap ?? '-' }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Plat Kendaraan</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palka_plat ?: '-' }}</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Kapal</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palkaKapal?->nama_kapal ?? '-' }}</p>
+                        </div>
+                    @endif
+
                     @if($pembayaranAktivitasLain->jenis_aktivitas === 'Pembayaran Kendaraan')
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Sub Jenis Kendaraan</label>
@@ -150,7 +173,7 @@
                         <div class="flex items-center gap-2 mt-1">
                             <p id="jumlah-display" class="text-lg font-bold text-blue-600">Rp {{ number_format($pembayaranAktivitasLain->jumlah, 0, ',', '.') }}</p>
                             @can('pembayaran-aktivitas-lain-update')
-                                @if($pembayaranAktivitasLain->status != 'paid' && $pembayaranAktivitasLain->jenis_aktivitas !== 'Pembayaran Lain Lain' && !$pembayaranAktivitasLain->kendaraan_details)
+                                @if($pembayaranAktivitasLain->status != 'paid' && !in_array($pembayaranAktivitasLain->jenis_aktivitas, ['Pembayaran Lain Lain', 'Pembayaran Pengantaran Palka']) && !$pembayaranAktivitasLain->kendaraan_details)
                                 <button onclick="toggleEditJumlah()" class="text-gray-400 hover:text-blue-600 transition" title="Edit Jumlah">
                                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
@@ -161,7 +184,7 @@
                         </div>
 
                         @can('pembayaran-aktivitas-lain-update')
-                            @if($pembayaranAktivitasLain->status != 'paid' && $pembayaranAktivitasLain->jenis_aktivitas !== 'Pembayaran Lain Lain' && !$pembayaranAktivitasLain->kendaraan_details)
+                            @if($pembayaranAktivitasLain->status != 'paid' && !in_array($pembayaranAktivitasLain->jenis_aktivitas, ['Pembayaran Lain Lain', 'Pembayaran Pengantaran Palka']) && !$pembayaranAktivitasLain->kendaraan_details)
                             <form id="edit-jumlah-form" action="{{ route('pembayaran-aktivitas-lain.update-jumlah', $pembayaranAktivitasLain) }}" method="POST" class="hidden mt-2 flex items-center gap-2">
                                 @csrf
                                 @method('PATCH')

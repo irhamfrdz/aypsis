@@ -42,8 +42,13 @@ class PerhitunganLemburController extends Controller
 
         // Only employees with overtime logs can appear in the calculated result.
         $karyawanQuery = Karyawan::whereNull('tanggal_berhenti')
-            ->whereHas('absensi', function ($query) use ($workStart, $workEnd, $lemburStarts, $lemburEnds) {
-                $query->where('waktu', '>=', $workStart)
+            ->whereExists(function ($query) use ($workStart, $workEnd, $lemburStarts, $lemburEnds) {
+                $query->selectRaw('1')->from('absensis')
+                    ->where(function ($identity) {
+                        $identity->whereColumn('absensis.karyawan_id', 'karyawans.id')
+                            ->orWhereColumn('absensis.nik', 'karyawans.nik');
+                    })
+                    ->where('waktu', '>=', $workStart)
                     ->where('waktu', '<', $workEnd)
                     ->whereRaw("($lemburStarts OR $lemburEnds)");
             });

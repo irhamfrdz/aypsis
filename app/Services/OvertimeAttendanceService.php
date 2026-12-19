@@ -58,6 +58,16 @@ class OvertimeAttendanceService
             ->orderBy('id')
             ->get();
 
+        // Machine imports may only contain NIK. Resolve a unique employee before
+        // building payable sessions, just as we do when selecting the logs.
+        $events = $events->map(function ($event) use ($idsSet, $idsByNik) {
+            if ($event->karyawan_id === null && count($idsByNik[$event->nik] ?? []) === 1) {
+                $event->karyawan_id = $idsByNik[$event->nik][0];
+            }
+
+            return $event;
+        });
+
         $firstDate = $startDate->toDateString();
         $lastDate = $endDate->toDateString();
         $outerStart = $startDate->copy()->startOfDay()->toDateTimeString();

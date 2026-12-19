@@ -262,7 +262,7 @@ class PembayaranAktivitasLainController extends Controller
 
         $akunPph = DB::table('akun_coa')->orderBy('nomor_akun')->orderBy('nama_akun')->get();
 
-        return view('pembayaran-aktivitas-lain.create', compact('nomor', 'akunBiaya', 'akunBank', 'akunPph', 'mobils', 'voyages', 'karyawans', 'suratJalans'));
+        return view('pembayaran-aktivitas-lain.create', compact('nomor', 'akunBiaya', 'akunBank', 'akunPph', 'mobils', 'voyages', 'karyawans', 'suratJalans'))->with(\App\Services\PalkaPaymentInfo::formData());
     }
 
     /**
@@ -385,11 +385,12 @@ class PembayaranAktivitasLainController extends Controller
     {
         $requiresDoubleBook = PembayaranAktivitasLain::requiresDoubleBook($request->input('jenis_aktivitas'), $request->input('lokasi'));
         $isVehiclePayment = $request->input('jenis_aktivitas') === 'Pembayaran Kendaraan';
+        $isCostPayment = $isVehiclePayment || $request->input('jenis_aktivitas') === 'Pembayaran Pengantaran Palka';
         $usePerAccountDirection = $request->input('jenis_aktivitas') === 'Pembayaran Lain Lain'
             && $request->boolean('gunakan_debit_kredit_per_akun');
-        $hasAkunDetails = $request->input('jenis_aktivitas') === 'Pembayaran Lain Lain'
+        $hasAkunDetails = in_array($request->input('jenis_aktivitas'), ['Pembayaran Lain Lain', 'Pembayaran Pengantaran Palka'], true)
             || ($isVehiclePayment && $request->filled('akun_details'));
-        $hasLineDirections = $usePerAccountDirection || ($isVehiclePayment && collect($request->input('akun_details', []))
+        $hasLineDirections = $usePerAccountDirection || ($isCostPayment && collect($request->input('akun_details', []))
             ->every(fn ($detail) => is_array($detail) && filled($detail['debit_kredit'] ?? null)));
         $hasVehicleDetails = $isVehiclePayment
             && in_array($request->input('sub_jenis_kendaraan'), ['KIR', 'Lain Lain']);
@@ -408,6 +409,10 @@ class PembayaranAktivitasLainController extends Controller
             'nomor_accurate' => 'nullable|string|max:255',
             'tanggal' => 'required|date',
             'jenis_aktivitas' => 'required|string|max:255',
+            'jenis_barang_palka' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|required|in:PIPA,GENERAL',
+            'no_kartu_ob' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|string|max:100',
+            'palka_supir_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|required|integer|exists:karyawans,id',
+            'palka_kapal_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|required|integer|exists:master_kapals,id',
             'lokasi' => 'required|in:jakarta,batam',
             'pph_persen' => 'required_if:jenis_aktivitas,Pembayaran Kendaraan|nullable|in:0,2,2.5',
             'pph_manual' => 'nullable|boolean',
@@ -431,7 +436,7 @@ class PembayaranAktivitasLainController extends Controller
             'penerima' => 'required|string|max:255',
             'keterangan' => 'required|string',
             'jumlah' => ($hasAkunDetails ? 'nullable' : 'required').'|integer|min:0',
-            'debit_kredit' => ($requiresDoubleBook && (! $hasAkunDetails || (! $isVehiclePayment && ! $hasLineDirections)) ? 'required' : 'nullable').'|in:debit,kredit',
+            'debit_kredit' => ($requiresDoubleBook && (! $hasAkunDetails || (! $isCostPayment && ! $hasLineDirections)) ? 'required' : 'nullable').'|in:debit,kredit',
             'akun_coa_id' => ($requiresDoubleBook && ! $hasAkunDetails ? 'required' : 'nullable').'|exists:akun_coa,id',
             'akun_details' => [Rule::requiredIf($hasAkunDetails), 'nullable', 'array', 'min:1'],
             'gunakan_debit_kredit_per_akun' => 'nullable|boolean',
@@ -442,6 +447,8 @@ class PembayaranAktivitasLainController extends Controller
             'akun_bank_id' => ($requiresDoubleBook ? 'required' : 'nullable').'|exists:akun_coa,id',
             'akun_pph_id' => [Rule::requiredIf(in_array($request->input('jenis_aktivitas'), ['Pembayaran Kendaraan', 'Pembayaran Lain Lain'], true) && (float) $request->input('pph_persen') > 0), 'nullable', 'exists:akun_coa,id', 'different:akun_coa_id', 'different:akun_bank_id'],
         ]);
+
+        $validated = \App\Services\PalkaPaymentInfo::prepare($validated);
 
         $validated['pph_persen'] = in_array($validated['jenis_aktivitas'], ['Pembayaran Kendaraan', 'Pembayaran Lain Lain'], true)
             ? ($validated['pph_persen'] ?? null)
@@ -460,7 +467,7 @@ class PembayaranAktivitasLainController extends Controller
         if ($hasAkunDetails) {
             $validated['akun_details'] = array_values($validated['akun_details']);
             if (! $hasLineDirections) {
-                $detailDirection = $isVehiclePayment ? 'debit'
+                $detailDirection = $isCostPayment ? 'debit'
                     : ($validated['debit_kredit'] === 'debit' ? 'kredit' : 'debit');
                 $validated['akun_details'] = array_map(function ($detail) use ($detailDirection) {
                     $detail['debit_kredit'] = $detailDirection;
@@ -468,8 +475,8 @@ class PembayaranAktivitasLainController extends Controller
                     return $detail;
                 }, $validated['akun_details']);
             }
-            if ($isVehiclePayment && collect($validated['akun_details'])->contains(fn ($detail) => $detail['debit_kredit'] !== 'debit')) {
-                throw ValidationException::withMessages(['akun_details' => 'Rincian akun biaya kendaraan harus berupa debit.']);
+            if ($isCostPayment && collect($validated['akun_details'])->contains(fn ($detail) => $detail['debit_kredit'] !== 'debit')) {
+                throw ValidationException::withMessages(['akun_details' => 'Rincian akun biaya kendaraan atau pengantaran palka harus berupa debit.']);
             }
             if (! empty($validated['akun_pph_id']) && collect($validated['akun_details'])->contains(fn ($detail) => (int) $detail['akun_coa_id'] === (int) $validated['akun_pph_id'])) {
                 throw ValidationException::withMessages(['akun_details' => 'Akun PPh tidak boleh digunakan sebagai akun biaya.']);
@@ -925,18 +932,19 @@ class PembayaranAktivitasLainController extends Controller
             'voyages',
             'karyawans',
             'suratJalans'
-        ));
+        ))->with(\App\Services\PalkaPaymentInfo::formData());
     }
 
     public function update(Request $request, PembayaranAktivitasLain $pembayaranAktivitasLain)
     {
         $requiresDoubleBook = PembayaranAktivitasLain::requiresDoubleBook($request->input('jenis_aktivitas'), $request->input('lokasi'));
         $isVehiclePayment = $request->input('jenis_aktivitas') === 'Pembayaran Kendaraan';
+        $isCostPayment = $isVehiclePayment || $request->input('jenis_aktivitas') === 'Pembayaran Pengantaran Palka';
         $usePerAccountDirection = $request->input('jenis_aktivitas') === 'Pembayaran Lain Lain'
             && $request->boolean('gunakan_debit_kredit_per_akun');
-        $hasAkunDetails = $request->input('jenis_aktivitas') === 'Pembayaran Lain Lain'
+        $hasAkunDetails = in_array($request->input('jenis_aktivitas'), ['Pembayaran Lain Lain', 'Pembayaran Pengantaran Palka'], true)
             || ($isVehiclePayment && $request->filled('akun_details'));
-        $hasLineDirections = $usePerAccountDirection || ($isVehiclePayment && collect($request->input('akun_details', []))
+        $hasLineDirections = $usePerAccountDirection || ($isCostPayment && collect($request->input('akun_details', []))
             ->every(fn ($detail) => is_array($detail) && filled($detail['debit_kredit'] ?? null)));
         $hasVehicleDetails = $isVehiclePayment
             && in_array($request->input('sub_jenis_kendaraan'), ['KIR', 'Lain Lain']);
@@ -955,6 +963,10 @@ class PembayaranAktivitasLainController extends Controller
             'nomor_accurate' => 'nullable|string|max:255',
             'tanggal' => 'required|date',
             'jenis_aktivitas' => 'required|string|max:255',
+            'jenis_barang_palka' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|required|in:PIPA,GENERAL',
+            'no_kartu_ob' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|string|max:100',
+            'palka_supir_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|required|integer|exists:karyawans,id',
+            'palka_kapal_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|required|integer|exists:master_kapals,id',
             'lokasi' => 'required|in:jakarta,batam',
             'pph_persen' => 'required_if:jenis_aktivitas,Pembayaran Kendaraan|nullable|in:0,2,2.5',
             'pph_manual' => 'nullable|boolean',
@@ -978,7 +990,7 @@ class PembayaranAktivitasLainController extends Controller
             'penerima' => 'required|string|max:255',
             'keterangan' => 'required|string',
             'jumlah' => ($hasAkunDetails ? 'nullable' : 'required').'|integer|min:0',
-            'debit_kredit' => ($requiresDoubleBook && (! $hasAkunDetails || (! $isVehiclePayment && ! $hasLineDirections)) ? 'required' : 'nullable').'|in:debit,kredit',
+            'debit_kredit' => ($requiresDoubleBook && (! $hasAkunDetails || (! $isCostPayment && ! $hasLineDirections)) ? 'required' : 'nullable').'|in:debit,kredit',
             'akun_coa_id' => ($requiresDoubleBook && ! $hasAkunDetails ? 'required' : 'nullable').'|exists:akun_coa,id',
             'akun_details' => [Rule::requiredIf($hasAkunDetails), 'nullable', 'array', 'min:1'],
             'gunakan_debit_kredit_per_akun' => 'nullable|boolean',
@@ -989,6 +1001,8 @@ class PembayaranAktivitasLainController extends Controller
             'akun_bank_id' => ($requiresDoubleBook ? 'required' : 'nullable').'|exists:akun_coa,id',
             'akun_pph_id' => [Rule::requiredIf(in_array($request->input('jenis_aktivitas'), ['Pembayaran Kendaraan', 'Pembayaran Lain Lain'], true) && (float) $request->input('pph_persen') > 0), 'nullable', 'exists:akun_coa,id', 'different:akun_coa_id', 'different:akun_bank_id'],
         ]);
+
+        $validated = \App\Services\PalkaPaymentInfo::prepare($validated);
 
         $validated['pph_persen'] = in_array($validated['jenis_aktivitas'], ['Pembayaran Kendaraan', 'Pembayaran Lain Lain'], true)
             ? ($validated['pph_persen'] ?? null)
@@ -1007,7 +1021,7 @@ class PembayaranAktivitasLainController extends Controller
         if ($hasAkunDetails) {
             $validated['akun_details'] = array_values($validated['akun_details']);
             if (! $hasLineDirections) {
-                $detailDirection = $isVehiclePayment ? 'debit'
+                $detailDirection = $isCostPayment ? 'debit'
                     : ($validated['debit_kredit'] === 'debit' ? 'kredit' : 'debit');
                 $validated['akun_details'] = array_map(function ($detail) use ($detailDirection) {
                     $detail['debit_kredit'] = $detailDirection;
@@ -1015,8 +1029,8 @@ class PembayaranAktivitasLainController extends Controller
                     return $detail;
                 }, $validated['akun_details']);
             }
-            if ($isVehiclePayment && collect($validated['akun_details'])->contains(fn ($detail) => $detail['debit_kredit'] !== 'debit')) {
-                throw ValidationException::withMessages(['akun_details' => 'Rincian akun biaya kendaraan harus berupa debit.']);
+            if ($isCostPayment && collect($validated['akun_details'])->contains(fn ($detail) => $detail['debit_kredit'] !== 'debit')) {
+                throw ValidationException::withMessages(['akun_details' => 'Rincian akun biaya kendaraan atau pengantaran palka harus berupa debit.']);
             }
             if (! empty($validated['akun_pph_id']) && collect($validated['akun_details'])->contains(fn ($detail) => (int) $detail['akun_coa_id'] === (int) $validated['akun_pph_id'])) {
                 throw ValidationException::withMessages(['akun_details' => 'Akun PPh tidak boleh digunakan sebagai akun biaya.']);
@@ -1121,7 +1135,7 @@ class PembayaranAktivitasLainController extends Controller
         if ($pembayaranAktivitasLain->kendaraan_details) {
             return redirect()->back()->with('error', 'Jumlah pembayaran harus diubah melalui rincian biaya setiap kendaraan.');
         }
-        if ($pembayaranAktivitasLain->jenis_aktivitas === 'Pembayaran Lain Lain') {
+        if (in_array($pembayaranAktivitasLain->jenis_aktivitas, ['Pembayaran Lain Lain', 'Pembayaran Pengantaran Palka'], true)) {
             return redirect()->back()->with('error', 'Ubah nominal melalui rincian akun pada halaman edit pembayaran.');
         }
 

@@ -30,8 +30,13 @@ class PranotaLemburEmployeeService
                 fn ($query) => $query->whereIn('id', $pranota->karyawans()->select('karyawan_id')),
                 fn ($query) => $query->whereNotIn('id', $pranota->karyawans()->select('karyawan_id')))
             ->when($ids !== null, fn ($query) => $query->whereIn('id', $ids))
-            ->whereHas('absensi', function ($query) use ($start, $end) {
-                $query->where('waktu', '>=', $start->copy()->startOfDay())
+            ->whereExists(function ($query) use ($start, $end) {
+                $query->selectRaw('1')->from('absensis')
+                    ->where(function ($identity) {
+                        $identity->whereColumn('absensis.karyawan_id', 'karyawans.id')
+                            ->orWhereColumn('absensis.nik', 'karyawans.nik');
+                    })
+                    ->where('waktu', '>=', $start->copy()->startOfDay())
                     ->where('waktu', '<', $end->copy()->addDays(2)->startOfDay())
                     ->whereIn(DB::raw("LOWER(REPLACE(tipe, '_', ' '))"), ['lembur masuk', 'mulai lembur', 'lembur']);
             })->orderBy('nama_lengkap')->get();

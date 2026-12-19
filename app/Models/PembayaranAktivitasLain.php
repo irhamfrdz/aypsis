@@ -10,6 +10,11 @@ class PembayaranAktivitasLain extends Model
     use SoftDeletes;
 
     protected $fillable = [
+        'jenis_barang_palka',
+        'no_kartu_ob',
+        'palka_supir_id',
+        'palka_kapal_id',
+        'palka_plat',
         'nomor',
         'nomor_accurate',
         'tanggal',
@@ -63,6 +68,16 @@ class PembayaranAktivitasLain extends Model
     protected static function booted(): void
     {
         static::saving(function (self $payment): void {
+            if ($payment->jenis_aktivitas !== 'Pembayaran Pengantaran Palka') {
+                foreach (['palka_supir_id', 'palka_kapal_id', 'palka_plat', 'no_kartu_ob'] as $field) {
+                    if ($payment->getAttribute($field) !== null) {
+                        $payment->setAttribute($field, null);
+                    }
+                }
+            }
+            if ($payment->jenis_aktivitas !== 'Pembayaran Pengantaran Palka' && $payment->jenis_barang_palka !== null) {
+                $payment->jenis_barang_palka = null;
+            }
             $manual = in_array($payment->jenis_aktivitas, ['Pembayaran Kendaraan', 'Pembayaran Lain Lain'], true)
                 && (float) $payment->pph_persen > 0
                 && (bool) $payment->pph_manual;
@@ -111,6 +126,16 @@ class PembayaranAktivitasLain extends Model
     public function usesDoubleBook(): bool
     {
         return self::requiresDoubleBook($this->jenis_aktivitas, $this->lokasi);
+    }
+
+    public function palkaSupir()
+    {
+        return $this->belongsTo(Karyawan::class, 'palka_supir_id');
+    }
+
+    public function palkaKapal()
+    {
+        return $this->belongsTo(MasterKapal::class, 'palka_kapal_id');
     }
 
     public function creator()

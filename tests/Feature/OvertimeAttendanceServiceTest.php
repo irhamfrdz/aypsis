@@ -75,7 +75,8 @@ class OvertimeAttendanceServiceTest extends TestCase
             Carbon::parse('2026-10-18')
         );
 
-        $this->assertNull($daily->get(1)->first()->waktu_lembur_masuk);
+        $this->assertSame('2026-10-16 22:00:00', $daily->get(1)->first()->waktu_lembur_masuk);
+        $this->assertEquals(180, $daily->get(1)->first()->durasi_menit);
         $this->assertSame('2026-10-17 01:00:00', $daily->get(1)->first()->waktu_lembur_pulang);
         $this->assertCount(2, $daily->get(1));
         $this->assertSame('2026-10-18 01:00:00', $daily->get(1)[1]->waktu_lembur_pulang);

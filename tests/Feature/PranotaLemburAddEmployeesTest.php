@@ -29,7 +29,7 @@ class PranotaLemburAddEmployeesTest extends TestCase
         });
         Schema::create('absensis', function (Blueprint $table) {
             $table->id();
-            $table->integer('karyawan_id');
+            $table->integer('karyawan_id')->nullable();
             $table->string('nik');
             $table->string('tipe');
             $table->dateTime('waktu');
@@ -300,6 +300,31 @@ class PranotaLemburAddEmployeesTest extends TestCase
             ->assertJsonPath('data.0.detail.0.nominal_lembur', 45000)
             ->assertJsonPath('data.0.detail.0.uang_makan_lembur', 20000)
             ->assertJsonPath('data.0.detail.0.total', 65000);
+    }
+
+    public function test_removed_employee_with_nik_only_logs_can_be_added_again_without_reusing_other_pranota_dates(): void
+    {
+        DB::table('karyawans')->where('id', 2)->update(['nama_lengkap' => 'NUR YAHYA']);
+        DB::table('absensis')->where('nik', '2')->update(['karyawan_id' => null]);
+        $header = PranotaLemburKaryawanHeader::findOrFail(2);
+        $kept = $header->karyawans()->where('karyawan_id', 3)->firstOrFail();
+        $this->put(route('pranota-lembur-karyawan.update', 2), [
+            'tanggal_pranota' => '2026-10-24',
+            'karyawans' => [[
+                'detail_id' => $kept->id, 'karyawan_id' => 3,
+                'jam_lembur' => '6 Jam', 'nominal_awal' => 10000,
+            ]],
+        ])->assertSessionHasNoErrors();
+        $this->assertDatabaseMissing('pranota_lembur_karyawans', ['pranota_lembur_karyawan_header_id' => 2, 'karyawan_id' => 2]);
+        // The removed dates become available again immediately.
+        $url = route('pranota-lembur-karyawan.employee-candidates', 2);
+        $response = $this->getJson($url)->assertOk();
+        $candidate = collect($response->json('data'))->firstWhere('karyawan_id', 2);
+        $this->assertNotNull($candidate);
+        $this->assertSame(['2026-10-19', '2026-10-20'], $candidate['tanggal_lembur']);
+        $this->postJson(route('pranota-lembur-karyawan.add-employees', 2), ['karyawan_ids' => [2]])->assertOk();
+        $this->assertSame(1, $header->karyawans()->where('karyawan_id', 2)->count());
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_invalid_or_incomplete_date_ranges_are_rejected_without_mutation(): void

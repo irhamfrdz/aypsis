@@ -13,8 +13,7 @@
     /* Paksa modal payroll lembur berada di layer teratas di atas sidebar fixed z-50 */
     #edit-pranota-modal,
     #riwayat-pranota-modal,
-    #pranota-modal,
-    #detailModal {
+    #pranota-modal {
         position: fixed !important;
         top: 0 !important;
         left: 0 !important;
@@ -312,9 +311,6 @@
                             <th scope="col" class="px-6 py-3 text-right text-xs font-bold text-gray-500 uppercase tracking-wider">
                                 Total Bayar
                             </th>
-                            <th scope="col" class="px-6 py-3 text-center text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                Aksi
-                            </th>
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
@@ -413,21 +409,16 @@
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-bold total-payout-text text-emerald-600" data-jam-lembur="{{ $isAllInPranota ? $totalJamKaryawan : ($data['unpranota_jam'] ?? $totalJamKaryawan) }}" data-nominal-lembur="{{ $isAllInPranota ? $data['total_nominal'] : ($data['unpranota_nominal'] ?? $data['total_nominal']) }}" data-nominal-awal="{{ $isAllInPranota ? $grandTotal : ($data['unpranota_grand_total'] ?? $grandTotal) }}" data-uang-makan-lembur="{{ $isAllInPranota ? $umlTotal : ($data['unpranota_uml'] ?? $umlTotal) }}" data-adjustment="0">
+                                    <span class="overtime-detail-data hidden" data-detail="{{ json_encode($data['detail']) }}"></span>
                                     <span class="ot-payout-amount">Rp {{ number_format($grandTotal, 0, ',', '.') }}</span>
                                     @if($isPartialInPranota)
                                         <div class="ot-remaining text-[10px] text-emerald-600 font-semibold no-underline">Sisa: Rp {{ number_format($data['unpranota_grand_total'], 0, ',', '.') }}</div>
                                     @endif
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-center text-sm">
-                                    <button type="button" data-nama="{{ $data['karyawan']->nama_lengkap }}" data-detail="{{ json_encode($data['detail']) }}" class="btn-detail text-indigo-600 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-3 py-1 rounded-md transition-colors font-medium">
-                                        <i class="fa-regular fa-eye" aria-hidden="true"></i>
-                                        Lihat Rincian
-                                    </button>
-                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="px-6 py-12 text-center">
+                                <td colspan="8" class="px-6 py-12 text-center">
                                     <div class="flex flex-col items-center justify-center">
                                         <div class="h-16 w-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
                                             <i class="fas fa-file-invoice-dollar text-2xl text-gray-400"></i>
@@ -544,47 +535,6 @@
                 </div>
             </div>
         </form>
-    </div>
-</div>
-
-<!-- Modal Detail -->
-<div id="detailModal" class="fixed inset-0 z-[99999] hidden overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
-    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
-        <div class="fixed inset-0 bg-gray-900/60 backdrop-blur-xs transition-opacity" aria-hidden="true" onclick="closeDetailModal()"></div>
-        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
-        <div class="relative z-10 inline-flex flex-col align-bottom bg-white rounded-xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-6xl xl:max-w-7xl sm:w-full border border-gray-100 max-h-[90vh]">
-            <div class="bg-white px-6 py-4 border-b border-gray-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 shrink-0">
-                <div class="flex items-center gap-3">
-                    <div class="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-full bg-indigo-100 text-indigo-600">
-                        <i class="fas fa-list"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-lg font-bold text-gray-900" id="detailTitle">
-                            Rincian Lembur
-                        </h3>
-                        <p class="text-xs text-gray-500">Rincian jam, tarif, uang makan libur, dan adjustment per tanggal lembur</p>
-                    </div>
-                </div>
-                <div class="flex items-center space-x-2 w-full sm:w-auto justify-end">
-                    <label for="filterDetailTanggal" class="text-xs font-medium text-gray-700 whitespace-nowrap">Filter:</label>
-                    <input type="text" id="filterDetailTanggal" placeholder="Cari tanggal..." class="px-2.5 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-indigo-500 focus:border-indigo-500 w-36 sm:w-48 shadow-sm">
-                    <button type="button" id="btnRefreshDetail" class="text-xs bg-indigo-50 text-indigo-600 hover:bg-indigo-100 border border-indigo-200 px-3 py-1.5 rounded-lg transition-colors flex items-center font-medium shadow-sm" title="Refresh & Reset Centang">
-                        <i class="fas fa-sync-alt mr-1.5"></i> Refresh
-                    </button>
-                    <button type="button" onclick="closeDetailModal()" class="text-gray-400 hover:text-gray-600 transition-colors p-1.5 rounded-lg hover:bg-gray-100 ml-1">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                    </button>
-                </div>
-            </div>
-            <div class="bg-white p-4 sm:p-6 flex-1 overflow-x-auto overflow-y-auto" id="detailContent">
-                <!-- Content will be injected here -->
-            </div>
-            <div class="bg-gray-50 px-6 py-3 border-t border-gray-200 flex justify-end shrink-0">
-                <button type="button" onclick="closeDetailModal()" class="w-full sm:w-auto inline-flex justify-center rounded-lg border border-gray-300 shadow-sm px-5 py-2 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none transition-colors">
-                    Tutup
-                </button>
-            </div>
-        </div>
     </div>
 </div>
 
@@ -981,299 +931,6 @@
 
 @push('scripts')
 <script>
-    document.querySelectorAll('.btn-detail').forEach(btn => {
-        btn.addEventListener('click', function() {
-            const tr = this.closest('tr');
-            const nama = this.getAttribute('data-nama');
-            let details = [];
-            try {
-                details = JSON.parse(this.getAttribute('data-detail'));
-                // Cek apakah data sudah pernah diinisialisasi (sudah ada properti selected)
-                let hasInitialized = details.some(r => r.hasOwnProperty('selected'));
-                if (!hasInitialized) {
-                    const allDatesInPranota = details.length > 0 && details.every(r => Boolean(r.is_in_pranota));
-                    details.forEach(r => {
-                        // Pada data campuran, hindari duplikasi otomatis. Jika semua tanggal
-                        // sudah dipranotakan, pilih semuanya agar dapat langsung diproses ulang.
-                        r.selected = allDatesInPranota || !r.is_in_pranota;
-                    });
-                    this.setAttribute('data-detail', JSON.stringify(details));
-                }
-            } catch (e) {
-                console.error("Gagal parse details", e);
-            }
-            
-            const btnEl = this;
-            const filterInput = document.getElementById('filterDetailTanggal');
-            filterInput.value = ''; // Reset filter when opening new modal
-            
-            // Recreate input to clear old event listeners
-            const newFilterInput = filterInput.cloneNode(true);
-            filterInput.parentNode.replaceChild(newFilterInput, filterInput);
-            
-            newFilterInput.addEventListener('input', function() {
-                renderDetail();
-            });
-
-            // Set up Refresh Button
-            const btnRefresh = document.getElementById('btnRefreshDetail');
-            const newBtnRefresh = btnRefresh.cloneNode(true);
-            btnRefresh.parentNode.replaceChild(newBtnRefresh, btnRefresh);
-
-            newBtnRefresh.addEventListener('click', async function() {
-                const icon = this.querySelector('i');
-                icon.classList.add('fa-spin');
-                
-                try {
-                    // Fetch latest data from server
-                    const currentUrl = new URL(window.location.href);
-                    
-                    // Add search param for this employee's NIK
-                    const tr = btnEl.closest('tr');
-                    const nik = tr.querySelector('td:nth-child(3)').innerText.trim();
-                    const karyawanId = tr.querySelector('.row-checkbox').value;
-                    
-                    currentUrl.searchParams.set('search', nik);
-                    
-                    const response = await fetch(currentUrl.toString());
-                    const htmlText = await response.text();
-                    
-                    // Parse HTML
-                    const parser = new DOMParser();
-                    const doc = parser.parseFromString(htmlText, 'text/html');
-                    
-                    // Find the button for this employee using checkbox value
-                    const newCheckbox = doc.querySelector(`input.row-checkbox[value="${karyawanId}"]`);
-                    if (newCheckbox) {
-                        const newBtn = newCheckbox.closest('tr').querySelector('.btn-detail');
-                        if (newBtn) {
-                            let newDetails = JSON.parse(newBtn.getAttribute('data-detail'));
-                            
-                            const allDatesInPranota = newDetails.length > 0 && newDetails.every(r => Boolean(r.is_in_pranota));
-                            newDetails.forEach(r => r.selected = allDatesInPranota || !r.is_in_pranota);
-                            
-                            // Update current button's attribute and details array
-                            btnEl.setAttribute('data-detail', JSON.stringify(newDetails));
-                            details = newDetails;
-                        }
-                    }
-                } catch (e) {
-                    console.error('Gagal merefresh data:', e);
-                    alert('Gagal mengambil data terbaru dari server.');
-                }
-                
-                newFilterInput.value = '';
-                icon.classList.remove('fa-spin');
-                renderDetail();
-            });
-            
-            function renderDetail() {
-                const filterVal = newFilterInput.value.toLowerCase().trim();
-                
-                let html = '<div class="overflow-x-auto border border-gray-200 rounded-lg shadow-sm"><table class="min-w-full divide-y divide-gray-200 text-left"><thead class="bg-gray-50"><tr>';
-                html += '<th class="px-3 py-3 text-center w-10"><input type="checkbox" id="detail-check-all" class="rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"></th>';
-                html += '<th class="px-3 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Tanggal</th>';
-                html += '<th class="px-3 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Tipe Hari</th>';
-                html += '<th class="px-3 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Jam Masuk</th>';
-                html += '<th class="px-3 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Jam Pulang</th>';
-                html += '<th class="px-3 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Durasi</th>';
-                html += '<th class="px-3 py-3 text-left text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Tarif/Rule</th>';
-                html += '<th class="px-3 py-3 text-right text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Nominal</th>';
-                html += '<th class="px-3 py-3 text-right text-xs font-bold text-orange-600 uppercase tracking-wider whitespace-nowrap">U. Makan Libur</th>';
-                html += '<th class="px-3 py-3 text-center text-xs font-bold text-gray-600 uppercase tracking-wider whitespace-nowrap">Adjustment</th>';
-                html += '</tr></thead><tbody class="divide-y divide-gray-200 bg-white">';
-                
-                let totalNominalAwal = 0;
-                let totalAdjustment = 0;
-                let total = 0;
-                let totalJam = 0;
-                let totalBiasa = 0;
-                let totalLibur = 0;
-                let totalNominalLembur = 0;
-                let totalUangMakanLembur = 0;
-                let selectableCount = 0;
-                let checkedCount = 0;
-                let rowCount = 0;
-                
-                // Hitung total dari SEMUA data (tidak terpengaruh filter pencarian)
-                if (details.length > 0) {
-                    details.forEach((row) => {
-                        selectableCount++;
-                        if (row.selected !== false) {
-                            checkedCount++;
-                        }
-                        
-                        let isChecked = row.selected !== false;
-                        
-                        if (isChecked) {
-                            let rowNominal = Number(row.nominal) || 0;
-                            let rowUml = Number(row.uang_makan_lembur) || 0;
-                            totalNominalLembur += rowNominal;
-                            totalUangMakanLembur += rowUml;
-                            totalNominalAwal += rowNominal + rowUml;
-                            totalAdjustment += Number(row.adjustment || 0);
-                            totalJam += Number(row.durasi_jam) || 0;
-                            if (row.tipe_hari === 'Hari Biasa') {
-                                totalBiasa += Number(row.durasi_jam) || 0;
-                            } else {
-                                totalLibur += Number(row.durasi_jam) || 0;
-                            }
-                        }
-                    });
-                }
-                let allChecked = selectableCount > 0 && checkedCount === selectableCount;
-                total = totalNominalAwal + totalAdjustment;
-                
-                if (details.length > 0) {
-                    details.forEach((row, i) => {
-                        // Apply filter untuk tampilan saja
-                        if (filterVal && !String(row.tanggal).toLowerCase().includes(filterVal)) {
-                            return; // Skip if filter doesn't match
-                        }
-                        
-                        rowCount++;
-                        let isPranota = Boolean(row.is_in_pranota);
-                        let isChecked = row.selected !== false;
-                        
-                        let adjVal = Number(row.adjustment) || 0;
-                        let adjColor = adjVal > 0 ? 'text-blue-600' : (adjVal < 0 ? 'text-red-600' : 'text-gray-400');
-                        let umlVal = Number(row.uang_makan_lembur) || 0;
-                        let rowBg = isPranota ? 'bg-emerald-50/30' : 'hover:bg-gray-50/80';
-
-                        html += `<tr class="${rowBg} transition-colors">
-                            <td class="px-3 py-2.5 text-center whitespace-nowrap">
-                                <input type="checkbox" class="detail-row-cb rounded border-gray-300 text-indigo-600 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" data-idx="${i}" ${isChecked ? 'checked' : ''} title="${isPranota ? 'Sudah pernah masuk ke ' + (row.pranota_nomor || 'Pranota') + ' dan dapat dipilih kembali' : ''}">
-                            </td>
-                            <td class="px-3 py-2.5 text-sm text-gray-900 font-medium whitespace-nowrap">
-                                <div><span class="font-semibold text-gray-800">${row.hari ? row.hari + ', ' : ''}</span>${row.tanggal}</div>
-                                ${isPranota ? `<div class="mt-0.5"><span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Sudah masuk pranota"><i class="fas fa-check-circle mr-1 text-emerald-600"></i> Masuk ${row.pranota_nomor || 'Pranota'}</span></div>` : ''}
-                            </td>
-                            <td class="px-3 py-2.5 text-sm text-gray-600 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${row.tipe_hari === 'Hari Libur' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-gray-100 text-gray-700'}">${row.tipe_hari}</span>
-                            </td>
-                            <td class="px-3 py-2.5 text-sm text-center text-gray-800 font-mono whitespace-nowrap">${row.jam_masuk || '-'}</td>
-                            <td class="px-3 py-2.5 text-sm text-center text-gray-800 font-mono whitespace-nowrap">${row.jam_pulang || '-'}</td>
-                            <td class="px-3 py-2.5 text-sm text-center font-bold text-indigo-600 whitespace-nowrap">${row.durasi_jam} Jam</td>
-                            <td class="px-3 py-2.5 text-sm text-gray-600 whitespace-nowrap">${row.rule}</td>
-                            <td class="px-3 py-2.5 text-sm text-right font-bold text-emerald-600 whitespace-nowrap">Rp ${Number(row.nominal).toLocaleString('id-ID')}</td>
-                            <td class="px-3 py-2.5 text-sm text-right whitespace-nowrap ${umlVal > 0 ? 'font-bold text-orange-600' : 'text-gray-400'}">${umlVal > 0 ? 'Rp ' + umlVal.toLocaleString('id-ID') : '-'}</td>
-                            <td class="px-3 py-2.5 text-sm text-center whitespace-nowrap">
-                                <input type="number" class="detail-adj-input w-28 px-2 py-1 border border-gray-300 rounded-md text-xs text-right font-mono focus:ring-1 focus:ring-indigo-400 focus:border-indigo-400 ${adjColor}" data-idx="${i}" value="${adjVal}" placeholder="0" step="1000">
-                                ${adjVal !== 0 ? `<div class="text-xs mt-0.5 font-semibold ${adjColor}">${adjVal > 0 ? '+' : ''}${adjVal.toLocaleString('id-ID')}</div>` : ''}
-                            </td>
-                        </tr>`;
-                    });
-                    
-                    if (rowCount > 0) {
-                        html += `<tr class="bg-gray-50 border-t-2 border-gray-200 font-semibold">
-                            <td colspan="9" class="px-4 py-3 text-right text-sm font-bold text-gray-900 tracking-wide">TOTAL TERPILIH</td>
-                            <td class="px-4 py-3 text-right text-sm font-bold text-emerald-700 whitespace-nowrap">Rp ${total.toLocaleString('id-ID')}</td>
-                        </tr>`;
-                    } else {
-                        html += '<tr><td colspan="10" class="px-4 py-6 text-center text-sm text-gray-500">Tidak ada rincian yang cocok dengan pencarian</td></tr>';
-                    }
-                } else {
-                    html += '<tr><td colspan="10" class="px-4 py-6 text-center text-sm text-gray-500">Tidak ada rincian</td></tr>';
-                }
-                html += '</tbody></table></div>';
-                
-                document.getElementById('detailContent').innerHTML = html;
-                
-                const checkAllCb = document.getElementById('detail-check-all');
-                if (checkAllCb) {
-                    checkAllCb.checked = allChecked && selectableCount > 0;
-                    checkAllCb.disabled = selectableCount === 0;
-                    checkAllCb.addEventListener('change', function() {
-                        const checked = this.checked;
-                        details.forEach(r => r.selected = checked);
-                        btnEl.setAttribute('data-detail', JSON.stringify(details));
-                        renderDetail(); 
-                    });
-                }
-                
-                document.querySelectorAll('.detail-row-cb').forEach(cb => {
-                    cb.addEventListener('change', function() {
-                        const idx = this.getAttribute('data-idx');
-                        details[idx].selected = this.checked;
-                        btnEl.setAttribute('data-detail', JSON.stringify(details));
-                        renderDetail();
-                    });
-                });
-
-                // Adjustment input listeners — update on blur/change agar tidak re-render saat sedang diketik
-                document.querySelectorAll('.detail-adj-input').forEach(input => {
-                    input.addEventListener('change', function() {
-                        const idx = this.getAttribute('data-idx');
-                        details[idx].adjustment = Number(this.value) || 0;
-                        btnEl.setAttribute('data-detail', JSON.stringify(details));
-                        renderDetail();
-                    });
-                    // Styling realtime saat mengetik
-                    input.addEventListener('input', function() {
-                        const val = Number(this.value) || 0;
-                        this.classList.remove('text-blue-600', 'text-red-600', 'text-gray-400');
-                        if (val > 0) this.classList.add('text-blue-600');
-                        else if (val < 0) this.classList.add('text-red-600');
-                        else this.classList.add('text-gray-400');
-                    });
-                });
-                
-                updateMainTable(totalJam, totalBiasa, totalLibur, total, totalNominalAwal, totalAdjustment, totalUangMakanLembur, totalNominalLembur);
-                
-                const cb = tr.querySelector('.row-checkbox');
-                if (cb && cb.checked && typeof updateCartFromRow === 'function') {
-                    updateCartFromRow(cb);
-                }
-            }
-            
-            function updateMainTable(totalJam, totalBiasa, totalLibur, totalNominal, totalNominalAwal, totalAdjustment, totalUml, totalLembur) {
-                const payoutTd = tr.querySelector('.total-payout-text');
-                if (payoutTd) {
-                    payoutTd.setAttribute('data-jam-lembur', totalJam);
-                    payoutTd.setAttribute('data-nominal-lembur', totalLembur !== undefined ? totalLembur : 0);
-                    payoutTd.setAttribute('data-nominal-awal', totalNominalAwal !== undefined ? totalNominalAwal : totalNominal);
-                    payoutTd.setAttribute('data-uang-makan-lembur', totalUml !== undefined ? totalUml : 0);
-                    payoutTd.setAttribute('data-adjustment', totalAdjustment !== undefined ? totalAdjustment : 0);
-                    const amountLabel = payoutTd.querySelector('.ot-payout-amount');
-                    if (amountLabel) {
-                        amountLabel.innerText = 'Rp ' + totalNominal.toLocaleString('id-ID');
-                    } else {
-                        payoutTd.innerText = 'Rp ' + totalNominal.toLocaleString('id-ID');
-                    }
-                }
-                
-                const biasaTd = tr.querySelector('td:nth-child(5)');
-                if (biasaTd) {
-                    biasaTd.innerHTML = totalBiasa > 0 
-                        ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">${totalBiasa} Jam</span>`
-                        : `<span class="text-gray-400">-</span>`;
-                }
-                
-                const liburTd = tr.querySelector('td:nth-child(6)');
-                if (liburTd) {
-                    liburTd.innerHTML = totalLibur > 0 
-                        ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">${totalLibur} Jam</span>`
-                        : `<span class="text-gray-400">-</span>`;
-                }
-
-                const umlTd = tr.querySelector('td:nth-child(7)');
-                if (umlTd) {
-                    umlTd.innerHTML = totalUml > 0 
-                        ? `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-800">Rp ${totalUml.toLocaleString('id-ID')}</span>`
-                        : `<span class="text-gray-400">-</span>`;
-                }
-            }
-            
-            document.getElementById('detailTitle').innerText = 'Rincian Lembur: ' + nama;
-            renderDetail();
-            document.getElementById('detailModal').classList.remove('hidden');
-        });
-    });
-
-    function closeDetailModal() {
-        document.getElementById('detailModal').classList.add('hidden');
-    }
-
     // --- LOGIKA PRANOTA MODAL ---
     let pranotaCart = JSON.parse(sessionStorage.getItem('lembur_pranota_cart')) || {};
 
@@ -1311,11 +968,11 @@
 
             let adjustment = parseInt(payoutTd ? payoutTd.getAttribute('data-adjustment') : 0) || 0;
             
-            // Periksa dari data-detail pada btn-detail jika ada penyesuaian dari modal rincian
-            const btnDetail = tr.querySelector('.btn-detail');
+            // Data tanggal lembur untuk memasukkan hari yang belum masuk pranota
+            const detailData = tr.querySelector('.overtime-detail-data');
             let details = [];
             try {
-                details = JSON.parse(btnDetail ? btnDetail.getAttribute('data-detail') : '[]');
+                details = JSON.parse(detailData ? detailData.getAttribute('data-detail') : '[]');
             } catch(e) {}
             
             let selectedDates = [];
@@ -1605,7 +1262,7 @@
     }
 
     function ensureModalsInBody() {
-        ['pranota-modal', 'detailModal', 'riwayat-pranota-modal', 'edit-pranota-modal'].forEach(function(modalId) {
+        ['pranota-modal', 'riwayat-pranota-modal', 'edit-pranota-modal'].forEach(function(modalId) {
             const modal = document.getElementById(modalId);
             if (modal) {
                 modal.style.setProperty('position', 'fixed', 'important');

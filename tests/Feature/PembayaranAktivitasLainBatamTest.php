@@ -101,6 +101,65 @@ class PembayaranAktivitasLainBatamTest extends TestCase
         });
     }
 
+    public function test_palka_multiple_expense_accounts_are_saved_updated_and_posted_as_balanced_journal(): void
+    {
+        $this->withoutMiddleware();
+        foreach (['2026_12_19_000002_add_jenis_barang_palka_to_payments.php', '2026_12_19_000003_add_palka_driver_and_ship_to_payments.php', '2026_12_19_000004_add_no_kartu_ob_to_payments.php'] as $migration) {
+            (require database_path('migrations/'.$migration))->up();
+        }
+        Schema::create('karyawans', function (Blueprint $table) {
+            $table->id();
+            $table->string('divisi');
+            $table->string('pekerjaan')->nullable();
+            $table->date('tanggal_berhenti')->nullable();
+        });
+        Schema::create('master_kapals', function (Blueprint $table) {
+            $table->id();
+            $table->softDeletes();
+        });
+        Schema::table('mobils', fn (Blueprint $table) => $table->unsignedBigInteger('karyawan_id')->nullable());
+        DB::table('karyawans')->insert(['id' => 1, 'divisi' => 'SUPIR']);
+        DB::table('master_kapals')->insert(['id' => 1]);
+        $expenseA = DB::table('akun_coa')->insertGetId(['saldo' => 0]);
+        $expenseB = DB::table('akun_coa')->insertGetId(['saldo' => 0]);
+        $bank = DB::table('akun_coa')->insertGetId(['saldo' => 1000]);
+        $payload = [
+            'tanggal' => '2026-12-19', 'jenis_aktivitas' => 'Pembayaran Pengantaran Palka',
+            'jenis_barang_palka' => 'PIPA', 'palka_supir_id' => 1, 'palka_kapal_id' => 1,
+            'lokasi' => 'jakarta', 'penerima' => 'Supir', 'keterangan' => 'Pengantaran Palka',
+            'akun_bank_id' => $bank, 'jumlah' => 999,
+            'akun_details' => [
+                ['akun_coa_id' => $expenseA, 'nominal' => 100, 'memo' => 'Biaya pertama'],
+                ['akun_coa_id' => $expenseB, 'nominal' => 250, 'memo' => 'Biaya kedua'],
+            ],
+        ];
+        $this->post(route('pembayaran-aktivitas-lain.store'), $payload)->assertSessionHasNoErrors()
+            ->assertRedirect(route('pembayaran-aktivitas-lain.index'));
+        $payment = PembayaranAktivitasLain::firstOrFail();
+        $this->assertSame(350, $payment->jumlah);
+        $this->assertSame('kredit', $payment->debit_kredit);
+        $this->assertCount(2, $payment->akun_details);
+        $this->assertSame('debit', $payment->akun_details[0]['debit_kredit']);
+        $this->assertEquals(350, DB::table('coa_transactions')->sum('debit'));
+        $this->assertEquals(350, DB::table('coa_transactions')->sum('kredit'));
+        $this->assertEquals(650, DB::table('akun_coa')->find($bank)->saldo);
+
+        $payload['akun_details'][1]['nominal'] = 300;
+        app(PembayaranAktivitasLainController::class)->update(Request::create('/payment', 'PUT', $payload), $payment);
+        $this->assertSame(400, $payment->fresh()->jumlah);
+        $this->assertEquals(600, DB::table('akun_coa')->find($bank)->saldo);
+        $this->assertEquals(100, DB::table('akun_coa')->find($expenseA)->saldo);
+        $this->assertEquals(300, DB::table('akun_coa')->find($expenseB)->saldo);
+
+        app(PembayaranAktivitasLainController::class)->updateJumlah(Request::create('/payment/amount', 'PATCH', ['jumlah' => 999]), $payment->fresh());
+        $this->assertSame(400, $payment->fresh()->jumlah);
+
+        $payload['akun_details'][0]['debit_kredit'] = 'kredit';
+        $payload['akun_details'][1]['debit_kredit'] = 'debit';
+        $this->post(route('pembayaran-aktivitas-lain.store'), $payload)->assertSessionHasErrors('akun_details');
+        $this->assertSame(1, PembayaranAktivitasLain::count());
+    }
+
     public function test_batam_vehicle_payment_does_not_require_accounts_or_create_journal(): void
     {
         $this->withoutMiddleware();

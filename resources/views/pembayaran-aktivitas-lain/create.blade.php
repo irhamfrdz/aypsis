@@ -139,6 +139,7 @@
                         <option value="">Pilih Jenis Aktivitas</option>
                         <option value="Pembayaran Kendaraan" {{ old('jenis_aktivitas') == 'Pembayaran Kendaraan' ? 'selected' : '' }}>Pembayaran Kendaraan</option>
                         <option value="Pembayaran Kapal" {{ old('jenis_aktivitas') == 'Pembayaran Kapal' ? 'selected' : '' }}>Pembayaran Kapal</option>
+                        <option value="Pembayaran Pengantaran Palka" {{ old('jenis_aktivitas') == 'Pembayaran Pengantaran Palka' ? 'selected' : '' }}>Pembayaran Pengantaran Palka</option>
                         <option value="Pembayaran Adjustment Uang Jalan" {{ in_array(old('jenis_aktivitas'), ['Pembayaran Adjusment Uang Jalan', 'Pembayaran Adjustment Uang Jalan']) ? 'selected' : '' }}>Pembayaran Adjustment Uang Jalan</option>
                         <option value="Pembayaran Lain Lain" {{ old('jenis_aktivitas') == 'Pembayaran Lain Lain' ? 'selected' : '' }}>Pembayaran Lain Lain</option>
                     </select>
@@ -146,6 +147,8 @@
                         <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                     @enderror
                 </div>
+
+                @include('pembayaran-aktivitas-lain._barang-palka', ['payment' => null])
 
                 <!-- Lokasi pembayaran -->
                 <div id="lokasi_kendaraan_field">
@@ -327,9 +330,10 @@
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <div class="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700">02</span>
-                    <div><h2 class="font-semibold text-slate-900">Nilai pembayaran & pajak</h2><p class="mt-0.5 text-xs text-slate-500">Masukkan jumlah dan periksa nominal PPh bila berlaku.</p></div>
+                    <div><h2 id="payment_section_two_title" class="font-semibold text-slate-900">Nilai pembayaran & pajak</h2><p id="payment_section_two_hint" class="mt-0.5 text-xs text-slate-500">Masukkan jumlah dan periksa nominal PPh bila berlaku.</p></div>
                 </div>
-                <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+                @include('pembayaran-aktivitas-lain._palka-driver-ship', ['payment' => null])
+                <div id="payment_amount_fields" class="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <!-- Jumlah -->
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-2">Jumlah (Rp) <span class="text-red-500">*</span></label>
@@ -375,6 +379,7 @@
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700">03</span>
                     <div><h2 class="font-semibold text-slate-900">Akun & jurnal</h2><p class="mt-0.5 text-xs text-slate-500">Pilih akun biaya, Bank/Kas, dan arah transaksi.</p></div>
                 </div>
+                <div id="palka_amount_target" class="hidden mb-5"></div>
                 <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <!-- Akun Biaya -->
                 <div id="akun_coa_field" class="{{ old('jenis_aktivitas') === 'Pembayaran Kendaraan' && old('lokasi') === 'batam' ? 'hidden' : '' }}">
@@ -437,7 +442,7 @@
                 </div>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section id="payment_recipient_section" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <div class="mb-5 flex items-start gap-3 border-b border-slate-100 pb-4">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700">04</span>
                     <div><h2 class="font-semibold text-slate-900">Penerima & catatan</h2><p class="mt-0.5 text-xs text-slate-500">Pilih karyawan atau ketik nama penerima, lalu isi keterangan.</p></div>
@@ -1312,7 +1317,7 @@ function initializeSelect2() {
         const jumlahValue = document.getElementById('jumlah_input_value');
         
         if (!jumlahDisplay) return;
-        if (jenisAktivitas === 'Pembayaran Lain Lain') {
+        if (['Pembayaran Lain Lain', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas)) {
             window.updateAkunDetails?.();
             return;
         }
@@ -1474,7 +1479,7 @@ function initializeSelect2() {
     function toggleDoubleBookFields() {
         const isBatamVehicle = jenisAktivitas.value === 'Pembayaran Kendaraan'
             && document.getElementById('lokasi_kendaraan_select').value === 'batam';
-        const isMultiAccount = ['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas.value);
+        const isMultiAccount = ['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value);
         [
             ['debit_kredit_field', debitKreditSelect],
             ['akun_coa_field', akunBiayaSelect],
@@ -1483,7 +1488,7 @@ function initializeSelect2() {
             const hidden = isBatamVehicle || (isMultiAccount && fieldId === 'akun_coa_field')
                 || (jenisAktivitas.value === 'Pembayaran Lain Lain' && fieldId === 'debit_kredit_field'
                     && document.getElementById('gunakan_debit_kredit_per_akun').checked)
-                || (jenisAktivitas.value === 'Pembayaran Kendaraan' && fieldId === 'debit_kredit_field');
+                || (['Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value) && fieldId === 'debit_kredit_field');
             document.getElementById(fieldId).classList.toggle('hidden', hidden);
             select.required = !hidden;
             select.disabled = hidden;
@@ -1498,7 +1503,7 @@ function initializeSelect2() {
     toggleDoubleBookFields();
     
     function updateJournalPreview() {
-        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas.value)) {
+        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value)) {
             journalPreview.classList.add('hidden');
             return;
         }
@@ -1632,12 +1637,12 @@ function initializeSelect2() {
         
         const jenisAktivitas = document.getElementById('jenis_aktivitas').value;
         if (jenisAktivitas !== 'Pembayaran Kendaraan' || document.getElementById('lokasi_kendaraan_select').value !== 'batam') {
-            if (jenisAktivitas !== 'Pembayaran Kendaraan'
+            if (!['Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas)
                 && !(jenisAktivitas === 'Pembayaran Lain Lain' && document.getElementById('gunakan_debit_kredit_per_akun').checked)) requiredFields.push({ id: 'debit_kredit', name: 'Debit/Kredit Bank/Kas' });
-            if (!['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas)) requiredFields.push({ id: 'akun_coa_select', name: 'Akun Biaya' });
+            if (!['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas)) requiredFields.push({ id: 'akun_coa_select', name: 'Akun Biaya' });
             requiredFields.push({ id: 'akun_bank_select', name: 'Bank/Kas' });
         }
-        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas) && !window.validateAkunDetails()) {
+        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas) && !window.validateAkunDetails()) {
             showErrorMessage('Pilih akun, arah Bank/Kas, dan nominal positif.');
             return false;
         }

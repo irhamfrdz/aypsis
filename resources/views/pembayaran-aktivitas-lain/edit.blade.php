@@ -136,12 +136,18 @@
                         <option value="">Pilih Jenis Aktivitas</option>
                         <option value="Pembayaran Kendaraan" {{ old('jenis_aktivitas', $pembayaranAktivitasLain->jenis_aktivitas) == 'Pembayaran Kendaraan' ? 'selected' : '' }}>Pembayaran Kendaraan</option>
                         <option value="Pembayaran Kapal" {{ old('jenis_aktivitas', $pembayaranAktivitasLain->jenis_aktivitas) == 'Pembayaran Kapal' ? 'selected' : '' }}>Pembayaran Kapal</option>
+                        <option value="Pembayaran Pengantaran Palka" {{ old('jenis_aktivitas', $pembayaranAktivitasLain->jenis_aktivitas) == 'Pembayaran Pengantaran Palka' ? 'selected' : '' }}>Pembayaran Pengantaran Palka</option>
                         <option value="Pembayaran Adjustment Uang Jalan" {{ in_array(old('jenis_aktivitas', $pembayaranAktivitasLain->jenis_aktivitas), ['Pembayaran Adjusment Uang Jalan', 'Pembayaran Adjustment Uang Jalan']) ? 'selected' : '' }}>Pembayaran Adjustment Uang Jalan</option>
                         <option value="Pembayaran Lain Lain" {{ old('jenis_aktivitas', $pembayaranAktivitasLain->jenis_aktivitas) == 'Pembayaran Lain Lain' ? 'selected' : '' }}>Pembayaran Lain Lain</option>
                     </select>
                     @error('jenis_aktivitas')
                         <p class="text-red-500 text-xs mt-1">{{ $message }}</p>
                     @enderror
+                </div>
+
+                @include('pembayaran-aktivitas-lain._barang-palka', ['payment' => $pembayaranAktivitasLain])
+                <div class="md:col-span-2">
+                    @include('pembayaran-aktivitas-lain._palka-driver-ship', ['payment' => $pembayaranAktivitasLain])
                 </div>
 
                 <!-- Lokasi pembayaran -->
@@ -1222,7 +1228,7 @@ function initializeSelect2() {
         const jumlahDisplay = document.getElementById('jumlah_input_display');
         
         if (!jumlahDisplay) return;
-        if (jenisAktivitasVal === 'Pembayaran Lain Lain') {
+        if (['Pembayaran Lain Lain', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitasVal)) {
             window.updateAkunDetails?.();
             return;
         }
@@ -1327,7 +1333,7 @@ function initializeSelect2() {
     function toggleDoubleBookFields() {
         const isBatamVehicle = jenisAktivitas.value === 'Pembayaran Kendaraan'
             && document.getElementById('lokasi_kendaraan_select').value === 'batam';
-        const isMultiAccount = ['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas.value);
+        const isMultiAccount = ['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value);
         [
             ['debit_kredit_field', debitKreditSelect],
             ['akun_coa_field', akunBiayaSelect],
@@ -1336,7 +1342,7 @@ function initializeSelect2() {
             const hidden = isBatamVehicle || (isMultiAccount && fieldId === 'akun_coa_field')
                 || (jenisAktivitas.value === 'Pembayaran Lain Lain' && fieldId === 'debit_kredit_field'
                     && document.getElementById('gunakan_debit_kredit_per_akun').checked)
-                || (jenisAktivitas.value === 'Pembayaran Kendaraan' && fieldId === 'debit_kredit_field');
+                || (['Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value) && fieldId === 'debit_kredit_field');
             document.getElementById(fieldId).classList.toggle('hidden', hidden);
             select.required = !hidden;
             select.disabled = hidden;
@@ -1351,7 +1357,7 @@ function initializeSelect2() {
     toggleDoubleBookFields();
     
     function updateJournalPreview() {
-        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas.value)) {
+        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value)) {
             journalPreview.classList.add('hidden');
             return;
         }
@@ -1465,12 +1471,12 @@ function initializeSelect2() {
         ];
 
         if (document.getElementById('jenis_aktivitas').value !== 'Pembayaran Kendaraan' || document.getElementById('lokasi_kendaraan_select').value !== 'batam') {
-            if (jenisAktivitas.value !== 'Pembayaran Kendaraan'
+            if (!['Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value)
                 && !(jenisAktivitas.value === 'Pembayaran Lain Lain' && document.getElementById('gunakan_debit_kredit_per_akun').checked)) requiredFields.push({ id: 'debit_kredit', name: 'Debit/Kredit Bank/Kas' });
-            if (!['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas.value)) requiredFields.push({ id: 'akun_coa_select', name: 'Akun Biaya' });
+            if (!['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value)) requiredFields.push({ id: 'akun_coa_select', name: 'Akun Biaya' });
             requiredFields.push({ id: 'akun_bank_select', name: 'Bank/Kas' });
         }
-        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan'].includes(jenisAktivitas.value) && !window.validateAkunDetails()) {
+        if (['Pembayaran Lain Lain', 'Pembayaran Kendaraan', 'Pembayaran Pengantaran Palka'].includes(jenisAktivitas.value) && !window.validateAkunDetails()) {
             showErrorMessage('Pilih akun, arah Bank/Kas, dan nominal positif.');
             return false;
         }

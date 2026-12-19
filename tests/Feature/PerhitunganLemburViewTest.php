@@ -57,7 +57,7 @@ class PerhitunganLemburViewTest extends TestCase
         $this->assertSame('Sisa: Rp 80.000', trim($xpath->query('//div[contains(@class,"ot-remaining")]')->item(0)->textContent));
         $this->assertSame('Rp 165.000', trim($xpath->query('//span[@class="ot-payout-amount"]')->item(0)->textContent));
         $this->assertSame(3, $xpath->query('//table[contains(@class,"ot-table")]/tbody/tr')->length);
-        $this->assertSame(9, $xpath->query('//table[contains(@class,"ot-table")]/thead/tr/th')->length);
+        $this->assertSame(8, $xpath->query('//table[contains(@class,"ot-table")]/thead/tr/th')->length);
         $this->assertSame(3, $xpath->query('//span[@class="ot-avatar"]')->length);
         $this->assertStringContainsString('2 Hari Lembur', $html);
     }
@@ -70,7 +70,9 @@ class PerhitunganLemburViewTest extends TestCase
         $this->assertSame('80000', $checkboxes->item(0)->getAttribute('data-nominal-awal'));
         $this->assertSame('165000', $checkboxes->item(1)->getAttribute('data-nominal-awal'));
         $this->assertSame('6', $checkboxes->item(0)->getAttribute('data-jam-lembur'));
-        $details = $xpath->query('//button[contains(@class,"btn-detail")]');
+        $this->assertSame(0, $xpath->query('//button[contains(@class,"btn-detail")]')->length);
+        $this->assertSame(0, $xpath->query('//*[@id="detailModal"]')->length);
+        $details = $xpath->query('//span[contains(@class,"overtime-detail-data")]');
         $this->assertSame(3, $details->length);
         $this->assertSame('2026-11-02', json_decode($details->item(0)->getAttribute('data-detail'), true)[0]['tanggal']);
         $this->assertSame('Karyawan Contoh 0', trim($xpath->query('//div[contains(@class,"ot-employee-name")]')->item(0)->textContent));
@@ -88,7 +90,7 @@ class PerhitunganLemburViewTest extends TestCase
     {
         [$html, $xpath] = $this->render([]);
         $this->assertStringContainsString('Tidak ada data lembur', $html);
-        $this->assertSame('9', $xpath->query('//table[contains(@class,"ot-table")]/tbody/tr/td')->item(0)->getAttribute('colspan'));
+        $this->assertSame('8', $xpath->query('//table[contains(@class,"ot-table")]/tbody/tr/td')->item(0)->getAttribute('colspan'));
         $this->assertSame(0, $xpath->query('//div[contains(@class,"ot-status-partial")]')->length);
     }
 
@@ -123,7 +125,7 @@ class PerhitunganLemburViewTest extends TestCase
         $unlocked = $modal.'//tr[@data-nomor="pml-test-101"]';
         $this->assertSame(1, $xpath->query($locked.'//button[@disabled]')->length);
         $this->assertSame(0, $xpath->query($locked.'//button[@title="Edit Pranota"]')->length);
-        $this->assertSame(1, $xpath->query($unlocked.'//button[@title="Tambah Karyawan ke Pranota"]')->length);
+        $this->assertSame(1, $xpath->query($unlocked.'//button[@title="Tambah Karyawan / Hari Lembur ke Pranota"]')->length);
         $this->assertSame(1, $xpath->query($unlocked.'//button[@title="Edit Pranota"]')->length);
         $this->assertSame(3, $xpath->query($modal.'//form')->length);
         $this->assertStringContainsString('confirm(', $xpath->query($modal.'//form')->item(0)->getAttribute('onsubmit'));

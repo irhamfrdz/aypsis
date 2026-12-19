@@ -70,8 +70,6 @@
 .overtime-page .ot-table td:nth-child(7), .overtime-page .ot-table td:nth-child(8) { font-variant-numeric: tabular-nums; }
 .overtime-page .ot-table .total-payout-text { color: #15803d; font-size: 14px; font-weight: 700; }
 .overtime-page .ot-table .ot-remaining { margin-top: 4px; color: #64748b; font-size: 11px; font-weight: 400; }
-.overtime-page .ot-table .btn-detail { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; border: 1px solid #bfdbfe; border-radius: 8px; padding: 6px 9px; color: #2563eb; background: white; font-size: 11px; font-weight: 500; white-space: normal; }
-.overtime-page .ot-table .btn-detail:hover { background: #eff6ff; }
 .overtime-page button, .overtime-page a { transition: background-color 160ms, border-color 160ms; }
 .overtime-page button:focus-visible, .overtime-page a:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
 @media (max-width: 1199px) {
