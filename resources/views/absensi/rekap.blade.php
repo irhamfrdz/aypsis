@@ -307,6 +307,9 @@
                                 </td>
                                 <td class="ar-col-name px-6 py-4 whitespace-nowrap font-medium">
                                     {{ $karyawan->nama_lengkap }}
+                                    @if($karyawan->id < 0)
+                                        <span class="block text-[10px] font-medium text-indigo-600">Non-Karyawan</span>
+                                    @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-gray-500">
                                     {{ $karyawan->penempatan ?: '-' }}
@@ -1274,7 +1277,7 @@
                 } else {
                     let tipeAction = typeLabel.includes('Masuk') ? 'Masuk' : (typeLabel.includes('Pulang') ? 'Pulang' : '');
                     let ajukanUrl = '';
-                    if (item.karyawan_id && item.date_raw && tipeAction) {
+                    if (item.karyawan_id > 0 && item.date_raw && tipeAction) {
                         ajukanUrl = `{{ route('master.persetujuan-absensi-lupa.create') }}?karyawan_id=${item.karyawan_id}&tanggal=${item.date_raw}&tipe_absen=${tipeAction}`;
                     }
 

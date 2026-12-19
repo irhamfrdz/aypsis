@@ -917,9 +917,9 @@ class AbsensiController extends Controller
         $startDate = Carbon::parse($startDateStr)->startOfDay();
         $endDate = Carbon::parse($endDateStr)->endOfDay();
 
-        // Filter by Status Karyawan
+        // Include non-employees using a read-only projection with distinct row IDs.
         $statusKaryawan = $request->input('status_karyawan', 'aktif');
-        $karyawansQuery = Karyawan::query();
+        $karyawansQuery = \App\Services\AttendanceRecapEmployees::query();
         if ($statusKaryawan === 'aktif') {
             $karyawansQuery->whereNull('tanggal_berhenti');
         } elseif ($statusKaryawan === 'berhenti') {
@@ -959,36 +959,36 @@ class AbsensiController extends Controller
             $dateExpr = $driver === 'sqlite' ? "date(datetime(waktu, '-6 hours'))" : 'DATE(DATE_SUB(waktu, INTERVAL 6 HOUR))';
 
             if ($kehadiran === 'tidak_absen_masuk') {
-                $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
-                    $q->select(\DB::raw($dateExpr))
+                $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
+                    $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
                         ->whereBetween('waktu', [$startObj, $endObj])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) IN ("masuk", "check in") THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_absen_pulang') {
-                $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
-                    $q->select(\DB::raw($dateExpr))
+                $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
+                    $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
                         ->whereBetween('waktu', [$startObj, $endObj])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_absen_istirahat') {
-                $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
-                    $q->select(\DB::raw($dateExpr))
+                $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
+                    $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
                         ->whereBetween('waktu', [$startObj, $endObj])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) LIKE "%istirahat%" THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_lengkap') {
-                $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
-                    $q->select(\DB::raw($dateExpr))
+                $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
+                    $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
                         ->whereBetween('waktu', [$startObj, $endObj])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('(SUM(CASE WHEN LOWER(tipe) IN ("masuk", "check in") THEN 1 ELSE 0 END) = 0) OR (SUM(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN 1 ELSE 0 END) = 0)');
                 });
             } elseif ($kehadiran === 'terlambat') {
-                $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
-                    $q->select(\DB::raw($dateExpr))
+                $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
+                    $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
                         ->whereBetween('waktu', [$startObj, $endObj])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw("SUM(CASE WHEN LOWER(REPLACE(tipe, '_', ' ')) IN ('masuk', 'check in', 'in') THEN 1 ELSE 0 END) > 0");
@@ -1039,8 +1039,8 @@ class AbsensiController extends Controller
 
         $pekerjaans = Karyawan::whereNotNull('pekerjaan')->where('pekerjaan', '!=', '')->distinct()->pluck('pekerjaan');
         $divisis = Karyawan::whereNotNull('divisi')->where('divisi', '!=', '')->distinct()->pluck('divisi');
-        $cabangs = Karyawan::whereNotNull('cabang')->where('cabang', '!=', '')->distinct()->pluck('cabang');
-        $penempatans = Karyawan::whereNotNull('penempatan')->where('penempatan', '!=', '')->distinct()->pluck('penempatan');
+        $cabangs = \App\Services\AttendanceRecapEmployees::query()->whereNotNull('cabang')->where('cabang', '!=', '')->distinct()->pluck('cabang');
+        $penempatans = \App\Services\AttendanceRecapEmployees::query()->whereNotNull('penempatan')->where('penempatan', '!=', '')->distinct()->pluck('penempatan');
 
         $grupMap = [
             'GAJI' => ['TUNAI', 'TRANSFER', 'ABK', 'MAGANG', 'HARIAN'],
@@ -1049,7 +1049,7 @@ class AbsensiController extends Controller
             'LEMBUR' => ['KANTOR JAKARTA', 'PELABUHAN', 'PELABUHAN 1', 'GARASI', 'KANTOR BATAM', 'PELABUHAN BATAM'],
             'CUTI' => [],
         ];
-        $karyawansGrups = Karyawan::whereNull('tanggal_berhenti')->whereNotNull('grup')->pluck('grup');
+        $karyawansGrups = \App\Services\AttendanceRecapEmployees::query()->whereNull('tanggal_berhenti')->whereNotNull('grup')->pluck('grup');
         foreach ($karyawansGrups as $grupArray) {
             if (is_string($grupArray)) {
                 $grupArray = json_decode($grupArray, true);
@@ -1139,7 +1139,7 @@ class AbsensiController extends Controller
 
         $lemburStartByEmp = $rawLogs->filter(function ($r) use ($lemburStarts) {
             return in_array(strtolower(str_replace('_', ' ', $r->tipe)), $lemburStarts);
-        })->groupBy('karyawan_id');
+        })->groupBy('nik');
 
         $attendance = $rawLogs->map(function ($r) use ($lemburStarts, $lemburEnds, $lemburStartByEmp) {
             $tipe = strtolower(str_replace('_', ' ', $r->tipe));
@@ -1149,7 +1149,7 @@ class AbsensiController extends Controller
                 $tanggal_kerja = Carbon::parse($r->waktu)->toDateString();
             } elseif (in_array($tipe, $lemburEnds)) {
                 // Find the nearest preceding lembur-start for this employee
-                $empStarts = $lemburStartByEmp->get($r->karyawan_id ?? $r->nik, collect());
+                $empStarts = $lemburStartByEmp->get($r->nik, collect());
                 $window = Carbon::parse($r->waktu)->subHours(24);
                 $matched = $empStarts->filter(function ($s) use ($r, $window) {
                     return $s->waktu <= $r->waktu && $s->waktu >= $window;
@@ -1169,7 +1169,7 @@ class AbsensiController extends Controller
                 return $r->tanggal_kerja >= $startDate->toDateString()
                     && $r->tanggal_kerja <= $endDate->toDateString();
             })
-            ->groupBy('karyawan_id');
+            ->groupBy('nik');
 
         // Fetch all approved permissions/leaves in the selected month
         $cutis = \Illuminate\Support\Facades\DB::table('cutis')
@@ -1207,7 +1207,7 @@ class AbsensiController extends Controller
         $workingHours = new WorkingHoursService;
         $rekapData = [];
         foreach ($karyawans as $karyawan) {
-            $logs = $attendance->get($karyawan->id, collect());
+            $logs = $attendance->get($karyawan->nik, collect());
             $karyawanPermissions = $permissions->get($karyawan->id, collect());
 
             // Group logs by Date to get unique check-in dates

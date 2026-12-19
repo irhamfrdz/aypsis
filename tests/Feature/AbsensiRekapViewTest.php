@@ -15,7 +15,7 @@ class AbsensiRekapViewTest extends TestCase
         $this->app->instance('request', $request);
         view()->share('errors', new \Illuminate\Support\ViewErrorBag);
         $people = $empty ? collect() : collect([
-            (new Karyawan)->forceFill(['id' => 1, 'nik' => '0233', 'nama_lengkap' => 'ACENG JAELANI', 'departemen' => 'JAKARTA PELABUHAN']),
+            (new Karyawan)->forceFill(['id' => 1, 'nik' => '0233', 'nama_lengkap' => 'ACENG JAELANI', 'departemen' => 'JAKARTA PELABUHAN', 'penempatan' => 'JAKARTA PELABUHAN']),
             (new Karyawan)->forceFill(['id' => 2, 'nik' => '1676', 'nama_lengkap' => 'AF TIAR', 'departemen' => null]),
         ]);
         $stats = [

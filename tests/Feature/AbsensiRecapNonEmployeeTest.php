@@ -1,0 +1,90 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Controllers\AbsensiController;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class AbsensiRecapNonEmployeeTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        foreach (['karyawans', 'karyawan_tidak_tetaps'] as $name) {
+            Schema::create($name, function (Blueprint $table) use ($name) {
+                $table->id();
+                foreach (['nik', 'nama_lengkap', 'nama_panggilan', 'penempatan', 'divisi', 'cabang', 'pekerjaan', 'departemen', 'status', 'grup_bpjs'] as $column) {
+                    $table->string($column)->nullable();
+                }
+                $table->text($name === 'karyawans' ? 'grup' : 'group')->nullable();
+                $table->date('tanggal_berhenti')->nullable();
+            });
+        }
+        Schema::create('absensis', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('karyawan_id')->nullable();
+            $table->string('nik');
+            $table->string('tipe');
+            $table->dateTime('waktu');
+            $table->date('tanggal_kerja_manual')->nullable();
+        });
+        foreach (['permohonan_izins', 'cutis'] as $name) {
+            Schema::create($name, function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('karyawan_id');
+                foreach (['status', 'jenis_izin', 'jenis_cuti', 'keterangan', 'alasan'] as $column) {
+                    $table->string($column)->nullable();
+                }
+                $table->date('tanggal_mulai');
+                $table->date('tanggal_selesai');
+            });
+        }
+        Schema::create('hari_liburs', function (Blueprint $table) {
+            $table->id();
+            $table->date('tanggal');
+        });
+        Schema::create('departemens', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_departemen');
+            $table->boolean('is_active');
+        });
+        DB::table('karyawans')->insert(['id' => 3, 'nik' => '0003', 'nama_lengkap' => 'Karyawan Tetap', 'status' => 'active', 'penempatan' => 'KANTOR JAKARTA']);
+        DB::table('karyawan_tidak_tetaps')->insert(['id' => 3, 'nik' => 'P0023', 'nama_lengkap' => 'MUHAMMAD SUHARMIN', 'penempatan' => 'JAKARTA PELABUHAN', 'divisi' => 'NON KARYAWAN', 'cabang' => 'JAKARTA', 'group' => '["UANG MAKAN"]']);
+        DB::table('absensis')->insert([
+            ['karyawan_id' => null, 'nik' => 'P0023', 'tipe' => 'Masuk', 'waktu' => '2026-12-18 10:00:00'],
+            ['karyawan_id' => null, 'nik' => 'P0023', 'tipe' => 'Pulang', 'waktu' => '2026-12-18 17:00:00'],
+        ]);
+    }
+
+    private function recap(array $parameters = []): array
+    {
+        $request = Request::create('/absensi/rekap', 'GET', $parameters + ['start_date' => '2026-12-18', 'end_date' => '2026-12-18']);
+        $this->app->instance('request', $request);
+
+        return (new AbsensiController)->rekap($request)->getData();
+    }
+
+    public function test_non_employee_uses_own_placement_and_nik_without_overwriting_same_employee_id(): void
+    {
+        $data = $this->recap();
+        $this->assertSame(2, $data['karyawans']->total());
+        $non = $data['karyawans']->firstWhere('nik', 'P0023');
+        $this->assertSame('JAKARTA PELABUHAN', $non->penempatan);
+        $this->assertSame(-3, $non->id);
+        $this->assertSame(1, $data['rekapData'][-3]['total_masuk']);
+        $this->assertSame(0, $data['rekapData'][3]['total_masuk']);
+        $this->assertSame(0, $data['rekapData'][-3]['terlambat_kali']);
+    }
+
+    public function test_search_group_placement_and_attendance_filters_include_non_employees(): void
+    {
+        foreach ([['search' => 'SUHARMIN'], ['grup' => 'UANG MAKAN'], ['penempatan' => 'JAKARTA PELABUHAN'], ['kehadiran' => 'tidak_absen_istirahat']] as $filter) {
+            $data = $this->recap($filter);
+            $this->assertSame(['P0023'], $data['karyawans']->pluck('nik')->all());
+        }
+    }
+}
