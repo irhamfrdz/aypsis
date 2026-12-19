@@ -6187,6 +6187,10 @@ Route::middleware([
             ->name('ob-bongkar.process');
 
         // Checkpoint management for drivers
+        Route::get('/checkpoint-kedatangan/{type}/{id}', [\App\Http\Controllers\CheckpointArrivalController::class, 'create'])
+            ->where('type', 'muatan|bongkaran|bongkaran_batam')->whereNumber('id')->name('checkpoint.arrival.create');
+        Route::post('/checkpoint-kedatangan/{type}/{id}', [\App\Http\Controllers\CheckpointArrivalController::class, 'store'])
+            ->where('type', 'muatan|bongkaran|bongkaran_batam')->whereNumber('id')->name('checkpoint.arrival.store');
         // Checkpoint management for surat jalan
         Route::get('/surat-jalan/{suratJalan}/checkpoint', [CheckpointController::class, 'createSuratJalan'])
             ->name('checkpoint.create-surat-jalan');

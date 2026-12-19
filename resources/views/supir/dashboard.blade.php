@@ -5,6 +5,21 @@
 @section('content')
 <div class="container mx-auto px-4 py-8">
     <div class="space-y-12">
+        <section>
+            <h2 class="text-xl font-bold text-gray-900 mb-4">Checkpoint Kedatangan</h2>
+            <p class="text-sm text-gray-500 mb-4">Catat tiba di gudang customer dan pelabuhan. Tetap tersedia setelah checkpoint kontainer.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                @forelse($arrivalDocuments as $document)
+                    <a class="block bg-white border rounded-xl p-4 hover:border-indigo-400" href="{{ route('supir.checkpoint.arrival.create', [$document->arrival_document_type, $document->id]) }}">
+                        <p class="font-bold text-indigo-700">{{ $document->no_surat_jalan ?? $document->nomor_surat_jalan }}</p>
+                        <p class="text-sm text-gray-500">{{ ucwords(str_replace('_', ' ', $document->arrival_document_type)) }} · {{ $document->no_plat }}</p>
+                        <p class="text-sm mt-2">Catat / Lihat Kedatangan →</p>
+                    </a>
+                @empty
+                    <p class="text-sm text-gray-500">Belum ada surat jalan untuk pencatatan kedatangan.</p>
+                @endforelse
+            </div>
+        </section>
 
 
 

@@ -131,6 +131,14 @@
                 @endif
             </div>
 
+            @if(isset($suratJalan))
+                <div class="bg-white shadow-md rounded-lg p-6">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-2">Kedatangan Gudang Customer / Pelabuhan</h3>
+                    <p class="text-sm text-gray-500 mb-4">Laporkan kedatangan di setiap lokasi tanpa mengulang laporan kontainer.</p>
+                    <a href="{{ route('supir.checkpoint.arrival.create', [!empty($isBongkaran) ? 'bongkaran' : 'muatan', $suratJalan->id]) }}" class="inline-block bg-indigo-600 text-white px-4 py-2 rounded-lg">Catat / Lihat Kedatangan</a>
+                </div>
+            @endif
+
             {{-- Form Input Checkpoint --}}
             <div class="bg-white shadow-md rounded-lg p-6">
                 <h3 class="text-lg font-semibold text-gray-800 mb-4">Form Laporan Supir</h3>

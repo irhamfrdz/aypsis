@@ -255,6 +255,7 @@
                             ${extraCount > 0 ? `<div class="text-[9px] font-bold text-white bg-amber-500 px-1.5 py-0.5 rounded shrink-0" title="${extraCount} surat jalan lainnya">+${extraCount} SJ lain</div>` : ''}
                         </div>
                         <div class="mb-0.5">${generateSjStatusLabel(firstSj)}</div>
+                        ${generateSjArrivalLabels(firstSj)}
                         <div class="text-[10px] text-gray-500 truncate" title="${firstSj.tujuan || '-'}"><i class="fas fa-map-marker-alt text-red-400 w-3 text-center mr-1"></i> ${firstSj.tujuan || '-'}</div>
                         <div class="text-[10px] text-gray-500 truncate" title="${firstSj.jenis_barang || '-'}"><i class="fas fa-box text-orange-400 w-3 text-center mr-1"></i> ${firstSj.jenis_barang || '-'}</div>
                     `;
@@ -275,6 +276,17 @@
         return sj.selesai
             ? '<span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-green-100 text-green-700">Selesai</span>'
             : '<span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-700">Belum Selesai</span>';
+    }
+
+    function generateSjArrivalLabels(sj) {
+        return [['gudang_customer', 'Gudang Customer'], ['pelabuhan', 'Pelabuhan']].map(([key, label]) => {
+            const arrivedAt = sj.kedatangan?.[key];
+            // Timestamps are formatted by the API; escape before inserting into HTML.
+            const time = arrivedAt ? String(arrivedAt).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c])) : '';
+            return `<div class="text-[10px] mt-1"><span class="text-gray-500">${label}:</span>
+                <span class="font-semibold ${arrivedAt ? 'text-green-700' : 'text-gray-500'}">${arrivedAt ? 'Sudah Sampai' : 'Belum Tercatat'}</span>
+                ${time ? `<span class="block text-gray-500">${time}</span>` : ''}</div>`;
+        }).join('');
     }
 
     function generateInfoWindowContent(loc) {
@@ -320,6 +332,7 @@
                                     <span class="text-gray-500 shrink-0">Status SJ:</span>
                                     ${generateSjStatusLabel(sj)}
                                 </div>
+                                ${generateSjArrivalLabels(sj)}
                                 <div class="flex justify-between gap-2">
                                     <span class="text-gray-500 shrink-0">Tujuan:</span>
                                     <span class="font-medium truncate" title="${sj.tujuan || '-'}">${sj.tujuan || '-'}</span>

@@ -64,7 +64,7 @@ class GpsTrackingController extends Controller
                     ->whereColumn('tanda_terimas.surat_jalan_id', 'sj.id')
                     ->where('tanda_terimas.approval_pelabuhan_status', 'approved');
             }, 'completion_receipts');
-        $activeSjs = $this->getTrackingSuratJalans($activeSjs);
+        $activeSjs = $this->getTrackingSuratJalans($activeSjs, 'muatan');
 
         $activeSjBongkarans = \DB::table('surat_jalan_bongkarans as sjb')
             ->select('sjb.*', \DB::raw("'Bongkaran' as tipe_sj"))
@@ -75,7 +75,7 @@ class GpsTrackingController extends Controller
                     ->from('tanda_terima_bongkarans')
                     ->whereColumn('tanda_terima_bongkarans.surat_jalan_bongkaran_id', 'sjb.id');
             }, 'completion_receipts');
-        $activeSjBongkarans = $this->getTrackingSuratJalans($activeSjBongkarans);
+        $activeSjBongkarans = $this->getTrackingSuratJalans($activeSjBongkarans, 'bongkaran');
 
         $activeSjBatam = \DB::table('surat_jalan_bongkaran_batams as sjbb')
             ->select('sjbb.*', \DB::raw("'Bongkaran Batam' as tipe_sj"))
@@ -86,7 +86,7 @@ class GpsTrackingController extends Controller
                     ->from('tanda_terima_bongkaran_batams')
                     ->whereColumn('tanda_terima_bongkaran_batams.surat_jalan_bongkaran_id', 'sjbb.id');
             }, 'completion_receipts');
-        $activeSjBatam = $this->getTrackingSuratJalans($activeSjBatam);
+        $activeSjBatam = $this->getTrackingSuratJalans($activeSjBatam, 'bongkaran_batam');
 
         $locations = [];
 
@@ -124,6 +124,12 @@ class GpsTrackingController extends Controller
                         'jenis_barang' => $activeSj->jenis_barang ?? '-',
                         'tipe' => $activeSj->tipe_sj,
                         'selesai' => $this->isSuratJalanCompleted($activeSj),
+                        'kedatangan' => [
+                            'gudang_customer' => isset($activeSj->arrival_gudang_customer)
+                                ? \Carbon\Carbon::parse($activeSj->arrival_gudang_customer)->format('d/m/Y H:i') : null,
+                            'pelabuhan' => isset($activeSj->arrival_pelabuhan)
+                                ? \Carbon\Carbon::parse($activeSj->arrival_pelabuhan)->format('d/m/Y H:i') : null,
+                        ],
                     ];
                 }
 
@@ -151,9 +157,20 @@ class GpsTrackingController extends Controller
         ]);
     }
 
-    private function getTrackingSuratJalans(\Illuminate\Database\Query\Builder $query): \Illuminate\Support\Collection
+    private function getTrackingSuratJalans(\Illuminate\Database\Query\Builder $query, ?string $type = null): \Illuminate\Support\Collection
     {
-        return \DB::query()->fromSub($query, 'tracking_sjs')
+        $trackingQuery = \DB::query()->fromSub($query, 'tracking_sjs')->select('tracking_sjs.*');
+        if ($type !== null) {
+            foreach (array_keys(\App\Models\SuratJalanArrival::LOCATIONS) as $location) {
+                $trackingQuery->selectSub(function ($arrival) use ($type, $location) {
+                    $arrival->from('surat_jalan_arrivals')->select('arrived_at')
+                        ->whereColumn('document_id', 'tracking_sjs.id')
+                        ->where('document_type', $type)->where('location', $location)->limit(1);
+                }, 'arrival_'.$location);
+            }
+        }
+
+        return $trackingQuery
             ->where(function ($query) {
                 $query->where(function ($query) {
                     $query->where('status', '!=', 'completed')->where('completion_receipts', 0);

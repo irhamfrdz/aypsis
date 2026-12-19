@@ -103,7 +103,22 @@ class SupirDashboardController extends Controller
             'total' => $listSuratJalanMerged->count(),
         ];
 
-        return view('supir.dashboard', compact('suratJalans', 'reportMingguan', 'listSuratJalanMerged'));
+        // Keep arrival reporting reachable after the container checkpoint disappears from the task list.
+        $arrivalDocuments = collect();
+        $driverNames = array_values(array_filter([$supirNamaLengkap, $supirUsername, $supirName]));
+        foreach (\App\Models\SuratJalanArrival::DOCUMENTS as $type => $model) {
+            $documents = $model::whereIn('supir', $driverNames)
+                ->whereIn('status', ['draft', 'belum masuk checkpoint', 'sudah_checkpoint', 'sudah masuk checkpoint', 'checkpoint_completed', 'completed'])
+                ->where(function ($query) {
+                    $query->where('status', '!=', 'completed')->orWhere('updated_at', '>=', now()->subDays(14));
+                })
+                ->orderByDesc('created_at')->get()
+                ->each(fn ($document) => $document->setAttribute('arrival_document_type', $type));
+            $arrivalDocuments = $arrivalDocuments->concat($documents);
+        }
+        $arrivalDocuments = $arrivalDocuments->sortByDesc('created_at')->values();
+
+        return view('supir.dashboard', compact('suratJalans', 'reportMingguan', 'listSuratJalanMerged', 'arrivalDocuments'));
     }
 
     public function obMuat()
