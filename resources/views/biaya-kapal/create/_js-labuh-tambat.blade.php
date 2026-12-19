@@ -132,6 +132,15 @@
                     </select>
                 </div>
                 <div>
+                    <div class="grid grid-cols-2 gap-2 mb-3">
+                        <label class="block text-sm font-medium text-gray-700">Tanggal Mulai
+                            <input type="date" class="voyage-start-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg">
+                        </label>
+                        <label class="block text-sm font-medium text-gray-700">Tanggal Akhir
+                            <input type="date" class="voyage-end-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg">
+                        </label>
+                    </div>
+                    <p class="text-xs text-gray-500 mb-2">Pilih rentang tanggal untuk menampilkan voyage JP dan JB sesuai tanggal aktivitas kapal.</p>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Nomor Voyage</label>
                     <div class="flex gap-2">
                         <select name="labuh_tambat[${sectionIndex}][voyage]" class="voyage-select-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500" disabled required>
@@ -245,6 +254,13 @@
         
         // Setup listeners
         const kapalSelect = section.querySelector('.kapal-select-labuh-tambat');
+        const startDate = section.querySelector('.voyage-start-labuh-tambat');
+        const endDate = section.querySelector('.voyage-end-labuh-tambat');
+        [startDate, endDate].forEach(input => input.addEventListener('change', function() {
+            endDate.min = startDate.value;
+            startDate.max = endDate.value;
+            loadVoyagesForLabuhTambatSection(sectionIndex, kapalSelect.value);
+        }));
         kapalSelect.addEventListener('change', function() {
             loadVoyagesForLabuhTambatSection(sectionIndex, this.value);
             
@@ -329,10 +345,20 @@
     function loadVoyagesForLabuhTambatSection(sectionIndex, kapalNama) {
         const section = document.querySelector(`.labuh-tambat-section[data-section-index="${sectionIndex}"]`);
         const voyageSelect = section.querySelector('.voyage-select-labuh-tambat');
+        const startDate = section.querySelector('.voyage-start-labuh-tambat').value;
+        const endDate = section.querySelector('.voyage-end-labuh-tambat').value;
+        const requestId = (section.voyageRequestId || 0) + 1;
+        section.voyageRequestId = requestId;
         
         if (!kapalNama) {
             voyageSelect.disabled = true;
             voyageSelect.innerHTML = '<option value="">-- Pilih Kapal Terlebih Dahulu --</option>';
+            return;
+        }
+
+        if ((startDate || endDate) && (!startDate || !endDate || startDate > endDate)) {
+            voyageSelect.disabled = true;
+            voyageSelect.replaceChildren(new Option(startDate && endDate ? '-- Rentang Tanggal Tidak Valid --' : '-- Lengkapi Rentang Tanggal --', ''));
             return;
         }
         
@@ -340,22 +366,28 @@
         voyageSelect.innerHTML = '<option value="">Loading...</option>';
         
         fetch(`{{ url('biaya-kapal/get-voyages') }}/${encodeURIComponent(kapalNama)}`)
-            .then(response => response.json())
+            .then(response => {
+                if (!response.ok) throw new Error('Gagal mengambil voyage');
+                return response.json();
+            })
             .then(data => {
-                voyageSelect.disabled = false;
-                let options = '<option value="">-- Pilih Voyage --</option>';
-                options += '<option value="DOCK">DOCK</option>';
-                if (data && data.success && data.voyages && data.voyages.length > 0) {
-                    data.voyages.forEach(voyage => {
-                        options += `<option value="${voyage}">${voyage}</option>`;
-                    });
-                }
-                voyageSelect.innerHTML = options;
+                if (section.voyageRequestId !== requestId || !section.isConnected) return;
+                if (!data.success) throw new Error(data.message || 'Gagal mengambil voyage');
+                const voyages = (data.voyages_detailed || []).filter(voyage => {
+                    if (!/JP|JB/i.test(String(voyage.no_voyage))) return false;
+                    if (!startDate || !endDate) return true;
+                    return voyage.min_tanggal && voyage.max_tanggal
+                        && voyage.min_tanggal <= endDate && voyage.max_tanggal >= startDate;
+                });
+                voyageSelect.replaceChildren(new Option(voyages.length ? '-- Pilih Voyage --' : '-- Tidak Ada Voyage JP/JB Sesuai Filter --', ''));
+                voyages.forEach(voyage => voyageSelect.add(new Option(String(voyage.no_voyage), String(voyage.no_voyage))));
+                voyageSelect.disabled = !section.querySelector('.voyage-input-labuh-tambat').disabled;
             })
             .catch(error => {
+                if (section.voyageRequestId !== requestId || !section.isConnected) return;
                 console.error('Error loading voyages:', error);
-                voyageSelect.disabled = false;
-                voyageSelect.innerHTML = '<option value="">-- Pilih Voyage --</option><option value="DOCK">DOCK</option>';
+                voyageSelect.disabled = true;
+                voyageSelect.replaceChildren(new Option('-- Gagal Memuat Voyage, Pilih Ulang Kapal/Tanggal --', ''));
             });
     }
     
