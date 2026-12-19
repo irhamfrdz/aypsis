@@ -17,16 +17,56 @@
         addLabuhTambatSection();
     });
 
+    let labuhTambatRangeRequest = 0;
     ['labuh_tambat_voyage_start', 'labuh_tambat_voyage_end'].forEach(id => {
-        document.getElementById(id).addEventListener('change', function() {
+        document.getElementById(id).addEventListener('change', async function() {
+            const requestId = ++labuhTambatRangeRequest;
             const startDate = document.getElementById('labuh_tambat_voyage_start');
             const endDate = document.getElementById('labuh_tambat_voyage_end');
             endDate.min = startDate.value;
             startDate.max = endDate.value;
-            document.querySelectorAll('.labuh-tambat-section').forEach(section => {
-                const kapalSelect = section.querySelector('.kapal-select-labuh-tambat');
-                loadVoyagesForLabuhTambatSection(section.dataset.sectionIndex, kapalSelect.value);
-            });
+            if (!startDate.value || !endDate.value || startDate.value > endDate.value) return;
+            try {
+                const params = new URLSearchParams({dari_tanggal: startDate.value, sampai_tanggal: endDate.value});
+                const response = await fetch(`{{ route('biaya-kapal.get-voyages-by-date') }}?${params}`);
+                if (!response.ok) throw new Error('Gagal memuat kapal dan voyage');
+                const result = await response.json();
+                if (requestId !== labuhTambatRangeRequest) return;
+                if (!result.success) throw new Error(result.message || 'Gagal memuat kapal dan voyage');
+                const seen = new Set();
+                const voyages = (result.data || []).filter(item => {
+                    const key = `${item.nama_kapal}|${item.no_voyage}`;
+                    if (!/JP|JB/i.test(String(item.no_voyage)) || seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                });
+                if (!voyages.length) {
+                    alert('Tidak ada kapal dengan voyage JP/JB pada rentang tanggal tersebut.');
+                    return;
+                }
+                if (document.querySelector('.labuh-tambat-section .vendor-select-labuh-tambat:valid') &&
+                    !confirm('Muat ulang bagian kapal sesuai rentang tanggal? Detail biaya yang sudah diisi akan diganti.')) return;
+                labuhTambatSectionsContainer.innerHTML = '';
+                labuhTambatSectionCounter = 0;
+                voyages.forEach(item => {
+                    addLabuhTambatSection();
+                    const section = labuhTambatSectionsContainer.lastElementChild;
+                    const kapalSelect = section.querySelector('.kapal-select-labuh-tambat');
+                    const normalize = name => String(name).toUpperCase().replace(/[^A-Z0-9]/g, '');
+                    const option = Array.from(kapalSelect.options).find(option => normalize(option.value) === normalize(item.nama_kapal));
+                    if (option) kapalSelect.value = option.value;
+                    else {
+                        kapalSelect.add(new Option(item.nama_kapal, item.nama_kapal));
+                        kapalSelect.value = item.nama_kapal;
+                    }
+                    const voyageSelect = section.querySelector('.voyage-select-labuh-tambat');
+                    voyageSelect.replaceChildren(new Option(item.no_voyage, item.no_voyage, true, true));
+                    voyageSelect.disabled = false;
+                });
+                calculateTotalFromAllLabuhTambatSections();
+            } catch (error) {
+                if (requestId === labuhTambatRangeRequest) alert(error.message);
+            }
         });
     });
     
