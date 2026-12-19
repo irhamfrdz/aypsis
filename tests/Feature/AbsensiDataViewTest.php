@@ -30,8 +30,9 @@ class AbsensiDataViewTest extends TestCase
             'waktu_istirahat_keluar' => '2026-11-09 12:00:00', 'waktu_istirahat_masuk' => '2026-11-09 13:00:00',
             'waktu_pulang' => '2026-11-09 17:22:00', 'waktu_lembur_masuk' => '2026-11-09 20:00:00',
             'waktu_lembur_pulang' => '2026-11-10 02:30:00',
-        ])->setRelation('karyawan', $employee);
-        $missing = (new Absensi)->forceFill(['nik' => '9999', 'tanggal' => '2026-11-10'])->setRelation('karyawan', null);
+        ])->setRelation('karyawan', $employee)->setRelation('karyawanByNik', $employee)->setRelation('karyawanTidakTetapByNik', null);
+        $missing = (new Absensi)->forceFill(['nik' => '9999', 'tanggal' => '2026-11-10'])
+            ->setRelation('karyawan', null)->setRelation('karyawanByNik', null)->setRelation('karyawanTidakTetapByNik', null);
         $rows = $empty ? collect() : collect([$full, $missing]);
         $html = view('absensi.index', [
             'absensis' => new LengthAwarePaginator($rows, $rows->count(), 25),
@@ -64,7 +65,7 @@ class AbsensiDataViewTest extends TestCase
 
     public function test_header_actions_import_forms_and_export_filters_keep_their_bindings(): void
     {
-        $parameters = ['search' => '1593', 'pekerjaan' => 'IT', 'departemen' => 'JAKARTA KANTOR', 'cabang' => 'JAKARTA', 'start_date' => '2026-11-09', 'end_date' => '2026-11-11'];
+        $parameters = ['search' => '1593', 'pekerjaan' => 'IT', 'departemen' => 'JAKARTA KANTOR', 'cabang' => 'JAKARTA', 'start_date' => '2026-11-09', 'end_date' => '2026-11-11', 'time_field' => 'waktu_pulang', 'start_time' => '17:00', 'end_time' => '18:00'];
         [, $xpath] = $this->render($parameters);
         $header = '//div[@class="al-header-actions"]';
         $this->assertSame(8, $xpath->query($header.'/*')->length);
@@ -82,10 +83,10 @@ class AbsensiDataViewTest extends TestCase
         $this->assertSame(1, $xpath->query($header.'/a[@href="'.route('absensi.export_machine_users').'"]')->length);
         $filter = '//div[contains(@class,"al-filters")]/form';
         $this->assertSame(route('absensi.index'), $xpath->query($filter)->item(0)->getAttribute('action'));
-        foreach (['search', 'start_date', 'end_date'] as $name) {
+        foreach (['search', 'start_date', 'end_date', 'start_time', 'end_time'] as $name) {
             $this->assertSame($parameters[$name], $xpath->query($filter.'//input[@name="'.$name.'"]')->item(0)->getAttribute('value'));
         }
-        foreach (['pekerjaan', 'departemen', 'cabang'] as $name) {
+        foreach (['pekerjaan', 'departemen', 'cabang', 'time_field'] as $name) {
             $this->assertSame($parameters[$name], $xpath->query($filter.'//select[@name="'.$name.'"]/option[@selected]')->item(0)->getAttribute('value'));
         }
         $this->assertSame(1, $xpath->query($filter.'//a[@href="'.route('absensi.index').'"]')->length);

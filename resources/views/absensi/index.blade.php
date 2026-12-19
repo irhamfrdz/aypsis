@@ -174,12 +174,37 @@
                     </div>
                 </div>
 
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="time_field" class="block text-xs font-medium text-slate-700 mb-1.5">Jenis Jam</label>
+                        <select name="time_field" id="time_field" class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                            @foreach(['waktu_masuk' => 'Jam Masuk', 'waktu_pulang' => 'Jam Pulang', 'waktu_istirahat_keluar' => 'Istirahat Keluar', 'waktu_istirahat_masuk' => 'Istirahat Masuk', 'waktu_lembur_masuk' => 'Lembur Masuk', 'waktu_lembur_pulang' => 'Lembur Pulang'] as $field => $label)
+                                <option value="{{ $field }}" @selected(request('time_field', 'waktu_masuk') === $field)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="start_time" class="block text-xs font-medium text-slate-700 mb-1.5">Jam Dari</label>
+                        <input type="time" name="start_time" id="start_time" value="{{ request('start_time') }}" class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label for="end_time" class="block text-xs font-medium text-slate-700 mb-1.5">Jam Sampai</label>
+                        <input type="time" name="end_time" id="end_time" value="{{ request('end_time') }}" class="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                <p class="text-xs text-slate-500">Kosongkan jam untuk semua waktu. Rentang 22:00–02:00 mencakup jam sebelum dan sesudah tengah malam.</p>
+                @foreach(['time_field', 'start_time', 'end_time'] as $timeFilter)
+                    @error($timeFilter)
+                        <p class="text-xs text-red-600">{{ $message }}</p>
+                    @enderror
+                @endforeach
+
                 <div class="al-filter-actions flex justify-end gap-2">
                     <button type="submit" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-sm font-semibold rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition shadow-sm">
                         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 110-15 7.5 7.5 0 010 15z" /></svg>
                         Filter Data
                     </button>
-                    @if(request()->anyFilled(['search', 'pekerjaan', 'departemen', 'cabang', 'start_date', 'end_date']))
+                    @if(request()->anyFilled(['search', 'pekerjaan', 'departemen', 'cabang', 'start_date', 'end_date', 'start_time', 'end_time']))
                         <a href="{{ route('absensi.index') }}" class="inline-flex items-center justify-center px-4 py-2.5 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold rounded-lg border border-slate-300 focus:outline-none transition shadow-sm">
                             Reset
                         </a>

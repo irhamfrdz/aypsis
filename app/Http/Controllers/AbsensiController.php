@@ -140,6 +140,35 @@ class AbsensiController extends Controller
         }
     }
 
+    private function applyAttendanceTimeFilter(Builder $query, Request $request): void
+    {
+        $request->validate([
+            'time_field' => 'nullable|in:waktu_masuk,waktu_pulang,waktu_istirahat_keluar,waktu_istirahat_masuk,waktu_lembur_masuk,waktu_lembur_pulang',
+            'start_time' => 'nullable|date_format:H:i',
+            'end_time' => 'nullable|date_format:H:i',
+        ]);
+
+        if (! $request->filled('start_time') && ! $request->filled('end_time')) {
+            return;
+        }
+
+        // Filter the aggregated time shown in the table, keeping the other scans intact.
+        $column = $request->input('time_field') ?: 'waktu_masuk';
+        $start = $request->filled('start_time') ? $request->input('start_time').':00' : null;
+        $end = $request->filled('end_time') ? $request->input('end_time').':59' : null;
+
+        if ($start !== null && $end !== null && $start > $end) {
+            $query->havingRaw("(TIME($column) >= ? OR TIME($column) <= ?)", [$start, $end]);
+        } else {
+            if ($start !== null) {
+                $query->havingRaw("TIME($column) >= ?", [$start]);
+            }
+            if ($end !== null) {
+                $query->havingRaw("TIME($column) <= ?", [$end]);
+            }
+        }
+    }
+
     public function index(Request $request)
     {
         $query = Absensi::with(['karyawan', 'karyawanByNik', 'karyawanTidakTetapByNik']);
@@ -244,6 +273,7 @@ class AbsensiController extends Controller
         ')
             ->groupBy('nik', 'tanggal');
 
+        $this->applyAttendanceTimeFilter($query, $request);
         $absensis = $query->orderBy('tanggal', 'desc')->paginate(25)->withQueryString();
         $pekerjaans = Karyawan::whereNotNull('pekerjaan')->where('pekerjaan', '!=', '')->distinct()->pluck('pekerjaan');
         $divisis = Karyawan::whereNotNull('divisi')->where('divisi', '!=', '')->distinct()->pluck('divisi');
@@ -353,6 +383,7 @@ class AbsensiController extends Controller
         ')
             ->groupBy('nik', 'tanggal');
 
+        $this->applyAttendanceTimeFilter($query, $request);
         $absensis = $query->orderBy('tanggal', 'desc')->get();
 
         $filters = [
@@ -444,6 +475,7 @@ class AbsensiController extends Controller
         ')
             ->groupBy('nik', 'tanggal');
 
+        $this->applyAttendanceTimeFilter($query, $request);
         $absensis = $query->orderBy('tanggal', 'asc')->get();
 
         $hariIndo = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
