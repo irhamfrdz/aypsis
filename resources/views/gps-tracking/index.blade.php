@@ -252,8 +252,9 @@
                             <div class="text-[10px] text-gray-600 font-medium bg-indigo-50 px-1.5 py-0.5 rounded border border-indigo-100 inline-block truncate flex-1 mr-1" title="${firstSj.no_surat_jalan}">
                                 <i class="fas fa-file-invoice text-indigo-500 mr-1"></i> ${firstSj.no_surat_jalan}
                             </div>
-                            ${extraCount > 0 ? `<div class="text-[9px] font-bold text-white bg-amber-500 px-1.5 py-0.5 rounded shrink-0" title="${extraCount} aktivitas lain berjalan">+${extraCount} SJ lain</div>` : ''}
+                            ${extraCount > 0 ? `<div class="text-[9px] font-bold text-white bg-amber-500 px-1.5 py-0.5 rounded shrink-0" title="${extraCount} surat jalan lainnya">+${extraCount} SJ lain</div>` : ''}
                         </div>
+                        <div class="mb-0.5">${generateSjStatusLabel(firstSj)}</div>
                         <div class="text-[10px] text-gray-500 truncate" title="${firstSj.tujuan || '-'}"><i class="fas fa-map-marker-alt text-red-400 w-3 text-center mr-1"></i> ${firstSj.tujuan || '-'}</div>
                         <div class="text-[10px] text-gray-500 truncate" title="${firstSj.jenis_barang || '-'}"><i class="fas fa-box text-orange-400 w-3 text-center mr-1"></i> ${firstSj.jenis_barang || '-'}</div>
                     `;
@@ -268,6 +269,12 @@
         
         // Panggil applyFilters() sekali setelah semua marker terupdate
         applyFilters();
+    }
+
+    function generateSjStatusLabel(sj) {
+        return sj.selesai
+            ? '<span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-green-100 text-green-700">Selesai</span>'
+            : '<span class="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold bg-amber-100 text-amber-700">Belum Selesai</span>';
     }
 
     function generateInfoWindowContent(loc) {
@@ -309,6 +316,10 @@
                                     <span class="text-gray-500 shrink-0">No. SJ:</span>
                                     <span class="font-medium">${sj.no_surat_jalan || '-'}</span>
                                 </div>
+                                <div class="flex justify-between gap-2 items-center">
+                                    <span class="text-gray-500 shrink-0">Status SJ:</span>
+                                    ${generateSjStatusLabel(sj)}
+                                </div>
                                 <div class="flex justify-between gap-2">
                                     <span class="text-gray-500 shrink-0">Tujuan:</span>
                                     <span class="font-medium truncate" title="${sj.tujuan || '-'}">${sj.tujuan || '-'}</span>
@@ -326,7 +337,7 @@
                     </div>
                     ` : `
                     <div class="mt-2 pt-2 border-t border-gray-100 text-gray-400 italic text-[10px] text-center">
-                        Tidak ada aktivitas berjalan
+                        Tidak ada surat jalan aktif atau selesai dalam 14 hari terakhir
                     </div>
                     `}
                     <div class="flex justify-between gap-2 mt-2 border-t border-gray-100 pt-2">

@@ -57,42 +57,36 @@ class GpsTrackingController extends Controller
         $activeSjs = \DB::table('surat_jalans as sj')
             ->select('sj.*', \DB::raw("'Muatan' as tipe_sj"))
             ->whereIn('sj.no_plat', $nopols)
-            ->whereIn('sj.status', ['draft', 'belum masuk checkpoint', 'sudah_checkpoint'])
-            ->whereNotExists(function ($query) {
-                $query->select(\DB::raw(1))
+            ->whereIn('sj.status', ['draft', 'belum masuk checkpoint', 'sudah_checkpoint', 'completed'])
+            ->selectSub(function ($query) {
+                $query->selectRaw('COUNT(*)')
                     ->from('tanda_terimas')
                     ->whereColumn('tanda_terimas.surat_jalan_id', 'sj.id')
                     ->where('tanda_terimas.approval_pelabuhan_status', 'approved');
-            })
-            ->orderBy('sj.created_at', 'desc')
-            ->get()
-            ->groupBy('no_plat');
+            }, 'completion_receipts');
+        $activeSjs = $this->getTrackingSuratJalans($activeSjs);
 
         $activeSjBongkarans = \DB::table('surat_jalan_bongkarans as sjb')
             ->select('sjb.*', \DB::raw("'Bongkaran' as tipe_sj"))
             ->whereIn('sjb.no_plat', $nopols)
-            ->whereIn('sjb.status', ['draft', 'belum masuk checkpoint', 'sudah_checkpoint'])
-            ->whereNotExists(function ($query) {
-                $query->select(\DB::raw(1))
+            ->whereIn('sjb.status', ['draft', 'belum masuk checkpoint', 'sudah_checkpoint', 'completed'])
+            ->selectSub(function ($query) {
+                $query->selectRaw('COUNT(*)')
                     ->from('tanda_terima_bongkarans')
                     ->whereColumn('tanda_terima_bongkarans.surat_jalan_bongkaran_id', 'sjb.id');
-            })
-            ->orderBy('sjb.created_at', 'desc')
-            ->get()
-            ->groupBy('no_plat');
+            }, 'completion_receipts');
+        $activeSjBongkarans = $this->getTrackingSuratJalans($activeSjBongkarans);
 
         $activeSjBatam = \DB::table('surat_jalan_bongkaran_batams as sjbb')
             ->select('sjbb.*', \DB::raw("'Bongkaran Batam' as tipe_sj"))
             ->whereIn('sjbb.no_plat', $nopols)
-            ->whereIn('sjbb.status', ['draft', 'belum masuk checkpoint', 'sudah_checkpoint'])
-            ->whereNotExists(function ($query) {
-                $query->select(\DB::raw(1))
+            ->whereIn('sjbb.status', ['draft', 'belum masuk checkpoint', 'sudah_checkpoint', 'completed'])
+            ->selectSub(function ($query) {
+                $query->selectRaw('COUNT(*)')
                     ->from('tanda_terima_bongkaran_batams')
                     ->whereColumn('tanda_terima_bongkaran_batams.surat_jalan_bongkaran_id', 'sjbb.id');
-            })
-            ->orderBy('sjbb.created_at', 'desc')
-            ->get()
-            ->groupBy('no_plat');
+            }, 'completion_receipts');
+        $activeSjBatam = $this->getTrackingSuratJalans($activeSjBatam);
 
         $locations = [];
 
@@ -114,8 +108,11 @@ class GpsTrackingController extends Controller
                 $sjbList = $activeSjBongkarans->get($mobil->nomor_polisi) ?? collect();
                 $sjbatamList = $activeSjBatam->get($mobil->nomor_polisi) ?? collect();
 
-                // Gabungkan semua surat jalan aktif yang dimiliki truk ini
-                $allActiveSj = $sjList->concat($sjbList)->concat($sjbatamList)->sortByDesc('created_at')->values();
+                // Tampilkan SJ belum selesai lebih dahulu, disusul riwayat selesai terbaru.
+                $allActiveSj = $sjList->concat($sjbList)->concat($sjbatamList)
+                    ->sortByDesc('created_at')
+                    ->sortBy(fn ($sj) => (int) $this->isSuratJalanCompleted($sj))
+                    ->values();
 
                 $info_sjs = [];
                 foreach ($allActiveSj as $activeSj) {
@@ -126,6 +123,7 @@ class GpsTrackingController extends Controller
                         'no_kontainer' => $activeSj->no_kontainer ?? '-',
                         'jenis_barang' => $activeSj->jenis_barang ?? '-',
                         'tipe' => $activeSj->tipe_sj,
+                        'selesai' => $this->isSuratJalanCompleted($activeSj),
                     ];
                 }
 
@@ -151,6 +149,24 @@ class GpsTrackingController extends Controller
             'success' => true,
             'data' => $locations,
         ]);
+    }
+
+    private function getTrackingSuratJalans(\Illuminate\Database\Query\Builder $query): \Illuminate\Support\Collection
+    {
+        return \DB::query()->fromSub($query, 'tracking_sjs')
+            ->where(function ($query) {
+                $query->where(function ($query) {
+                    $query->where('status', '!=', 'completed')->where('completion_receipts', 0);
+                })->orWhereRaw('COALESCE(updated_at, created_at) >= ?', [now()->subDays(14)]);
+            })
+            ->orderByDesc('created_at')
+            ->get()
+            ->groupBy('no_plat');
+    }
+
+    private function isSuratJalanCompleted(object $sj): bool
+    {
+        return $sj->status === 'completed' || (int) $sj->completion_receipts > 0;
     }
 
     /**
