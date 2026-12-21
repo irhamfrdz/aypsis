@@ -487,6 +487,7 @@
                                         <option value="">--Pilih Gudang Asal--</option>
                                         @foreach($gudangs as $g)
                                             <option value="{{ $g->id }}" 
+                                                    data-is-kgs="{{ str_contains(mb_strtolower($g->nama_gudang), 'kgs') ? '1' : '0' }}"
                                                     data-is-zona="{{ str_contains(mb_strtolower($g->nama_gudang), 'zona') ? '1' : '0' }}"
                                                     data-is-spm="{{ str_contains(mb_strtolower($g->nama_gudang), 'spm') ? '1' : '0' }}"
                                                     data-is-dpe="{{ str_contains(mb_strtolower($g->nama_gudang), 'dpe') ? '1' : '0' }}"
@@ -526,9 +527,9 @@
                                 <div id="modal_combo_wrapper" class="hidden rounded-md border border-orange-200 bg-orange-50 p-3">
                                     <label class="flex cursor-pointer items-center gap-2 text-sm font-medium text-orange-900">
                                         <input type="checkbox" name="is_combo" id="modal_combo" value="1" class="h-4 w-4 rounded border-orange-300 text-orange-600 focus:ring-orange-500">
-                                        <span>Combo 20 ft (Service atau tujuan Depo ZONA)</span>
+                                        <span>Combo 20 ft (Service atau tujuan Depo ZONA/KGS)</span>
                                     </label>
-                                    <p class="mt-1 pl-6 text-[10px] text-orange-700">Tarif per kontainer: Rp 150.000 untuk tujuan Depo ZONA, Rp 37.500 untuk tujuan lainnya.</p>
+                                    <p class="mt-1 pl-6 text-[10px] text-orange-700">Tarif per kontainer: Rp 150.000 untuk tujuan Depo ZONA/KGS, Rp 37.500 untuk tujuan lainnya.</p>
                                 </div>
 
                                 <div id="combo_second_wrapper" class="hidden">
@@ -592,12 +593,12 @@
                                         <option value="">--Pilih Harga OB--</option>
                                         @foreach($pricelists as $pl)
                                             <!-- Menghilangkan 'ft' dari size untuk matching dengan ukuran kontainer yang hanya berupa angka -->
-                                            <option value="{{ $pl->id }}" data-ukuran="{{ str_replace('ft', '', $pl->size_kontainer) }}" data-status-service="{{ $pl->status_service }}" data-status-kontainer="{{ $pl->status_kontainer }}" data-gudang-tujuan-id="{{ $pl->gudang_tujuan_id ?? '' }}" data-is-zona="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'zona') ? '1' : '0' }}" data-is-spm="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'spm') ? '1' : '0' }}" data-is-dpe="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'dpe') ? '1' : '0' }}" data-is-fortune="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'fortune') ? '1' : '0' }}" data-biaya="{{ $pl->biaya }}">
+                                            <option value="{{ $pl->id }}" data-ukuran="{{ str_replace('ft', '', $pl->size_kontainer) }}" data-status-service="{{ $pl->status_service }}" data-status-kontainer="{{ $pl->status_kontainer }}" data-gudang-tujuan-id="{{ $pl->gudang_tujuan_id ?? '' }}" data-is-kgs="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'kgs') ? '1' : '0' }}" data-is-zona="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'zona') ? '1' : '0' }}" data-is-spm="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'spm') ? '1' : '0' }}" data-is-dpe="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'dpe') ? '1' : '0' }}" data-is-fortune="{{ str_contains(mb_strtolower($pl->gudangTujuan?->nama_gudang ?? ''), 'fortune') ? '1' : '0' }}" data-biaya="{{ $pl->biaya }}">
                                                 {{ $pl->status_service === 'service' ? 'Service' : ucfirst($pl->status_kontainer) }} - {{ $pl->gudangTujuan?->nama_gudang ?? 'Semua Gudang' }} - Rp {{ number_format($pl->biaya, 0, ',', '.') }}
                                             </option>
                                         @endforeach
                                     </select>
-                                    <p class="text-[10px] text-gray-500 mt-1">Harga mengikuti ukuran dan status kontainer. Jika gudang asal Depo ZONA, Depo SPM, DEPO DPE, atau Depo Fortune, menggunakan tarif khusus depo tersebut. Tarif khusus tujuan diprioritaskan di atas tarif umum.</p>
+                                    <p class="text-[10px] text-gray-500 mt-1">Harga mengikuti ukuran dan status kontainer. Jika gudang asal Depo ZONA, Depo KGS, Depo SPM, DEPO DPE, atau Depo Fortune, menggunakan tarif khusus depo tersebut. Tarif khusus tujuan diprioritaskan di atas tarif umum.</p>
                                 </div>
 
                                 <div>
@@ -722,6 +723,7 @@
         const gudangTujuanOption = document.getElementById('gudang_tujuan_id').selectedOptions[0];
         const originOption = document.getElementById('modal_gudang_id').selectedOptions[0];
         const isDepoZona = originOption?.dataset.isZona === '1';
+        const isDepoKgs = originOption?.dataset.isKgs === '1';
         const isDepoSpm = originOption?.dataset.isSpm === '1';
         const isDepoDpe = originOption?.dataset.isDpe === '1';
         const isDepoFortune = originOption?.dataset.isFortune === '1';
@@ -737,7 +739,16 @@
         let hasSpecificRate = false;
         let isMatchingSpecificOption = () => false;
 
-        if (isDepoZona) {
+        if (isDepoKgs) {
+            const hasKgsRate = eligibleOptions.some(option =>
+                option.getAttribute('data-is-kgs') === '1' || (originOption?.value && option.getAttribute('data-gudang-tujuan-id') === originOption.value)
+            );
+            if (hasKgsRate) {
+                hasSpecificRate = true;
+                isMatchingSpecificOption = (option) =>
+                    option.getAttribute('data-is-kgs') === '1' || (originOption?.value && option.getAttribute('data-gudang-tujuan-id') === originOption.value);
+            }
+        } else if (isDepoZona) {
             const hasZonaRate = eligibleOptions.some(option =>
                 option.getAttribute('data-is-zona') === '1' || (originOption?.value && option.getAttribute('data-gudang-tujuan-id') === originOption.value)
             );
@@ -829,16 +840,17 @@
         const isTemasJkt = destinationOption?.dataset.isTemasJkt === '1';
         const originOption = document.getElementById('modal_gudang_id').selectedOptions[0];
         const isDepoZona = originOption?.dataset.isZona === '1';
+        const isDepoKgs = originOption?.dataset.isKgs === '1';
         const isDepoDpe = originOption?.dataset.isDpe === '1';
         const isDepoFortune = originOption?.dataset.isFortune === '1';
         const isDepoSpm = originOption?.dataset.isSpm === '1';
-        const isZonaOrDpeEligible = isDepoZona || isDepoDpe;
+        const isLongVehicleOrigin = isDepoZona || isDepoDpe || isDepoKgs;
 
-        const isDestinationZona = destinationOption?.textContent.toLowerCase().includes('zona') === true;
+        const isDestinationComboDepo = /zona|kgs/i.test(destinationOption?.textContent || '');
         const isServiceComboEligible = isTwentyFt
-            && (isService || isDestinationZona);
+            && (isService || isDestinationComboDepo);
         const isCklsEligible = isTwentyFt && isTemasJkt;
-        const isZonaEligible = isZonaOrDpeEligible;
+        const isZonaEligible = isLongVehicleOrigin;
 
         const comboWrapper = document.getElementById('modal_combo_wrapper');
         const comboCheckbox = document.getElementById('modal_combo');
@@ -1061,9 +1073,9 @@
         const longVehicleActive = document.getElementById('modal_zona_mobil_panjang').checked;
         const comboActive = document.getElementById('modal_combo').checked || longVehicleActive;
         const destinationOption = document.getElementById('gudang_tujuan_id').selectedOptions[0];
-        const isDestinationZona = destinationOption?.textContent.toLowerCase().includes('zona') === true;
-        const comboRate = isDestinationZona ? 150000 : 37500;
-        document.getElementById('paired_ob_total').textContent = (longVehicleActive || isDestinationZona) ? 'Grand Total: Rp 300.000 (2 x Rp 150.000)' : 'Grand Total: Rp 75.000 (2 x Rp 37.500)';
+        const isDestinationComboDepo = /zona|kgs/i.test(destinationOption?.textContent || '');
+        const comboRate = isDestinationComboDepo ? 150000 : 37500;
+        document.getElementById('paired_ob_total').textContent = (longVehicleActive || isDestinationComboDepo) ? 'Grand Total: Rp 300.000 (2 x Rp 150.000)' : 'Grand Total: Rp 75.000 (2 x Rp 37.500)';
         document.getElementById('nominal_ob_label').innerHTML = (comboActive ? 'Grand Total OB' : 'Nominal OB') + ' <span class="text-red-500">*</span>';
         const secondContainer = document.getElementById('combo_kontainer');
         document.getElementById('combo_second_wrapper').classList.toggle('hidden', !comboActive);

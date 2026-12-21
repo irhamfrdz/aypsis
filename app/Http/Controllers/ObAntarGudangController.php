@@ -273,6 +273,7 @@ class ObAntarGudangController extends Controller
         $validated['is_langsung_antar'] = $request->boolean('is_langsung_antar');
         $gudangAsalInput = Gudang::find($validated['gudang_id']);
         $isInputZona = $gudangAsalInput && str_contains(mb_strtolower($gudangAsalInput->nama_gudang), 'zona');
+        $isInputKgs = $gudangAsalInput && str_contains(mb_strtolower($gudangAsalInput->nama_gudang), 'kgs');
         $isInputSpm = $gudangAsalInput && str_contains(mb_strtolower($gudangAsalInput->nama_gudang), 'spm');
         $isInputDpe = $gudangAsalInput && str_contains(mb_strtolower($gudangAsalInput->nama_gudang), 'dpe');
         $isInputFortune = $gudangAsalInput && str_contains(mb_strtolower($gudangAsalInput->nama_gudang), 'fortune');
@@ -286,19 +287,21 @@ class ObAntarGudangController extends Controller
 
         $historyGudang = $historyGudangId ? Gudang::find($historyGudangId) : null;
         $isHistoryZona = $historyGudang && str_contains(mb_strtolower($historyGudang->nama_gudang), 'zona');
+        $isHistoryKgs = $historyGudang && str_contains(mb_strtolower($historyGudang->nama_gudang), 'kgs');
         $isHistoryDpe = $historyGudang && str_contains(mb_strtolower($historyGudang->nama_gudang), 'dpe');
         $isHistoryFortune = $historyGudang && str_contains(mb_strtolower($historyGudang->nama_gudang), 'fortune');
         $isHistorySpm = $historyGudang && str_contains(mb_strtolower($historyGudang->nama_gudang), 'spm');
 
         $isDepoZona = $isInputZona || $isHistoryZona;
+        $isDepoKgs = $isInputKgs || $isHistoryKgs;
         $isDepoDpe = $isInputDpe || $isHistoryDpe;
         $isDepoFortune = $isInputFortune || $isHistoryFortune;
         $isDepoSpm = $isInputSpm || $isHistorySpm;
-        $isDepoZonaOrDpe = $isDepoZona || $isDepoDpe;
+        $isDepoMobilPanjang = $isDepoZona || $isDepoDpe || $isDepoKgs;
 
-        if ($isInputZona || $isInputSpm || $isInputDpe || $isInputFortune) {
+        if ($isInputZona || $isInputKgs || $isInputSpm || $isInputDpe || $isInputFortune) {
             $effectiveGudangId = $validated['gudang_id'];
-        } elseif (($isHistoryZona || $isHistoryDpe || $isHistoryFortune) && ($validated['is_zona_mobil_panjang'] || $validated['is_sekalian_antar'] || $validated['is_langsung_antar'])) {
+        } elseif (($isHistoryZona || $isHistoryKgs || $isHistoryDpe || $isHistoryFortune) && ($validated['is_zona_mobil_panjang'] || $validated['is_sekalian_antar'] || $validated['is_langsung_antar'])) {
             $effectiveGudangId = $historyGudangId;
             $gudangAsalInput = $historyGudang;
         } else {
@@ -314,18 +317,19 @@ class ObAntarGudangController extends Controller
             && ! $isTemasJkt;
 
         $isTujuanZona = str_contains($namaGudangTujuan, 'zona');
-        $comboBiaya = $isTujuanZona ? self::COMBO_BIAYA_20FT_TUJUAN_ZONA : self::COMBO_BIAYA_20FT_SERVICE;
-        if ($validated['is_combo'] && ($ukuran !== '20' || ($validated['status_service'] !== 'service' && ! $isTujuanZona))) {
-            return back()->withInput()->with('error', 'Combo hanya tersedia untuk kontainer 20 ft dengan status Service atau tujuan Depo ZONA.');
+        $isTujuanKgs = str_contains($namaGudangTujuan, 'kgs');
+        $comboBiaya = ($isTujuanZona || $isTujuanKgs) ? self::COMBO_BIAYA_20FT_TUJUAN_ZONA : self::COMBO_BIAYA_20FT_SERVICE;
+        if ($validated['is_combo'] && ($ukuran !== '20' || ($validated['status_service'] !== 'service' && ! $isTujuanZona && ! $isTujuanKgs))) {
+            return back()->withInput()->with('error', 'Combo hanya tersedia untuk kontainer 20 ft dengan status Service atau tujuan Depo ZONA/KGS.');
         }
         if ($validated['is_ckls_mobil_panjang'] && ($ukuran !== '20' || ! $isTemasJkt)) {
             return back()->withInput()->with('error', 'CKLS menggunakan mobil panjang hanya tersedia untuk kontainer 20 ft dengan tujuan Temas JKT.');
         }
-        if ($validated['is_zona_mobil_panjang'] && ! $isDepoZonaOrDpe) {
-            return back()->withInput()->with('error', 'Tarif mobil panjang hanya tersedia jika gudang asal adalah Depo ZONA atau Depo DPE.');
+        if ($validated['is_zona_mobil_panjang'] && ! $isDepoMobilPanjang) {
+            return back()->withInput()->with('error', 'Tarif mobil panjang hanya tersedia jika gudang asal adalah Depo ZONA, Depo KGS, atau Depo DPE.');
         }
-        if ($validated['is_sekalian_antar'] && ! $isDepoZonaOrDpe) {
-            return back()->withInput()->with('error', 'Tarif sekalian antar hanya tersedia jika gudang asal adalah Depo ZONA atau Depo DPE.');
+        if ($validated['is_sekalian_antar'] && ! $isDepoMobilPanjang) {
+            return back()->withInput()->with('error', 'Tarif sekalian antar hanya tersedia jika gudang asal adalah Depo ZONA, Depo KGS, atau Depo DPE.');
         }
         if ($validated['is_langsung_antar'] && ! ($isDepoFortune || $isDepoSpm)) {
             return back()->withInput()->with('error', 'Tarif langsung antar hanya tersedia jika gudang asal adalah Depo Fortune atau Depo SPM.');
@@ -354,7 +358,22 @@ class ObAntarGudangController extends Controller
 
         $pricelist = null;
         if (! empty($validated['pricelist_id'])) {
-            if ($isDepoZona && ! $isInputSpm) {
+            if ($isInputKgs || ($isDepoKgs && ! $isInputZona && ! $isInputSpm && ! $isInputDpe && ! $isInputFortune)) {
+                $destinationPricelists = (clone $pricelistDimensions)
+                    ->where(function ($q) use ($gudangAsalInput) {
+                        $q->where('gudang_tujuan_id', $gudangAsalInput->id)
+                            ->orWhereHas('gudangTujuan', function ($gq) {
+                                $gq->where('nama_gudang', 'like', '%kgs%');
+                            });
+                    })
+                    ->pluck('id');
+
+                if ($destinationPricelists->isEmpty()) {
+                    $destinationPricelists = (clone $pricelistDimensions)
+                        ->where('gudang_tujuan_id', $validated['gudang_tujuan_id'])
+                        ->pluck('id');
+                }
+            } elseif ($isDepoZona && ! $isInputSpm) {
                 $destinationPricelists = (clone $pricelistDimensions)
                     ->where(function ($q) use ($gudangAsalInput) {
                         $q->where('gudang_tujuan_id', $gudangAsalInput->id)
