@@ -1,15 +1,22 @@
 @php
+    $selectedGoods = old('jenis_barang_palka', $payment?->jenis_barang_palka ?? '');
+    $selectedGoods = $selectedGoods === 'PIPA' ? 'PALKA' : $selectedGoods;
     $palkaActivity = old('jenis_aktivitas', $payment?->jenis_aktivitas ?? '') === 'Pembayaran Pengantaran Palka';
 @endphp
 <div id="barang_palka_field" @class(['hidden' => !$palkaActivity])>
     <label for="jenis_barang_palka" class="block text-sm font-medium text-gray-700 mb-2">Pilih Barang <span class="text-red-500">*</span></label>
     <select name="jenis_barang_palka" id="jenis_barang_palka" @required($palkaActivity) @disabled(!$palkaActivity) class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
         <option value="">Pilih Barang</option>
-        @foreach(['PIPA', 'GENERAL'] as $barang)
-            <option value="{{ $barang }}" @selected(old('jenis_barang_palka', $payment?->jenis_barang_palka ?? '') === $barang)>{{ $barang }}</option>
+        @foreach(['PALKA', 'GENERAL'] as $barang)
+            <option value="{{ $barang }}" @selected($selectedGoods === $barang)>{{ $barang }}</option>
         @endforeach
     </select>
     @error('jenis_barang_palka')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
+</div>
+<div id="qty_palka_field" @class(['hidden' => !$palkaActivity])>
+    <label for="palka_qty" class="block text-sm font-medium text-gray-700 mb-2">Qty</label>
+    <input type="number" name="palka_qty" id="palka_qty" value="{{ old('palka_qty', $payment?->palka_qty ?? '') }}" min="0.001" max="999999999.999" step="0.001" @disabled(!$palkaActivity) placeholder="Masukkan jumlah barang" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+    @error('palka_qty')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
 </div>
 <div id="kartu_ob_field" @class(['hidden' => !$palkaActivity])>
     <label for="no_kartu_ob" class="block text-sm font-medium text-gray-700 mb-2">No Kartu OB</label>
@@ -27,6 +34,8 @@ document.addEventListener('DOMContentLoaded', function () {
         field.classList.toggle('hidden', !active);
         select.required = active;
         select.disabled = !active;
+        document.getElementById('qty_palka_field').classList.toggle('hidden', !active);
+        document.getElementById('palka_qty').disabled = !active;
         document.getElementById('kartu_ob_field').classList.toggle('hidden', !active);
         document.getElementById('no_kartu_ob').disabled = !active;
     }

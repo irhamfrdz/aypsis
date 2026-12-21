@@ -109,6 +109,10 @@
                             <label class="block text-sm font-medium text-gray-500">Dari Gudang</label>
                             <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palkaGudang?->nama_gudang ?? '-' }}</p>
                         </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Qty</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palka_qty ?? '-' }}</p>
+                        </div>
                         @if($pembayaranAktivitasLain->palka_details)
                             @php
                                 $palkaDetails = $pembayaranAktivitasLain->palka_details;
@@ -122,7 +126,8 @@
                                     <dl class="grid grid-cols-1 md:grid-cols-2 gap-3 border rounded-md p-4 text-sm">
                                         @foreach([
                                             'Tanggal' => $detail['tanggal'],
-                                            'Barang' => $detail['jenis_barang_palka'],
+                                            'Barang' => $detail['jenis_barang_palka'] === 'PIPA' ? 'PALKA' : $detail['jenis_barang_palka'],
+                                            'Qty' => $detail['palka_qty'] ?? '-',
                                             'No Kartu OB' => $detail['no_kartu_ob'] ?? '-',
                                             'Lokasi' => ucfirst($detail['lokasi']),
                                             'Supir' => $detailDrivers[$detail['palka_supir_id']] ?? '-',
@@ -143,7 +148,7 @@
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Barang</label>
-                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->jenis_barang_palka ?: '-' }}</p>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->jenis_barang_palka === 'PIPA' ? 'PALKA' : ($pembayaranAktivitasLain->jenis_barang_palka ?: '-') }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Supir</label>

@@ -13,12 +13,14 @@ class PalkaPaymentInfo
     public static function detailRules(): array
     {
         return [
+            'palka_qty' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|numeric|decimal:0,3|min:0.001|max:999999999.999',
             'palka_gudang_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|integer|exists:gudangs,id',
             'palka_details' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|array|max:100',
-            'palka_details.*' => 'array:tanggal,jenis_barang_palka,no_kartu_ob,lokasi,palka_supir_id,palka_kapal_id,palka_gudang_id,keterangan',
+            'palka_details.*' => 'array:tanggal,jenis_barang_palka,palka_qty,no_kartu_ob,lokasi,palka_supir_id,palka_kapal_id,palka_gudang_id,keterangan',
+            'palka_details.*.palka_qty' => 'nullable|numeric|decimal:0,3|min:0.001|max:999999999.999',
             'palka_details.*.palka_gudang_id' => 'nullable|integer|exists:gudangs,id',
             'palka_details.*.tanggal' => 'required|date',
-            'palka_details.*.jenis_barang_palka' => 'required|in:PIPA,GENERAL',
+            'palka_details.*.jenis_barang_palka' => 'required|in:PALKA,GENERAL',
             'palka_details.*.no_kartu_ob' => 'nullable|string|max:100',
             'palka_details.*.lokasi' => 'required|in:jakarta,batam',
             'palka_details.*.palka_supir_id' => 'required|integer|exists:karyawans,id',

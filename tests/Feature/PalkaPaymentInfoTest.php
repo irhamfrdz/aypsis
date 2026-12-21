@@ -103,12 +103,30 @@ class PalkaPaymentInfoTest extends TestCase
             'jenis_aktivitas' => 'Pembayaran Pengantaran Palka',
             'palka_gudang_id' => 999,
             'palka_details' => [[
-                'tanggal' => '2026-12-21', 'jenis_barang_palka' => 'PIPA', 'lokasi' => 'jakarta',
+                'tanggal' => '2026-12-21', 'jenis_barang_palka' => 'PALKA', 'lokasi' => 'jakarta',
                 'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_gudang_id' => 999, 'keterangan' => 'Pengantaran',
             ]],
         ], $rules);
         $this->assertTrue($validator->fails());
         $this->assertTrue($validator->errors()->has('palka_gudang_id'));
         $this->assertTrue($validator->errors()->has('palka_details.0.palka_gudang_id'));
+    }
+
+    public function test_qty_accepts_positive_decimals_and_rejects_invalid_amounts_for_each_delivery(): void
+    {
+        foreach (['2.500' => true, '0.001' => true, '0' => false, '-1' => false, '1.1234' => false, 'abc' => false] as $qty => $valid) {
+            $validator = validator([
+                'jenis_aktivitas' => 'Pembayaran Pengantaran Palka', 'palka_qty' => $qty,
+                'palka_details' => [[
+                    'tanggal' => '2026-12-21', 'jenis_barang_palka' => 'PALKA', 'palka_qty' => $qty,
+                    'lokasi' => 'jakarta', 'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'keterangan' => 'Pengantaran',
+                ]],
+            ], PalkaPaymentInfo::detailRules());
+            $this->assertSame($valid, $validator->passes());
+            if (! $valid) {
+                $this->assertTrue($validator->errors()->has('palka_qty'));
+                $this->assertTrue($validator->errors()->has('palka_details.0.palka_qty'));
+            }
+        }
     }
 }

@@ -62,6 +62,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const deliveryFields = [
         document.querySelector('input[name="tanggal"]')?.parentElement,
         document.getElementById('barang_palka_field'),
+        document.getElementById('qty_palka_field'),
         document.getElementById('kartu_ob_field'),
         document.getElementById('lokasi_kendaraan_field'),
     ].filter(Boolean).map(element => {

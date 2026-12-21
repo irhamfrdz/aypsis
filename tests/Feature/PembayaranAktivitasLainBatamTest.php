@@ -45,6 +45,8 @@ class PembayaranAktivitasLainBatamTest extends TestCase
             $table->string('nomor_polisi')->nullable();
             $table->json('nomor_polisi_list')->nullable();
             $table->json('kendaraan_details')->nullable();
+            $table->json('palka_details')->nullable();
+            $table->decimal('palka_qty', 12, 3)->nullable();
             $table->string('penerima')->nullable();
             $table->text('keterangan')->nullable();
             $table->decimal('jumlah', 15, 2);
@@ -125,7 +127,7 @@ class PembayaranAktivitasLainBatamTest extends TestCase
         $bank = DB::table('akun_coa')->insertGetId(['saldo' => 1000]);
         $payload = [
             'tanggal' => '2026-12-19', 'jenis_aktivitas' => 'Pembayaran Pengantaran Palka',
-            'jenis_barang_palka' => 'PIPA', 'palka_supir_id' => 1, 'palka_kapal_id' => 1,
+            'jenis_barang_palka' => 'PALKA', 'palka_qty' => '2.500', 'palka_supir_id' => 1, 'palka_kapal_id' => 1,
             'lokasi' => 'jakarta', 'penerima' => 'Supir', 'keterangan' => 'Pengantaran Palka',
             'akun_bank_id' => $bank, 'jumlah' => 999,
             'akun_details' => [
@@ -137,6 +139,7 @@ class PembayaranAktivitasLainBatamTest extends TestCase
             ->assertRedirect(route('pembayaran-aktivitas-lain.index'));
         $payment = PembayaranAktivitasLain::firstOrFail();
         $this->assertSame(350, $payment->jumlah);
+        $this->assertSame('2.500', $payment->palka_qty);
         $this->assertSame('kredit', $payment->debit_kredit);
         $this->assertCount(2, $payment->akun_details);
         $this->assertSame('debit', $payment->akun_details[0]['debit_kredit']);
@@ -203,6 +206,7 @@ class PembayaranAktivitasLainBatamTest extends TestCase
 
         $payment = PembayaranAktivitasLain::firstOrFail();
         $this->assertSame(350, $payment->jumlah);
+        $this->assertSame('2.500', $payment->palka_qty);
         $this->assertSame($payload['nomor_polisi_list'], $payment->nomor_polisi_list);
         $this->assertSame($payload['kendaraan_details'], $payment->kendaraan_details);
 
@@ -282,6 +286,7 @@ class PembayaranAktivitasLainBatamTest extends TestCase
 
         $payment = PembayaranAktivitasLain::firstOrFail();
         $this->assertSame(350, $payment->jumlah);
+        $this->assertSame('2.500', $payment->palka_qty);
         $this->assertCount(2, $payment->akun_details);
         $this->assertSame('Biaya administrasi', $payment->akun_details[0]['memo']);
         $this->assertDatabaseHas('coa_transactions', ['nomor_referensi' => $payment->nomor, 'coa_id' => $first, 'debit' => 100]);

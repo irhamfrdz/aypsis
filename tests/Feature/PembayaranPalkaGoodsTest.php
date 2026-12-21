@@ -14,13 +14,13 @@ class PembayaranPalkaGoodsTest extends TestCase
         preg_match_all("/'jenis_barang_palka' => '([^']+)'/", $source, $matches);
         $this->assertCount(2, $matches[1]);
         foreach ($matches[1] as $rule) {
-            foreach (['PIPA', 'GENERAL'] as $goods) {
+            foreach (['PALKA', 'GENERAL'] as $goods) {
                 $this->assertFalse(Validator::make(['jenis_aktivitas' => 'Pembayaran Pengantaran Palka', 'jenis_barang_palka' => $goods], ['jenis_barang_palka' => $rule])->fails());
             }
             foreach ([null, 'LAINNYA'] as $goods) {
                 $this->assertTrue(Validator::make(['jenis_aktivitas' => 'Pembayaran Pengantaran Palka', 'jenis_barang_palka' => $goods], ['jenis_barang_palka' => $rule])->fails());
             }
-            $this->assertSame([], Validator::make(['jenis_aktivitas' => 'Pembayaran Kapal', 'jenis_barang_palka' => 'PIPA'], ['jenis_barang_palka' => $rule])->validated());
+            $this->assertSame([], Validator::make(['jenis_aktivitas' => 'Pembayaran Kapal', 'jenis_barang_palka' => 'PALKA'], ['jenis_barang_palka' => $rule])->validated());
         }
     }
 

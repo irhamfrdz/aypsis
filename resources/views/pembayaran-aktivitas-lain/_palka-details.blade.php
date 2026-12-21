@@ -17,13 +17,13 @@
             <div class="flex items-center gap-3"><span data-card-number class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700"></span><div><h3 data-card-title class="font-semibold text-slate-900"></h3><p class="mt-1 text-xs text-slate-500">Lengkapi barang, lokasi, supir, dan kapal untuk pengantaran ini.</p></div></div>
             <button type="button" data-remove class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button>
         </div>
-        @foreach(['tanggal' => 'Tanggal', 'jenis_barang_palka' => 'Pilih Barang', 'no_kartu_ob' => 'No Kartu OB', 'lokasi' => 'Lokasi', 'palka_supir_id' => 'Pilih Supir', 'palka_plat' => 'Plat Kendaraan', 'palka_gudang_id' => 'Dari Gudang', 'palka_kapal_id' => 'Pilih Kapal', 'keterangan' => 'Keterangan'] as $key => $label)
-            <label @class(['block text-sm font-medium text-gray-700', 'md:col-span-2' => in_array($key, ['keterangan'])])>{{ $label }} @if(!in_array($key, ['no_kartu_ob', 'palka_plat', 'palka_gudang_id']))<span class="text-red-500">*</span>@endif
+        @foreach(['tanggal' => 'Tanggal', 'jenis_barang_palka' => 'Pilih Barang', 'palka_qty' => 'Qty', 'no_kartu_ob' => 'No Kartu OB', 'lokasi' => 'Lokasi', 'palka_supir_id' => 'Pilih Supir', 'palka_plat' => 'Plat Kendaraan', 'palka_gudang_id' => 'Dari Gudang', 'palka_kapal_id' => 'Pilih Kapal', 'keterangan' => 'Keterangan'] as $key => $label)
+            <label @class(['block text-sm font-medium text-gray-700', 'md:col-span-2' => in_array($key, ['keterangan'])])>{{ $label }} @if(!in_array($key, ['no_kartu_ob', 'palka_plat', 'palka_gudang_id', 'palka_qty']))<span class="text-red-500">*</span>@endif
                 @if(in_array($key, ['jenis_barang_palka', 'lokasi', 'palka_supir_id', 'palka_kapal_id', 'palka_gudang_id']))
                     <select data-field="{{ $key }}" @required($key !== 'palka_gudang_id') class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2">
                         <option value="">{{ $label }}</option>
                         @if($key === 'jenis_barang_palka')
-                            <option value="PIPA">PIPA</option><option value="GENERAL">GENERAL</option>
+                            <option value="PALKA">PALKA</option><option value="GENERAL">GENERAL</option>
                         @elseif($key === 'lokasi')
                             <option value="jakarta">Jakarta</option><option value="batam">Batam</option>
                         @elseif($key === 'palka_supir_id')
@@ -36,6 +36,8 @@
                             @foreach($palkaShips ?? [] as $ship)<option value="{{ $ship->id }}">{{ $ship->nama_kapal }}</option>@endforeach
                         @endif
                     </select>
+                @elseif($key === 'palka_qty')
+                    <input data-field="{{ $key }}" type="number" min="0.001" max="999999999.999" step="0.001" placeholder="Masukkan jumlah barang" class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2">
                 @elseif($key === 'keterangan')
                     <textarea data-field="{{ $key }}" required rows="3" class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2"></textarea>
                 @else
@@ -92,6 +94,7 @@ document.addEventListener('DOMContentLoaded', function () {
         row.querySelectorAll('[data-field]').forEach(input => {
             const key = input.dataset.field;
             if (key !== 'palka_plat') input.name = `palka_details[${index}][${key}]`;
+            if (key === 'jenis_barang_palka' && data[key] === 'PIPA') data[key] = 'PALKA';
             input.value = data[key] ?? (key === 'tanggal' ? document.querySelector('[name="tanggal"]').value : '');
         });
         const driver = row.querySelector('[data-field="palka_supir_id"]');
