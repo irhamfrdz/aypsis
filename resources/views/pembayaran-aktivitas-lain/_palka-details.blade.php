@@ -13,9 +13,12 @@
 <template id="palka_extra_template">
     <fieldset class="border border-indigo-200 rounded-xl p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-5 bg-white">
         <legend class="sr-only" data-card-legend>Data pengantaran tambahan</legend>
-        <div class="md:col-span-2 flex items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div class="md:col-span-2 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
             <div class="flex items-center gap-3"><span data-card-number class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700"></span><div><h3 data-card-title class="font-semibold text-slate-900"></h3><p class="mt-1 text-xs text-slate-500">Lengkapi barang, lokasi, supir, dan kapal untuk pengantaran ini.</p></div></div>
-            <button type="button" data-remove class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-copy class="rounded-lg border border-indigo-200 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Salin Pengantaran</button>
+                <button type="button" data-remove class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button>
+            </div>
         </div>
         @foreach(['tanggal' => 'Tanggal', 'jenis_barang_palka' => 'Pilih Barang', 'palka_qty' => 'Qty', 'no_kartu_ob' => 'No Kartu OB', 'lokasi' => 'Lokasi', 'palka_supir_id' => 'Pilih Supir', 'palka_plat' => 'Plat Kendaraan', 'palka_gudang_id' => 'Dari Gudang', 'palka_kapal_id' => 'Pilih Kapal', 'keterangan' => 'Keterangan'] as $key => $label)
             <label @class(['block text-sm font-medium text-gray-700', 'md:col-span-2' => in_array($key, ['keterangan'])])>{{ $label }} @if(!in_array($key, ['no_kartu_ob', 'palka_plat', 'palka_gudang_id', 'palka_qty']))<span class="text-red-500">*</span>@endif
@@ -81,12 +84,30 @@ document.addEventListener('DOMContentLoaded', function () {
             row.querySelector('[data-card-title]').textContent = `Pengantaran ${number}`;
             row.querySelector('[data-card-legend]').textContent = `Pengantaran ${number}`;
             row.querySelector('[data-remove]').setAttribute('aria-label', `Hapus pengantaran ${number}`);
+            row.querySelector('[data-copy]').setAttribute('aria-label', `Salin pengantaran ${number}`);
         });
         document.getElementById('palka_delivery_count').textContent = `${rows.children.length + 1} pengantaran`;
     }
     function toggle() {
         section.classList.toggle('hidden', !active());
         rows.querySelectorAll('input, select, textarea').forEach(input => input.disabled = !active());
+    }
+    function focusRow(row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        row.querySelector('input').focus({ preventScroll: true });
+    }
+    function copyRow(source = null) {
+        const data = {};
+        const fields = document.getElementById('palka_extra_template').content.querySelectorAll('[data-field]');
+        fields.forEach(field => {
+            const key = field.dataset.field;
+            if (key === 'palka_plat') return; // Plate is derived from the copied driver.
+            const input = source
+                ? source.querySelector(`[data-field="${key}"]`)
+                : document.querySelector(`[name="${key}"]`);
+            data[key] = input?.value ?? '';
+        });
+        focusRow(addRow(data));
     }
     function addRow(data = {}) {
         const row = document.getElementById('palka_extra_template').content.firstElementChild.cloneNode(true);
@@ -103,6 +124,7 @@ document.addEventListener('DOMContentLoaded', function () {
         driver.addEventListener('change', updatePlate);
         if (window.jQuery) window.jQuery(driver).on('change.palkaPlate', updatePlate);
         updatePlate();
+        row.querySelector('[data-copy]').addEventListener('click', () => copyRow(row));
         row.querySelector('[data-remove]').addEventListener('click', () => {
             if (window.jQuery?.fn.select2) {
                 window.jQuery(row).find('.select2-hidden-accessible').select2('destroy');
@@ -119,10 +141,9 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     const saved = @json(array_values(old('palka_details', $payment?->palka_details ?? [])));
     saved.forEach(addRow);
+    document.getElementById('copy_first_palka').addEventListener('click', () => copyRow());
     document.getElementById('add_palka_detail').addEventListener('click', () => {
-        const row = addRow();
-        row.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        row.querySelector('input').focus({ preventScroll: true });
+        focusRow(addRow());
     });
     activity.addEventListener('change', toggle);
     if (window.jQuery) window.jQuery(activity).on('change', toggle);

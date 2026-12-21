@@ -1,7 +1,8 @@
 <div id="palka_driver_ship" class="hidden grid grid-cols-1 gap-5 rounded-xl border border-indigo-200 bg-white p-4 md:grid-cols-2 sm:p-5">
-    <div class="md:col-span-2 flex items-center gap-3 border-b border-slate-100 pb-4">
+    <div class="md:col-span-2 flex flex-wrap items-center gap-3 border-b border-slate-100 pb-4">
         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700">01</span>
         <div><h3 class="font-semibold text-slate-900">Pengantaran 1</h3><p class="mt-1 text-xs text-slate-500">Lengkapi barang, lokasi, supir, dan kapal untuk pengantaran ini.</p></div>
+        <button type="button" id="copy_first_palka" aria-label="Salin pengantaran 1" class="ml-auto rounded-lg border border-indigo-200 px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Salin Pengantaran</button>
     </div>
     <div>
         <label for="palka_supir_id" class="block text-sm font-medium text-gray-700 mb-2">Pilih Supir <span class="text-red-500">*</span></label>
