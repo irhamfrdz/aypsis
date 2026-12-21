@@ -17,10 +17,10 @@
             <div class="flex items-center gap-3"><span data-card-number class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700"></span><div><h3 data-card-title class="font-semibold text-slate-900"></h3><p class="mt-1 text-xs text-slate-500">Lengkapi barang, lokasi, supir, dan kapal untuk pengantaran ini.</p></div></div>
             <button type="button" data-remove class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button>
         </div>
-        @foreach(['tanggal' => 'Tanggal', 'jenis_barang_palka' => 'Pilih Barang', 'no_kartu_ob' => 'No Kartu OB', 'lokasi' => 'Lokasi', 'palka_supir_id' => 'Pilih Supir', 'palka_plat' => 'Plat Kendaraan', 'palka_kapal_id' => 'Pilih Kapal', 'keterangan' => 'Keterangan'] as $key => $label)
-            <label @class(['block text-sm font-medium text-gray-700', 'md:col-span-2' => in_array($key, ['palka_kapal_id', 'keterangan'])])>{{ $label }} @if(!in_array($key, ['no_kartu_ob', 'palka_plat']))<span class="text-red-500">*</span>@endif
-                @if(in_array($key, ['jenis_barang_palka', 'lokasi', 'palka_supir_id', 'palka_kapal_id']))
-                    <select data-field="{{ $key }}" required class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2">
+        @foreach(['tanggal' => 'Tanggal', 'jenis_barang_palka' => 'Pilih Barang', 'no_kartu_ob' => 'No Kartu OB', 'lokasi' => 'Lokasi', 'palka_supir_id' => 'Pilih Supir', 'palka_plat' => 'Plat Kendaraan', 'palka_gudang_id' => 'Dari Gudang', 'palka_kapal_id' => 'Pilih Kapal', 'keterangan' => 'Keterangan'] as $key => $label)
+            <label @class(['block text-sm font-medium text-gray-700', 'md:col-span-2' => in_array($key, ['keterangan'])])>{{ $label }} @if(!in_array($key, ['no_kartu_ob', 'palka_plat', 'palka_gudang_id']))<span class="text-red-500">*</span>@endif
+                @if(in_array($key, ['jenis_barang_palka', 'lokasi', 'palka_supir_id', 'palka_kapal_id', 'palka_gudang_id']))
+                    <select data-field="{{ $key }}" @required($key !== 'palka_gudang_id') class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2">
                         <option value="">{{ $label }}</option>
                         @if($key === 'jenis_barang_palka')
                             <option value="PIPA">PIPA</option><option value="GENERAL">GENERAL</option>
@@ -30,6 +30,8 @@
                             @foreach($palkaDrivers ?? [] as $driver)
                                 <option value="{{ $driver['id'] }}" data-plat="{{ $driver['plat'] }}">{{ $driver['nama'] }} ({{ $driver['nik'] }})</option>
                             @endforeach
+                        @elseif($key === 'palka_gudang_id')
+                            @foreach($palkaWarehouses ?? [] as $warehouse)<option value="{{ $warehouse->id }}">{{ $warehouse->nama_gudang }}{{ $warehouse->lokasi ? ' - '.$warehouse->lokasi : '' }}</option>@endforeach
                         @else
                             @foreach($palkaShips ?? [] as $ship)<option value="{{ $ship->id }}">{{ $ship->nama_kapal }}</option>@endforeach
                         @endif
@@ -48,12 +50,13 @@
 window.initializePalkaSearchSelects = function (root = document) {
     const $ = window.jQuery;
     if (!$?.fn.select2) return;
-    root.querySelectorAll('#palka_supir_id, #palka_kapal_id, select[data-field="palka_supir_id"], select[data-field="palka_kapal_id"]').forEach(select => {
+    root.querySelectorAll('#palka_supir_id, #palka_kapal_id, #palka_gudang_id, select[data-field="palka_gudang_id"], select[data-field="palka_supir_id"], select[data-field="palka_kapal_id"]').forEach(select => {
         if ($(select).hasClass('select2-hidden-accessible')) return;
         const isDriver = select.id === 'palka_supir_id' || select.dataset.field === 'palka_supir_id';
+        const isWarehouse = select.id === 'palka_gudang_id' || select.dataset.field === 'palka_gudang_id';
         $(select).select2({
             width: '100%',
-            placeholder: isDriver ? 'Pilih atau cari supir' : 'Pilih atau cari kapal',
+            placeholder: isDriver ? 'Pilih atau cari supir' : (isWarehouse ? 'Pilih atau cari gudang' : 'Pilih atau cari kapal'),
             allowClear: true,
             minimumResultsForSearch: 0,
             language: {

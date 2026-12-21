@@ -15,6 +15,12 @@ class PalkaPaymentInfoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Schema::create('gudangs', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_gudang');
+            $table->string('lokasi')->nullable();
+        });
+        DB::table('gudangs')->insert(['id' => 1, 'nama_gudang' => 'Gudang Asal', 'lokasi' => 'Jakarta']);
         Schema::create('karyawans', function (Blueprint $table) {
             $table->id();
             foreach (['nama_lengkap', 'nik', 'divisi', 'pekerjaan'] as $column) {
@@ -45,6 +51,7 @@ class PalkaPaymentInfoTest extends TestCase
     {
         $form = PalkaPaymentInfo::formData();
         $this->assertSame([1], $form['palkaDrivers']->pluck('id')->all());
+        $this->assertSame('Gudang Asal', $form['palkaWarehouses']->first()->nama_gudang);
         $this->assertSame('B 1234 AB', $form['palkaDrivers']->first()['plat']);
         $data = PalkaPaymentInfo::prepare(['jenis_aktivitas' => 'Pembayaran Pengantaran Palka', 'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_plat' => 'FAKE']);
         $this->assertSame('B 1234 AB', $data['palka_plat']);
@@ -81,10 +88,27 @@ class PalkaPaymentInfoTest extends TestCase
     public function test_edit_form_restores_selected_driver_and_ship(): void
     {
         view()->share('errors', new \Illuminate\Support\ViewErrorBag);
-        $payment = (new PembayaranAktivitasLain)->forceFill(['palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_plat' => 'B 1234 AB']);
+        $payment = (new PembayaranAktivitasLain)->forceFill(['palka_gudang_id' => 1, 'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_plat' => 'B 1234 AB']);
         $html = view('pembayaran-aktivitas-lain._palka-driver-ship', PalkaPaymentInfo::formData() + compact('payment'))->render();
         $this->assertStringContainsString('Supir Satu (001)', $html);
         $this->assertStringContainsString('data-plat="B 1234 AB" selected', $html);
         $this->assertStringContainsString('value="1" selected>KM Contoh', $html);
+        $this->assertStringContainsString('value="1" selected>Gudang Asal - Jakarta', $html);
+    }
+
+    public function test_warehouse_validation_rejects_unknown_ids_in_each_delivery(): void
+    {
+        $rules = PalkaPaymentInfo::detailRules();
+        $validator = validator([
+            'jenis_aktivitas' => 'Pembayaran Pengantaran Palka',
+            'palka_gudang_id' => 999,
+            'palka_details' => [[
+                'tanggal' => '2026-12-21', 'jenis_barang_palka' => 'PIPA', 'lokasi' => 'jakarta',
+                'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_gudang_id' => 999, 'keterangan' => 'Pengantaran',
+            ]],
+        ], $rules);
+        $this->assertTrue($validator->fails());
+        $this->assertTrue($validator->errors()->has('palka_gudang_id'));
+        $this->assertTrue($validator->errors()->has('palka_details.0.palka_gudang_id'));
     }
 }

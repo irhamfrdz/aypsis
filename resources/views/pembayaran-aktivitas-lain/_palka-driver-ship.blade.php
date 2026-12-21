@@ -18,7 +18,17 @@
         <input type="text" id="palka_plat_display" readonly value="{{ $payment?->palka_plat }}" placeholder="Pilih supir terlebih dahulu" class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-50 text-sm">
         <p class="text-xs text-gray-500 mt-1">Plat mengikuti kendaraan yang ditugaskan kepada supir pada master kendaraan.</p>
     </div>
-    <div class="md:col-span-2">
+    <div>
+        <label for="palka_gudang_id" class="block text-sm font-medium text-gray-700 mb-2">Dari Gudang</label>
+        <select name="palka_gudang_id" id="palka_gudang_id" disabled class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+            <option value="">Pilih atau cari gudang</option>
+            @foreach($palkaWarehouses ?? [] as $warehouse)
+                <option value="{{ $warehouse->id }}" @selected((string) old('palka_gudang_id', $payment?->palka_gudang_id) === (string) $warehouse->id)>{{ $warehouse->nama_gudang }}{{ $warehouse->lokasi ? ' - '.$warehouse->lokasi : '' }}</option>
+            @endforeach
+        </select>
+        @error('palka_gudang_id')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
+    </div>
+    <div>
         <label for="palka_kapal_id" class="block text-sm font-medium text-gray-700 mb-2">Pilih Kapal <span class="text-red-500">*</span></label>
         <select name="palka_kapal_id" id="palka_kapal_id" disabled class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
             <option value="">Pilih Kapal</option>
@@ -68,6 +78,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const active = activity.value === 'Pembayaran Pengantaran Palka';
         field.classList.toggle('hidden', !active);
         [driver, ship].forEach(select => { select.disabled = !active; select.required = active; });
+        document.getElementById('palka_gudang_id').disabled = !active;
         if (title) title.textContent = active ? 'Data pengantaran palka' : 'Nilai pembayaran & pajak';
         if (hint) hint.textContent = active ? 'Isi satu kartu untuk setiap pengantaran. Gunakan tombol Tambah Pengantaran untuk menambah data.' : 'Masukkan jumlah dan periksa nominal PPh bila berlaku.';
         deliveryFields.forEach(({ element, anchor }) => {

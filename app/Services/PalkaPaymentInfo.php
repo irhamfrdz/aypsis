@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Karyawan;
+use App\Models\Gudang;
 use App\Models\MasterKapal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -12,8 +13,10 @@ class PalkaPaymentInfo
     public static function detailRules(): array
     {
         return [
+            'palka_gudang_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|integer|exists:gudangs,id',
             'palka_details' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|array|max:100',
-            'palka_details.*' => 'array:tanggal,jenis_barang_palka,no_kartu_ob,lokasi,palka_supir_id,palka_kapal_id,keterangan',
+            'palka_details.*' => 'array:tanggal,jenis_barang_palka,no_kartu_ob,lokasi,palka_supir_id,palka_kapal_id,palka_gudang_id,keterangan',
+            'palka_details.*.palka_gudang_id' => 'nullable|integer|exists:gudangs,id',
             'palka_details.*.tanggal' => 'required|date',
             'palka_details.*.jenis_barang_palka' => 'required|in:PIPA,GENERAL',
             'palka_details.*.no_kartu_ob' => 'nullable|string|max:100',
@@ -44,6 +47,7 @@ class PalkaPaymentInfo
                     'plat' => $plates->get($driver->id, collect())->pluck('nomor_polisi')->filter()->unique()->implode(', '),
                 ]),
             'palkaShips' => MasterKapal::orderBy('nama_kapal')->get(['id', 'nama_kapal']),
+            'palkaWarehouses' => Gudang::orderBy('nama_gudang')->get(['id', 'nama_gudang', 'lokasi']),
         ];
     }
 

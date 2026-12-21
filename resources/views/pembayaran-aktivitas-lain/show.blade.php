@@ -105,10 +105,15 @@
                     </div>
 
                     @if($pembayaranAktivitasLain->jenis_aktivitas === 'Pembayaran Pengantaran Palka')
+                        <div>
+                            <label class="block text-sm font-medium text-gray-500">Dari Gudang</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palkaGudang?->nama_gudang ?? '-' }}</p>
+                        </div>
                         @if($pembayaranAktivitasLain->palka_details)
                             @php
                                 $palkaDetails = $pembayaranAktivitasLain->palka_details;
                                 $detailDrivers = \App\Models\Karyawan::whereIn('id', array_column($palkaDetails, 'palka_supir_id'))->pluck('nama_lengkap', 'id');
+                                $detailWarehouses = \App\Models\Gudang::whereIn('id', array_column($palkaDetails, 'palka_gudang_id'))->pluck('nama_gudang', 'id');
                                 $detailShips = \App\Models\MasterKapal::withTrashed()->whereIn('id', array_column($palkaDetails, 'palka_kapal_id'))->pluck('nama_kapal', 'id');
                             @endphp
                             <div class="md:col-span-2 space-y-3">
@@ -122,6 +127,7 @@
                                             'Lokasi' => ucfirst($detail['lokasi']),
                                             'Supir' => $detailDrivers[$detail['palka_supir_id']] ?? '-',
                                             'Plat Kendaraan' => $detail['palka_plat'] ?? '-',
+                                            'Dari Gudang' => $detailWarehouses[$detail['palka_gudang_id'] ?? null] ?? '-',
                                             'Kapal' => $detailShips[$detail['palka_kapal_id']] ?? '-',
                                             'Keterangan' => $detail['keterangan'],
                                         ] as $label => $value)
