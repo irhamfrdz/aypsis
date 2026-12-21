@@ -711,6 +711,7 @@ function initializeSelect2() {
         width: '100%'
     });
     window.initializeAkunDetailSelects?.();
+    window.initializePalkaSearchSelects?.();
 
     $('#akun_bank_select').select2({
         placeholder: "Pilih Bank/Kas",
@@ -1631,9 +1632,11 @@ function initializeSelect2() {
             { id: 'jenis_aktivitas', name: 'Jenis Aktivitas' },
             { id: 'lokasi_kendaraan_select', name: 'Lokasi' },
             { name: 'jumlah', name: 'Jumlah' },
-            { id: 'penerima_input', name: 'Penerima' },
             { name: 'keterangan', name: 'Keterangan' }
         ];
+        if (document.getElementById('jenis_aktivitas').value !== 'Pembayaran Pengantaran Palka') {
+            requiredFields.push({ id: 'penerima_input', name: 'Penerima' });
+        }
         
         const jenisAktivitas = document.getElementById('jenis_aktivitas').value;
         if (jenisAktivitas !== 'Pembayaran Kendaraan' || document.getElementById('lokasi_kendaraan_select').value !== 'batam') {

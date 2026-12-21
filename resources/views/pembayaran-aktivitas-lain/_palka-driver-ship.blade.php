@@ -1,4 +1,8 @@
-<div id="palka_driver_ship" class="hidden grid grid-cols-1 gap-5 md:grid-cols-2">
+<div id="palka_driver_ship" class="hidden grid grid-cols-1 gap-5 rounded-xl border border-indigo-200 bg-white p-4 md:grid-cols-2 sm:p-5">
+    <div class="md:col-span-2 flex items-center gap-3 border-b border-slate-100 pb-4">
+        <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700">01</span>
+        <div><h3 class="font-semibold text-slate-900">Pengantaran 1</h3><p class="mt-1 text-xs text-slate-500">Lengkapi barang, lokasi, supir, dan kapal untuk pengantaran ini.</p></div>
+    </div>
     <div>
         <label for="palka_supir_id" class="block text-sm font-medium text-gray-700 mb-2">Pilih Supir <span class="text-red-500">*</span></label>
         <select name="palka_supir_id" id="palka_supir_id" disabled class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
@@ -25,6 +29,7 @@
         @error('palka_kapal_id')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
     </div>
 </div>
+@include('pembayaran-aktivitas-lain._palka-details')
 @push('scripts')
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -41,8 +46,20 @@ document.addEventListener('DOMContentLoaded', function () {
     const notes = document.querySelector('textarea[name="keterangan"]')?.parentElement;
     const notesHome = notes?.parentElement;
     const recipientSection = document.getElementById('payment_recipient_section');
-    const recipient = recipientSection?.querySelector('#penerima_input')?.parentElement.parentElement;
-    const recipientHome = recipient?.parentElement;
+    const recipientInput = document.getElementById('penerima_input');
+    const recipient = recipientInput?.parentElement.parentElement;
+    const recipientDropdown = document.getElementById('penerima_dropdown');
+    const deliveryFields = [
+        document.querySelector('input[name="tanggal"]')?.parentElement,
+        document.getElementById('barang_palka_field'),
+        document.getElementById('kartu_ob_field'),
+        document.getElementById('lokasi_kendaraan_field'),
+    ].filter(Boolean).map(element => {
+        const anchor = document.createComment('palka-field-home');
+        element.before(anchor);
+        return { element, anchor };
+    });
+    const firstDriverField = driver.parentElement;
     function updatePlate() {
         plate.value = driver.selectedOptions[0]?.dataset.plat || '';
         plate.placeholder = driver.value ? 'Belum ada kendaraan yang ditugaskan' : 'Pilih supir terlebih dahulu';
@@ -51,19 +68,23 @@ document.addEventListener('DOMContentLoaded', function () {
         const active = activity.value === 'Pembayaran Pengantaran Palka';
         field.classList.toggle('hidden', !active);
         [driver, ship].forEach(select => { select.disabled = !active; select.required = active; });
-        if (title) title.textContent = active ? 'Informasi Supir & Tempat' : 'Nilai pembayaran & pajak';
-        if (hint) hint.textContent = active ? 'Pilih supir, periksa plat kendaraan, pilih kapal, lalu isi keterangan.' : 'Masukkan jumlah dan periksa nominal PPh bila berlaku.';
+        if (title) title.textContent = active ? 'Data pengantaran palka' : 'Nilai pembayaran & pajak';
+        if (hint) hint.textContent = active ? 'Isi satu kartu untuk setiap pengantaran. Gunakan tombol Tambah Pengantaran untuk menambah data.' : 'Masukkan jumlah dan periksa nominal PPh bila berlaku.';
+        deliveryFields.forEach(({ element, anchor }) => {
+            if (active) field.insertBefore(element, firstDriverField);
+            else anchor.after(element);
+        });
         if (notes && notesHome) {
             (active ? field : notesHome).appendChild(notes);
+            notes.classList.toggle('md:col-span-2', active);
         }
-        if (recipient && recipientHome) {
-            if (active) {
-                field.insertBefore(recipient, notes || null);
-            } else {
-                recipientHome.insertBefore(recipient, notes || null);
-            }
-            recipientSection.classList.toggle('hidden', active);
+        if (recipient) {
+            recipient.classList.toggle('hidden', active);
+            recipientInput.required = !active;
+            recipientInput.disabled = active;
+            if (recipientDropdown) recipientDropdown.disabled = active;
         }
+        if (recipientSection) recipientSection.classList.toggle('hidden', active);
         if (amounts && amountsTarget) {
             (active ? amountsTarget : amountsHome).appendChild(amounts);
             amountsTarget.classList.toggle('hidden', !active);

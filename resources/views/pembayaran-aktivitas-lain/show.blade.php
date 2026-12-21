@@ -105,6 +105,32 @@
                     </div>
 
                     @if($pembayaranAktivitasLain->jenis_aktivitas === 'Pembayaran Pengantaran Palka')
+                        @if($pembayaranAktivitasLain->palka_details)
+                            @php
+                                $palkaDetails = $pembayaranAktivitasLain->palka_details;
+                                $detailDrivers = \App\Models\Karyawan::whereIn('id', array_column($palkaDetails, 'palka_supir_id'))->pluck('nama_lengkap', 'id');
+                                $detailShips = \App\Models\MasterKapal::withTrashed()->whereIn('id', array_column($palkaDetails, 'palka_kapal_id'))->pluck('nama_kapal', 'id');
+                            @endphp
+                            <div class="md:col-span-2 space-y-3">
+                                <h3 class="font-semibold">Data Pengantaran Tambahan</h3>
+                                @foreach($palkaDetails as $detail)
+                                    <dl class="grid grid-cols-1 md:grid-cols-2 gap-3 border rounded-md p-4 text-sm">
+                                        @foreach([
+                                            'Tanggal' => $detail['tanggal'],
+                                            'Barang' => $detail['jenis_barang_palka'],
+                                            'No Kartu OB' => $detail['no_kartu_ob'] ?? '-',
+                                            'Lokasi' => ucfirst($detail['lokasi']),
+                                            'Supir' => $detailDrivers[$detail['palka_supir_id']] ?? '-',
+                                            'Plat Kendaraan' => $detail['palka_plat'] ?? '-',
+                                            'Kapal' => $detailShips[$detail['palka_kapal_id']] ?? '-',
+                                            'Keterangan' => $detail['keterangan'],
+                                        ] as $label => $value)
+                                            <div><dt class="text-gray-500">{{ $label }}</dt><dd class="whitespace-pre-line">{{ $value }}</dd></div>
+                                        @endforeach
+                                    </dl>
+                                @endforeach
+                            </div>
+                        @endif
                         <div>
                             <label class="block text-sm font-medium text-gray-500">No Kartu OB</label>
                             <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->no_kartu_ob ?: '-' }}</p>

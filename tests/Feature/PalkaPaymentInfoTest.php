@@ -62,6 +62,22 @@ class PalkaPaymentInfoTest extends TestCase
         }
     }
 
+    public function test_additional_deliveries_get_master_plates_and_reject_inactive_drivers(): void
+    {
+        $data = ['jenis_aktivitas' => 'Pembayaran Pengantaran Palka', 'palka_supir_id' => 1, 'palka_kapal_id' => 1];
+        $data['palka_details'] = [['palka_supir_id' => 1, 'palka_kapal_id' => 1, 'tanggal' => '2026-12-21']];
+        $prepared = PalkaPaymentInfo::prepare($data);
+        $this->assertSame('B 1234 AB', $prepared['palka_details'][0]['palka_plat']);
+        $this->assertSame('2026-12-21', $prepared['palka_details'][0]['tanggal']);
+        $data['palka_details'][0]['palka_supir_id'] = 3;
+        try {
+            PalkaPaymentInfo::prepare($data);
+            $this->fail('Inactive additional driver must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('palka_details.0.palka_supir_id', $exception->errors());
+        }
+    }
+
     public function test_edit_form_restores_selected_driver_and_ship(): void
     {
         view()->share('errors', new \Illuminate\Support\ViewErrorBag);

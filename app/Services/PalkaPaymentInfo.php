@@ -9,6 +9,21 @@ use Illuminate\Validation\ValidationException;
 
 class PalkaPaymentInfo
 {
+    public static function detailRules(): array
+    {
+        return [
+            'palka_details' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|array|max:100',
+            'palka_details.*' => 'array:tanggal,jenis_barang_palka,no_kartu_ob,lokasi,palka_supir_id,palka_kapal_id,keterangan',
+            'palka_details.*.tanggal' => 'required|date',
+            'palka_details.*.jenis_barang_palka' => 'required|in:PIPA,GENERAL',
+            'palka_details.*.no_kartu_ob' => 'nullable|string|max:100',
+            'palka_details.*.lokasi' => 'required|in:jakarta,batam',
+            'palka_details.*.palka_supir_id' => 'required|integer|exists:karyawans,id',
+            'palka_details.*.palka_kapal_id' => 'required|integer|exists:master_kapals,id',
+            'palka_details.*.keterangan' => 'required|string',
+        ];
+    }
+
     public static function drivers()
     {
         return Karyawan::whereNull('tanggal_berhenti')->where(function ($query) {
@@ -45,6 +60,22 @@ class PalkaPaymentInfo
         }
         $data['palka_plat'] = DB::table('mobils')->where('karyawan_id', $data['palka_supir_id'])
             ->orderBy('nomor_polisi')->pluck('nomor_polisi')->filter()->unique()->implode(', ');
+
+        $details = [];
+        foreach ($data['palka_details'] ?? [] as $index => $detail) {
+            try {
+                $prepared = self::prepare(['jenis_aktivitas' => 'Pembayaran Pengantaran Palka'] + $detail);
+            } catch (ValidationException $exception) {
+                $errors = [];
+                foreach ($exception->errors() as $field => $messages) {
+                    $errors["palka_details.$index.$field"] = $messages;
+                }
+                throw ValidationException::withMessages($errors);
+            }
+            unset($prepared['jenis_aktivitas'], $prepared['palka_details']);
+            $details[] = $prepared;
+        }
+        $data['palka_details'] = $details;
 
         return $data;
     }
