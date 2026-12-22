@@ -266,12 +266,12 @@
         <table class="custom-table">
             <thead>
                 <tr>
-                    <th style="width: 8%;">No</th>
-                    <th style="width: 16%;">Tanggal Ref.</th>
-                    <th style="width: 18%;">Referensi</th>
-                    <th style="width: 20%;">No Voyage</th>
-                    <th style="width: 18%;">Adjustment per Voyage</th>
-                    <th style="width: 20%;">Total</th>
+                    <th style="width: 4%;">No</th>
+                    <th style="width: 12%;">Tanggal Ref.</th>
+                    <th style="width: 42%;">Referensi</th>
+                    <th style="width: 12%;">No Voyage</th>
+                    <th style="width: 14%;">Adjustment per Voyage</th>
+                    <th style="width: 16%;">Total</th>
                 </tr>
             </thead>
             <tbody>
