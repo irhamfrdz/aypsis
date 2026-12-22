@@ -1325,9 +1325,9 @@ class AbsensiController extends Controller
                         return in_array($t, ['pulang', 'keluar', 'check out', 'out']);
                     });
 
-                    // Only regular check-in/check-out scans establish attendance.
+                    // Sunday scans remain recorded but do not add to regular attendance.
                     // Overtime and break scans alone must not count as present.
-                    if ($masukLog || $pulangLog) {
+                    if (! $tempDate->isSunday() && ($masukLog || $pulangLog)) {
                         $hadir++;
                         $detail_hadir[] = \Carbon\Carbon::parse($dateStr)->translatedFormat('d M Y');
                     }

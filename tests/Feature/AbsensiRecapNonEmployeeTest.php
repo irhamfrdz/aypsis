@@ -71,6 +71,37 @@ class AbsensiRecapNonEmployeeTest extends TestCase
         return (new AbsensiController)->rekap($request)->getData();
     }
 
+    public function test_sunday_scans_do_not_count_as_present_in_recap_or_summary_export(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-22 12:00:00'));
+        foreach (['2026-12-19', '2026-12-20', '2026-12-21'] as $date) {
+            DB::table('absensis')->insert([
+                ['karyawan_id' => 3, 'nik' => '0003', 'tipe' => 'Masuk', 'waktu' => $date.' 08:00:00'],
+                ['karyawan_id' => 3, 'nik' => '0003', 'tipe' => 'Pulang', 'waktu' => $date.' 17:00:00'],
+            ]);
+        }
+        $filters = ['search' => 'Karyawan Tetap', 'start_date' => '2026-12-19', 'end_date' => '2026-12-21'];
+        $stats = $this->recap($filters)['rekapData'][3];
+        $this->assertSame(2, $stats['total_masuk']);
+        $this->assertSame([
+            \Carbon\Carbon::parse('2026-12-19')->translatedFormat('d M Y'),
+            \Carbon\Carbon::parse('2026-12-21')->translatedFormat('d M Y'),
+        ], $stats['detail_hadir']);
+        $sundayStats = $this->recap(['search' => 'Karyawan Tetap', 'start_date' => '2026-12-20', 'end_date' => '2026-12-20'])['rekapData'][3];
+        $this->assertSame(0, $sundayStats['total_masuk']);
+        $this->assertSame([], $sundayStats['detail_hadir']);
+        $this->assertSame(0, $sundayStats['alpha']);
+        $this->assertDatabaseCount('absensis', 8);
+
+        \Maatwebsite\Excel\Facades\Excel::fake();
+        (new AbsensiController)->rekap(Request::create('/absensi/rekap', 'GET', $filters + ['export' => 'ringkasan_excel']));
+        \Maatwebsite\Excel\Facades\Excel::assertDownloaded('ringkasan-absensi-2026-12-19-sd-2026-12-21.xlsx', function ($export) {
+            $this->assertSame([['Karyawan Tetap', 2, 0, 0, 0, 0, 0]], $export->array());
+
+            return true;
+        });
+    }
+
     private function seedRecapLeaves(bool $allowDelete = true): void
     {
         $this->withoutMiddleware();
