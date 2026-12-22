@@ -307,7 +307,12 @@
                         @if($references->isEmpty()) {{ $biayaKapal->nomor_referensi ?? '-' }} @endif
                     </td>
                     <td>{{ $voyageName ?: '-' }}</td>
-                    <td class="text-right">Rp {{ number_format($details->sum('adjustment'), 0, ',', '.') }}</td>
+                    <td class="text-right">
+                        Rp {{ number_format($details->sum('adjustment'), 0, ',', '.') }}
+                        @foreach($details->pluck('adjustment_reason')->filter()->unique() as $reason)
+                            <div style="font-size: 8px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left;">Alasan: {{ $reason }}</div>
+                        @endforeach
+                    </td>
                     <td class="text-right">Rp {{ number_format($details->sum('grand_total'), 0, ',', '.') }}</td>
                 </tr>
                 @empty

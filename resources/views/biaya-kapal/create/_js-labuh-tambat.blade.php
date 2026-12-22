@@ -268,6 +268,8 @@
                     <label class="block text-sm font-medium text-gray-700 mb-1">Adjustment per Voyage (Rp)</label>
                     <input type="number" step="0.01" name="labuh_tambat[${sectionIndex}][adjustment]" class="adjustment-input-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg" value="0" oninput="calculateLabuhTambatSectionTotal(${sectionIndex})">
                     <p class="text-xs text-gray-500 mt-1">Positif untuk penambahan, negatif untuk pengurangan.</p>
+                    <label class="block text-sm font-medium text-gray-700 mt-2 mb-1">Alasan Adjustment</label>
+                    <textarea name="labuh_tambat[${sectionIndex}][adjustment_reason]" class="adjustment-reason-input-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg" rows="2" maxlength="1000" placeholder="Masukkan alasan adjustment per voyage"></textarea>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Grand Total</label>

@@ -24,6 +24,7 @@ class BiayaKapalLabuhTambat extends Model
         'ppn',
         'biaya_materai',
         'adjustment',
+        'adjustment_reason',
         'grand_total',
         'penerima',
         'nomor_rekening',
