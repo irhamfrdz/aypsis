@@ -1334,6 +1334,9 @@
     }
 
     function showDetailIzinCuti(nama, data, typeLabel, colorPrefix) {
+        const escapeDetail = value => String(value ?? '').replace(/[&<>"']/g, character => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[character]);
         let html = '';
         if (!data || data.length === 0) {
             html = `<p class="text-sm text-gray-500 text-center py-4">Tidak ada data ${typeLabel}.</p>`;
@@ -1345,12 +1348,19 @@
                         <span class="w-7 h-7 rounded-full bg-${colorPrefix}-100 text-${colorPrefix}-700 flex items-center justify-center text-xs font-bold mr-3 shrink-0 mt-0.5">${index + 1}</span>
                         <div class="flex-1">
                             <div class="flex items-center justify-between mb-1">
-                                <span class="font-bold text-gray-800">${item.tanggal}</span>
+                                <span class="font-bold text-gray-800">${escapeDetail(item.tanggal)}</span>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-${colorPrefix}-50 text-${colorPrefix}-700 border border-${colorPrefix}-100">
-                                    ${item.jenis}
+                                    ${escapeDetail(item.jenis)}
                                 </span>
                             </div>
-                            <div class="text-gray-500 text-xs mt-1 bg-gray-50 p-2 rounded-lg border border-gray-100 whitespace-pre-wrap"><strong>Alasan:</strong> ${item.alasan}</div>
+                            <div class="text-gray-500 text-xs mt-1 bg-gray-50 p-2 rounded-lg border border-gray-100 whitespace-pre-wrap"><strong>Alasan:</strong> ${escapeDetail(item.alasan)}</div>
+                            ${typeLabel === 'Cuti' && item.delete_url ? `
+                                <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                    <span class="text-xs text-gray-500">Pengajuan: ${escapeDetail(item.tanggal_mulai)} s.d. ${escapeDetail(item.tanggal_selesai)}</span>
+                                    <button type="button" class="btn-delete-rekap-cuti rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50" data-index="${index}">
+                                        <i class="fas fa-trash mr-1" aria-hidden="true"></i> Hapus Pengajuan
+                                    </button>
+                                </div>` : ''}
                         </div>
                     </div>
                 `;
@@ -1360,6 +1370,30 @@
         
         document.getElementById('detailLupaAbsenTitle').innerText = `Detail ${typeLabel}: ${nama}`;
         document.getElementById('detailLupaAbsenContent').innerHTML = html;
+        document.querySelectorAll('#detailLupaAbsenContent .btn-delete-rekap-cuti').forEach(button => {
+            button.addEventListener('click', async () => {
+                const item = data[Number(button.dataset.index)];
+                if (!confirm(`Hapus pengajuan cuti ${nama} tanggal ${item.tanggal_mulai} s.d. ${item.tanggal_selesai}? Seluruh tanggal dalam pengajuan ini akan dihapus dan rekap dihitung ulang.`)) return;
+                const buttons = document.querySelectorAll('#detailLupaAbsenContent .btn-delete-rekap-cuti');
+                buttons.forEach(control => { control.disabled = true; });
+                try {
+                    const response = await fetch(item.delete_url, {
+                        method: 'DELETE',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                        },
+                        credentials: 'same-origin'
+                    });
+                    const result = await response.json();
+                    if (!response.ok) throw new Error(result.message || 'Pengajuan cuti gagal dihapus.');
+                    window.location.reload();
+                } catch (error) {
+                    alert(error.message || 'Pengajuan cuti gagal dihapus.');
+                    buttons.forEach(control => { control.disabled = false; });
+                }
+            });
+        });
         document.getElementById('detailLupaAbsenModal').classList.remove('hidden');
     }
 

@@ -2698,6 +2698,12 @@ Route::middleware([
             ->name('absensi.izin.store')
             ->middleware('can:absensi-rekap');
 
+        Route::delete('absensi/rekap/cuti/{karyawan}/{sumber}/{id}', [AbsensiController::class, 'destroyRekapCuti'])
+            ->name('absensi.rekap.cuti.destroy')
+            ->whereNumber(['karyawan', 'id'])
+            ->where('sumber', 'cuti|izin')
+            ->middleware(['can:absensi-rekap', 'can:data-cuti-delete']);
+
         Route::post('absensi/hari-libur', [AbsensiController::class, 'storeHariLibur'])
             ->name('absensi.hari_libur.store')
             ->middleware('can:absensi-rekap');

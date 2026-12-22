@@ -1205,7 +1205,7 @@ class AbsensiController extends Controller
                             ->where('tanggal_selesai', '>=', $endDate->toDateString());
                     });
             })
-            ->select('karyawan_id', 'tanggal_mulai', 'tanggal_selesai', \Illuminate\Support\Facades\DB::raw("CONCAT('Cuti ', jenis_cuti) as jenis_izin"), 'keterangan as alasan');
+            ->select('id', 'karyawan_id', 'tanggal_mulai', 'tanggal_selesai', \Illuminate\Support\Facades\DB::raw("CONCAT('Cuti ', jenis_cuti) as jenis_izin"), 'keterangan as alasan', DB::raw("'cuti' as sumber"));
 
         $permissions = \Illuminate\Support\Facades\DB::table('permohonan_izins')
             ->where('status', 'APPROVED')
@@ -1217,7 +1217,7 @@ class AbsensiController extends Controller
                             ->where('tanggal_selesai', '>=', $endDate->toDateString());
                     });
             })
-            ->select('karyawan_id', 'tanggal_mulai', 'tanggal_selesai', 'jenis_izin', 'alasan')
+            ->select('id', 'karyawan_id', 'tanggal_mulai', 'tanggal_selesai', 'jenis_izin', 'alasan', DB::raw("'izin' as sumber"))
             ->union($cutis)
             ->get()
             ->groupBy('karyawan_id');
@@ -1228,6 +1228,7 @@ class AbsensiController extends Controller
 
         // Calculate rekap statistics for each employee
         $workingHours = new WorkingHoursService;
+        $canDeleteCuti = \Illuminate\Support\Facades\Gate::allows('data-cuti-delete');
         $rekapData = [];
         foreach ($karyawans as $karyawan) {
             $logs = $attendance->get($karyawan->nik, collect());
@@ -1293,7 +1294,14 @@ class AbsensiController extends Controller
                         $detail_sakit[] = ['tanggal' => $tanggal, 'jenis' => $matchedPerm->jenis_izin, 'alasan' => $alasan];
                     } elseif (str_contains($jenis, 'cuti')) {
                         $cuti++;
-                        $detail_cuti[] = ['tanggal' => $tanggal, 'jenis' => $matchedPerm->jenis_izin, 'alasan' => $alasan];
+                        $detail_cuti[] = [
+                            'tanggal' => $tanggal, 'jenis' => $matchedPerm->jenis_izin, 'alasan' => $alasan,
+                            'tanggal_mulai' => $matchedPerm->tanggal_mulai,
+                            'tanggal_selesai' => $matchedPerm->tanggal_selesai,
+                            'delete_url' => $canDeleteCuti && $karyawan->id > 0
+                                ? route('absensi.rekap.cuti.destroy', ['karyawan' => $karyawan->id, 'sumber' => $matchedPerm->sumber, 'id' => $matchedPerm->id])
+                                : null,
+                        ];
                     } else {
                         $izin++;
                         $detail_izin[] = ['tanggal' => $tanggal, 'jenis' => $matchedPerm->jenis_izin, 'alasan' => $alasan];
@@ -1531,6 +1539,26 @@ class AbsensiController extends Controller
         $allHariLiburs = \App\Models\HariLibur::orderBy('tanggal', 'desc')->get();
 
         return view('absensi.rekap', compact('karyawans', 'allKaryawans', 'rekapData', 'pekerjaans', 'divisis', 'cabangs', 'penempatans', 'startDateStr', 'endDateStr', 'normalWorkdays', 'grupsList', 'grupMap', 'departemens', 'grupsBpjsList', 'grupBpjsMap', 'allHariLiburs'));
+    }
+
+    public function destroyRekapCuti(Request $request, int $karyawan, string $sumber, int $id)
+    {
+        \Illuminate\Support\Facades\Gate::authorize('absensi-rekap');
+        \Illuminate\Support\Facades\Gate::authorize('data-cuti-delete');
+        abort_unless(in_array($sumber, ['cuti', 'izin'], true), 404);
+        DB::transaction(function () use ($karyawan, $sumber, $id) {
+            $table = $sumber === 'cuti' ? 'cutis' : 'permohonan_izins';
+            $record = DB::table($table)->where('id', $id)->where('karyawan_id', $karyawan)->lockForUpdate()->first();
+            abort_unless($record && strtoupper((string) $record->status) === 'APPROVED', 404);
+            abort_if($sumber === 'izin' && ! str_contains(strtolower((string) $record->jenis_izin), 'cuti'), 422, 'Data yang dipilih bukan pengajuan cuti.');
+            DB::table($table)->where('id', $record->id)->delete();
+        });
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Pengajuan cuti berhasil dihapus.']);
+        }
+
+        return back()->with('success', 'Pengajuan cuti berhasil dihapus.');
     }
 
     /**

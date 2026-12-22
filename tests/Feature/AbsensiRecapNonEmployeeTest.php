@@ -71,6 +71,59 @@ class AbsensiRecapNonEmployeeTest extends TestCase
         return (new AbsensiController)->rekap($request)->getData();
     }
 
+    private function seedRecapLeaves(bool $allowDelete = true): void
+    {
+        $this->withoutMiddleware();
+        $this->actingAs((new \App\Models\User)->forceFill(['id' => 1, 'name' => 'Admin']));
+        \Illuminate\Support\Facades\Gate::define('absensi-rekap', fn ($user) => true);
+        \Illuminate\Support\Facades\Gate::define('data-cuti-delete', fn ($user) => $allowDelete);
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-28 12:00:00'));
+        DB::table('cutis')->insert(['id' => 1, 'karyawan_id' => 3, 'status' => 'APPROVED', 'jenis_cuti' => 'Tahunan', 'tanggal_mulai' => '2026-12-19', 'tanggal_selesai' => '2026-12-19']);
+        DB::table('permohonan_izins')->insert(['id' => 1, 'karyawan_id' => 3, 'status' => 'APPROVED', 'jenis_izin' => 'Cuti', 'tanggal_mulai' => '2026-12-24', 'tanggal_selesai' => '2026-12-26']);
+    }
+
+    public function test_deleting_a_leave_from_recap_targets_its_source_and_recalculates_totals(): void
+    {
+        $this->seedRecapLeaves();
+        $filters = ['search' => 'Karyawan Tetap', 'start_date' => '2026-12-19', 'end_date' => '2026-12-26'];
+        $stats = $this->recap($filters)['rekapData'][3];
+        $this->assertSame(4, $stats['cuti']);
+        $this->assertSame(3, $stats['alpha']);
+        $this->assertStringContainsString('/3/cuti/1', $stats['detail_cuti'][0]['delete_url']);
+        $url = $stats['detail_cuti'][1]['delete_url'];
+        $this->assertSame($url, $stats['detail_cuti'][3]['delete_url']);
+        $this->deleteJson($url)->assertOk();
+        $this->assertDatabaseHas('cutis', ['id' => 1]);
+        $this->assertDatabaseMissing('permohonan_izins', ['id' => 1]);
+        $this->assertDatabaseCount('absensis', 2);
+        $stats = $this->recap($filters)['rekapData'][3];
+        $this->assertSame(1, $stats['cuti']);
+        $this->assertSame(6, $stats['alpha']);
+        $this->deleteJson($stats['detail_cuti'][0]['delete_url'])->assertOk();
+        $this->assertDatabaseCount('cutis', 0);
+    }
+
+    public function test_recap_leave_deletion_requires_permission_and_does_not_expose_delete_links(): void
+    {
+        $this->seedRecapLeaves(false);
+        $stats = $this->recap(['search' => 'Karyawan Tetap', 'start_date' => '2026-12-19', 'end_date' => '2026-12-26'])['rekapData'][3];
+        $this->assertNull($stats['detail_cuti'][0]['delete_url']);
+        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'cuti', 'id' => 1]))->assertForbidden();
+        $this->assertDatabaseCount('cutis', 1);
+    }
+
+    public function test_recap_leave_deletion_rejects_wrong_employee_non_leave_and_pending_requests(): void
+    {
+        $this->seedRecapLeaves();
+        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 99, 'sumber' => 'cuti', 'id' => 1]))->assertNotFound();
+        DB::table('permohonan_izins')->where('id', 1)->update(['jenis_izin' => 'Sakit']);
+        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'izin', 'id' => 1]))->assertStatus(422);
+        DB::table('cutis')->where('id', 1)->update(['status' => 'PENDING']);
+        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'cuti', 'id' => 1]))->assertNotFound();
+        $this->assertDatabaseCount('cutis', 1);
+        $this->assertDatabaseCount('permohonan_izins', 1);
+    }
+
     public function test_summary_export_uses_the_same_attendance_totals_and_excludes_sunday_and_holiday(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-12-22 12:00:00'));
