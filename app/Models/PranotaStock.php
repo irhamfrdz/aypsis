@@ -52,6 +52,7 @@ class PranotaStock extends Model
         if (is_array($items)) {
             $itemIds = collect($items)->pluck('id')->filter()->toArray();
             $stockItems = \App\Models\StockAmprahan::with(['masterNamaBarangAmprahan'])
+                ->withSum('usages', 'jumlah')
                 ->whereIn('id', $itemIds)
                 ->get()
                 ->keyBy('id');
@@ -64,6 +65,7 @@ class PranotaStock extends Model
                     return array_merge($it, [
                         'nama_barang' => $item->nama_barang ?? ($item->masterNamaBarangAmprahan->nama_barang ?? ($it['nama_barang'] ?? '-')),
                         'harga' => $item->harga_satuan ?? ($it['harga'] ?? 0),
+                        'jumlah' => (float) $item->jumlah + (float) ($item->usages_sum_jumlah ?? 0),
                         'adjustment' => $item->adjustment ?? ($it['adjustment'] ?? 0),
                         'satuan' => $item->satuan ?? ($it['satuan'] ?? '-'),
                     ]);

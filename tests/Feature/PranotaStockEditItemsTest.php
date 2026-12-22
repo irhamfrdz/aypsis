@@ -163,6 +163,30 @@ class PranotaStockEditItemsTest extends TestCase
             ->assertJsonPath('items.7.id', 1);
     }
 
+    public function test_hydrated_quantity_matches_updated_purchase_units_and_total(): void
+    {
+        DB::table('pranota_stocks')->where('id', 1)->update([
+            'items' => json_encode([['id' => 1, 'nama_barang' => 'SABUN CAIR', 'harga' => 190000, 'jumlah' => 1, 'satuan' => 'DUS']]),
+        ]);
+        DB::table('stock_amprahans')->where('id', 1)->update([
+            'nama_barang' => 'SABUN CAIR', 'harga_satuan' => 15833,
+            'jumlah' => 12, 'satuan' => 'BUNGKUS', 'adjustment' => 4,
+        ]);
+
+        $item = \App\Models\PranotaStock::findOrFail(1)->hydrated_items[0];
+        $this->assertEquals(12, $item['jumlah']);
+        $this->assertSame('BUNGKUS', $item['satuan']);
+        $this->assertEquals(190000, $item['jumlah'] * $item['harga'] + $item['adjustment']);
+
+        // Consuming stock must not reduce the quantity being paid for.
+        DB::table('stock_amprahans')->where('id', 1)->update(['jumlah' => 9]);
+        DB::table('stock_amprahan_usages')->insert(['stock_amprahan_id' => 1, 'jumlah' => 3]);
+        DB::table('stock_amprahan_usages')->insert(['stock_amprahan_id' => 1, 'jumlah' => 2, 'deleted_at' => now()]);
+        $item = \App\Models\PranotaStock::findOrFail(1)->hydrated_items[0];
+        $this->assertEquals(12, $item['jumlah']);
+        $this->assertEquals(190000, $item['jumlah'] * $item['harga'] + $item['adjustment']);
+    }
+
     private function payload(array $items): array
     {
         return [
