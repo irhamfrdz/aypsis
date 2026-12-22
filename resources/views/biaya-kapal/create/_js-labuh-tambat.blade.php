@@ -265,6 +265,11 @@
                     <input type="text" name="labuh_tambat[${sectionIndex}][biaya_materai]" class="biaya-materai-input-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-slate-500" placeholder="0" oninput="this.value = this.value.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); calculateLabuhTambatSectionTotal(${sectionIndex})">
                 </div>
                 <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Adjustment per Voyage (Rp)</label>
+                    <input type="number" step="0.01" name="labuh_tambat[${sectionIndex}][adjustment]" class="adjustment-input-labuh-tambat w-full px-3 py-2 border border-gray-300 rounded-lg" value="0" oninput="calculateLabuhTambatSectionTotal(${sectionIndex})">
+                    <p class="text-xs text-gray-500 mt-1">Positif untuk penambahan, negatif untuk pengurangan.</p>
+                </div>
+                <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Grand Total</label>
                     <input type="text" class="grand-total-display w-full px-3 py-2 border border-gray-300 rounded-lg bg-emerald-50 font-semibold cursor-not-allowed" value="Rp 0" readonly>
                     <input type="hidden" name="labuh_tambat[${sectionIndex}][grand_total]" class="grand-total-value" value="0">
@@ -607,7 +612,8 @@
         let subTotal = Math.round(totalCost);
         const ppn = Math.round(taxableCost * 0.11);
         const materai = materaiInput ? (parseFloat(materaiInput.value.replace(/\./g, '')) || 0) : 0;
-        const grandTotal = subTotal + ppn + materai;
+        const adjustment = parseFloat(section.querySelector('.adjustment-input-labuh-tambat').value) || 0;
+        const grandTotal = subTotal + ppn + materai + adjustment;
         
         subTotalDisplay.value = subTotal > 0 ? `Rp ${subTotal.toLocaleString('id-ID')}` : 'Rp 0';
         subTotalValue.value = subTotal;

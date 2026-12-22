@@ -264,9 +264,10 @@
             <thead>
                 <tr>
                     <th style="width: 8%;">No</th>
-                    <th style="width: 20%;">Tanggal Ref.</th>
-                    <th style="width: 20%;">Referensi</th>
-                    <th style="width: 32%;">No Voyage</th>
+                    <th style="width: 16%;">Tanggal Ref.</th>
+                    <th style="width: 18%;">Referensi</th>
+                    <th style="width: 20%;">No Voyage</th>
+                    <th style="width: 18%;">Adjustment per Voyage</th>
                     <th style="width: 20%;">Total</th>
                 </tr>
             </thead>
@@ -306,15 +307,16 @@
                         @if($references->isEmpty()) {{ $biayaKapal->nomor_referensi ?? '-' }} @endif
                     </td>
                     <td>{{ $voyageName ?: '-' }}</td>
+                    <td class="text-right">Rp {{ number_format($details->sum('adjustment'), 0, ',', '.') }}</td>
                     <td class="text-right">Rp {{ number_format($details->sum('grand_total'), 0, ',', '.') }}</td>
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="5" class="text-center">Tidak ada data detail.</td>
+                    <td colspan="6" class="text-center">Tidak ada data detail.</td>
                 </tr>
                 @endforelse
                 <tr class="total-row">
-                    <td colspan="4" class="text-right">TOTAL PEMBAYARAN</td>
+                    <td colspan="5" class="text-right">TOTAL PEMBAYARAN</td>
                     <td class="text-right">Rp {{ number_format($totalGrandTotal, 0, ',', '.') }}</td>
                 </tr>
             </tbody>
@@ -361,6 +363,14 @@
                     <td class="text-center">{{ $no++ }}</td>
                     <td>BIAYA MATERAI</td>
                     <td class="text-right">Rp {{ number_format($materaiTotal, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+
+                @if($biayaKapal->labuhTambatDetails->sum('adjustment') != 0)
+                <tr>
+                    <td class="text-center">{{ $no++ }}</td>
+                    <td>ADJUSTMENT PER VOYAGE</td>
+                    <td class="text-right">Rp {{ number_format($biayaKapal->labuhTambatDetails->sum('adjustment'), 0, ',', '.') }}</td>
                 </tr>
                 @endif
 

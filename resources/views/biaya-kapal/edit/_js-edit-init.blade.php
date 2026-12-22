@@ -327,6 +327,7 @@
                     'sub_total' => $labuh->sub_total,
                     'ppn' => $labuh->ppn,
                     'biaya_materai' => $labuh->biaya_materai,
+                    'adjustment' => 0,
                     'grand_total' => $labuh->grand_total,
                     'penerima' => $labuh->penerima,
                     'nomor_rekening' => $labuh->nomor_rekening,
@@ -335,6 +336,7 @@
                     'types' => [],
                 ];
             }
+            $labuhTambatGrouped[$key]['adjustment'] += (float) ($labuh->adjustment ?? 0);
             $labuhTambatGrouped[$key]['types'][] = [
                 'type_id' => $labuh->type_id,
                 'type_keterangan' => $labuh->type_keterangan,
@@ -1300,6 +1302,7 @@
                     if (myData.bank_id) section.querySelector('.bank-select-labuh-tambat').value = myData.bank_id;
                     if (myData.nomor_rekening) section.querySelector('.nomor-rekening-input-labuh-tambat').value = myData.nomor_rekening;
                     if (myData.tanggal_invoice_vendor) section.querySelector('.tanggal-invoice-vendor-input-labuh-tambat').value = myData.tanggal_invoice_vendor;
+                    section.querySelector('.adjustment-input-labuh-tambat').value = myData.adjustment || 0;
                     if (myData.biaya_materai) {
                         const materaiField = section.querySelector('.biaya-materai-input-labuh-tambat');
                         if (materaiField) materaiField.value = parseInt(myData.biaya_materai).toLocaleString('id-ID');

@@ -1585,6 +1585,7 @@ class BiayaKapalController extends Controller
             },
             'labuh_tambat.*.type_is_lumpsum' => 'nullable|array',
             'labuh_tambat.*.type_tonase' => 'nullable|array',
+            'labuh_tambat.*.adjustment' => 'nullable|numeric',
             'labuh_tambat.*.sub_total' => 'nullable|numeric|min:0',
             'labuh_tambat.*.ppn' => 'nullable|numeric|min:0',
             'labuh_tambat.*.biaya_materai' => 'nullable|numeric|min:0',
@@ -2363,7 +2364,8 @@ class BiayaKapalController extends Controller
                             }
 
                             $biayaMaterai = $typeIndex === 0 ? ($section['biaya_materai'] ?? 0) : 0; // Add materai only to the first item in section
-                            $grandTotal = $subTotal + $ppn + $biayaMaterai;
+                            $voyageAdjustment = $typeIndex === array_key_first($section['types']) ? (float) ($section['adjustment'] ?? 0) : 0;
+                            $grandTotal = $subTotal + $ppn + $biayaMaterai + $voyageAdjustment;
 
                             BiayaKapalLabuhTambat::create([
                                 'biaya_kapal_id' => $biayaKapal->id,
@@ -2379,6 +2381,7 @@ class BiayaKapalController extends Controller
                                 'sub_total' => $subTotal,
                                 'ppn' => $ppn,
                                 'biaya_materai' => $biayaMaterai,
+                                'adjustment' => $voyageAdjustment,
                                 'grand_total' => $grandTotal,
                                 'penerima' => $section['penerima'] ?? null,
                                 'nomor_rekening' => $section['nomor_rekening'] ?? null,
@@ -5283,6 +5286,7 @@ class BiayaKapalController extends Controller
             },
             'labuh_tambat.*.type_is_lumpsum' => 'nullable|array',
             'labuh_tambat.*.type_tonase' => 'nullable|array',
+            'labuh_tambat.*.adjustment' => 'nullable|numeric',
             'labuh_tambat.*.sub_total' => 'nullable|numeric|min:0',
             'labuh_tambat.*.pph' => 'nullable|numeric|min:0',
             'labuh_tambat.*.grand_total' => 'nullable|numeric|min:0',
@@ -6308,7 +6312,8 @@ class BiayaKapalController extends Controller
                                 }
 
                                 $biayaMaterai = $typeIndex === 0 ? ($section['biaya_materai'] ?? 0) : 0;
-                                $grandTotal = $subTotal + $ppn + $biayaMaterai;
+                                $voyageAdjustment = $typeIndex === array_key_first($section['types']) ? (float) ($section['adjustment'] ?? 0) : 0;
+                                $grandTotal = $subTotal + $ppn + $biayaMaterai + $voyageAdjustment;
 
                                 BiayaKapalLabuhTambat::create([
                                     'biaya_kapal_id' => $biayaKapal->id,
@@ -6324,6 +6329,7 @@ class BiayaKapalController extends Controller
                                     'sub_total' => $subTotal,
                                     'ppn' => $ppn,
                                     'biaya_materai' => $biayaMaterai,
+                                    'adjustment' => $voyageAdjustment,
                                     'grand_total' => $grandTotal,
                                     'penerima' => $section['penerima'] ?? null,
                                     'nomor_rekening' => $section['nomor_rekening'] ?? null,
