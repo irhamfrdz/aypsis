@@ -53,6 +53,8 @@ class DashboardPerjalananVehicleSizeTest extends TestCase
 
         $this->mock(VehicleAmprahanUsageService::class)->shouldReceive('forVehicles')->andReturn(collect());
         $this->mock(VehicleTireReplacementService::class)->shouldReceive('summarize')->andReturn(collect());
+        $this->mock(\App\Services\VehiclePaymentUsageService::class)->shouldReceive('forVehicles')->andReturn(collect());
+        $this->mock(\App\Services\VehicleObCountService::class)->shouldReceive('forVehicles')->andReturn(collect());
     }
 
     public static function vehicleSizeCases(): array
@@ -65,6 +67,33 @@ class DashboardPerjalananVehicleSizeTest extends TestCase
             'search within group' => [['ukuran' => 'panjang', 'search' => 'UNIT2'], [2], 50, 1],
             'empty group search' => [['ukuran' => 'panjang', 'search' => 'UNIT3'], [], 0, 0],
         ];
+    }
+
+    public function test_vehicle_with_expenses_but_no_gps_is_visible_and_excluded_from_gps_rankings(): void
+    {
+        DB::table('mobils')->insert(['id' => 47, 'nomor_polisi' => 'BP8928YU', 'ukuran_tractor_head' => 'panjang']);
+        $this->mock(VehicleAmprahanUsageService::class)->shouldReceive('forVehicles')->andReturn(collect([
+            47 => collect([['nama_barang' => 'AIR AKI', 'biaya' => 240000]]),
+        ]));
+        $query = Mockery::mock(Builder::class);
+        $query->shouldReceive('whereNotNull', 'where', 'selectRaw', 'groupBy')->andReturnSelf();
+        $query->shouldReceive('get')->andReturn(collect());
+        $rit = Mockery::mock(RitSuratJalanService::class);
+        $rit->shouldReceive('regular', 'bongkaran')->andReturn($query);
+
+        $request = Request::create('/', 'GET', [
+            'tanggal_dari' => '2026-01-01', 'tanggal_sampai' => '2026-12-22',
+            'search' => 'BP 8928 YU', 'ukuran' => 'panjang',
+        ]);
+        $data = app(DashboardPerjalananKendaraanController::class)->index($request, $rit)->getData();
+        $this->assertSame([47], $data['vehicleStats']->pluck('mobil_id')->all());
+        $row = $data['vehicleStats']->first();
+        $this->assertSame(0, $row->days_with_data);
+        $this->assertEquals(240000, $row->amprahan_usages->sum('biaya'));
+        $this->assertSame(1, $row->vehicle_expense_count);
+        $this->assertEmpty($data['rankings']['total_km']['rows']);
+        $this->assertEmpty($data['dailyTotals']);
+        $this->assertEquals(0, $data['totalDistance']);
     }
 
     #[DataProvider('vehicleSizeCases')]

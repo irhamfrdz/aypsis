@@ -128,7 +128,7 @@
                 <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600">Ringkasan Perjalanan</p>
                 <h2 class="mt-1 text-xl font-bold text-slate-900">{{ \Carbon\Carbon::parse($tanggalDari)->format('d/m/Y') }} – {{ \Carbon\Carbon::parse($tanggalSampai)->format('d/m/Y') }}</h2>
             </div>
-            <p class="rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-600">Berdasarkan data GPS yang tersimpan</p>
+            <p class="rounded-full bg-slate-100 px-3 py-1.5 text-xs text-slate-600">Berdasarkan GPS, pemakaian barang, ban, dan pembayaran kendaraan</p>
         </div>
 
         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -154,7 +154,7 @@
             <div class="rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center shadow-sm">
                 <span class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-xl text-slate-400"><i class="fas fa-truck" aria-hidden="true"></i></span>
                 <h3 class="mt-4 font-bold text-slate-800">Belum ada data perjalanan</h3>
-                <p class="mt-1 text-sm text-slate-500">{{ $search !== '' ? 'Tidak ada kendaraan yang cocok dengan pencarian pada periode ini.' : 'Coba pilih periode lain yang memiliki data GPS.' }}</p>
+                <p class="mt-1 text-sm text-slate-500">{{ $search !== '' ? 'Tidak ada kendaraan yang cocok dengan pencarian pada periode ini.' : 'Coba pilih periode lain yang memiliki GPS, pemakaian barang, ban, atau pembayaran kendaraan.' }}</p>
             </div>
         @else
             <div class="vehicle-report-tabs" role="tablist" aria-label="Tampilan laporan kendaraan">
@@ -170,7 +170,7 @@
             <section class="space-y-4" aria-labelledby="ranking-title">
                 <div>
                     <h3 id="ranking-title" class="text-lg font-bold text-slate-900"><i class="fas fa-trophy mr-1.5 text-slate-400" aria-hidden="true"></i>Ranking kendaraan per variabel</h3>
-                    <p class="mt-1 max-w-4xl text-sm leading-relaxed text-slate-600">Peringkat 1 adalah posisi terbaik untuk setiap variabel. Jarak tempuh, hari bergerak, dan jumlah rit diurutkan dari nilai tertinggi; durasi idle, pergantian ban/velg, dan pemakaian barang/servis diurutkan dari nilai terendah. Kendaraan tanpa data untuk suatu variabel dapat muncul dengan nilai nol.</p>
+                <p class="mt-1 max-w-4xl text-sm leading-relaxed text-slate-600">Peringkat 1 adalah posisi terbaik untuk setiap variabel. Jarak tempuh, hari bergerak, dan jumlah rit diurutkan dari nilai tertinggi; durasi idle, pergantian ban/velg, dan pemakaian barang/servis diurutkan dari nilai terendah. Kendaraan tanpa GPS tidak disertakan dalam ranking jarak, hari bergerak, dan idle. Variabel lainnya dapat bernilai nol jika tidak ada catatan.</p>
                 </div>
                 <details id="ranking-chart-disclosure" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                     <summary class="ranking-chart-summary flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-500 [&::-webkit-details-marker]:hidden">
@@ -345,7 +345,11 @@
                                     </div>
                                     <div class="text-left sm:text-right">
                                         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Jarak tempuh</p>
-                                        <p class="mt-1 text-2xl font-bold text-indigo-700">{{ number_format((float) $row->total_km, 2, ',', '.') }} <span class="text-sm font-medium">km</span></p>
+                                        @if($row->days_with_data > 0)
+                                            <p class="mt-1 text-2xl font-bold text-indigo-700">{{ number_format((float) $row->total_km, 2, ',', '.') }} <span class="text-sm font-medium">km</span></p>
+                                        @else
+                                            <p class="mt-1 text-sm font-semibold text-slate-500">Data GPS belum tersedia</p>
+                                        @endif
                                     </div>
                                 </div>
 

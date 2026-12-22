@@ -103,6 +103,31 @@ class DashboardPerjalananKendaraanController extends Controller
                 ->sortByDesc(fn ($row) => (float) $row->total_km)
                 ->values();
 
+            // Expense and tire history remains visible even without GPS points.
+            $vehicles = \App\Models\Mobil::with('karyawan')->get();
+            $amprahanUsages = app(VehicleAmprahanUsageService::class)->forVehicles(
+                $vehicles->modelKeys(), $tanggalDari, $tanggalSampai
+            );
+            $vehiclePayments = app(VehiclePaymentUsageService::class)->forVehicles(
+                $vehicles, $tanggalDari, $tanggalSampai
+            );
+            $tireReplacements = app(VehicleTireReplacementService::class)->summarize(
+                $vehicles->modelKeys(), $tanggalDari, $tanggalSampai
+            );
+            $historyIds = $amprahanUsages->keys()->merge($vehiclePayments->keys())
+                ->merge($tireReplacements->keys())->unique();
+            $missingIds = $historyIds->diff($vehicleStats->pluck('mobil_id'));
+            foreach ($vehicles->whereIn('id', $missingIds) as $vehicle) {
+                $row = new GpsDailyDistance([
+                    'mobil_id' => $vehicle->id, 'distance_km' => 0,
+                ]);
+                $row->forceFill([
+                    'total_km' => 0, 'days_with_data' => 0, 'moving_days' => 0,
+                    'idle_seconds' => null, 'days_with_idle_data' => 0,
+                ])->setRelation('mobil', $vehicle);
+                $vehicleStats->push($row);
+            }
+
             if ($ukuran !== 'semua') {
                 $vehicleStats = $vehicleStats->filter(function ($row) use ($ukuran) {
                     $size = strtolower(trim((string) $row->mobil?->ukuran_tractor_head));
@@ -123,15 +148,6 @@ class DashboardPerjalananKendaraanController extends Controller
             }
 
             if ($vehicleStats->isNotEmpty()) {
-                $amprahanUsages = app(VehicleAmprahanUsageService::class)->forVehicles(
-                    $vehicleStats->pluck('mobil_id')->all(), $tanggalDari, $tanggalSampai
-                );
-                $vehiclePayments = app(VehiclePaymentUsageService::class)->forVehicles(
-                    $vehicleStats->pluck('mobil')->filter(), $tanggalDari, $tanggalSampai
-                );
-                $tireReplacements = app(VehicleTireReplacementService::class)->summarize(
-                    $vehicleStats->pluck('mobil_id')->all(), $tanggalDari, $tanggalSampai
-                );
                 $start = Carbon::parse($tanggalDari)->startOfDay();
                 $end = Carbon::parse($tanggalSampai)->endOfDay();
                 $ritCounts = [];
@@ -248,6 +264,7 @@ class DashboardPerjalananKendaraanController extends Controller
 
             foreach ($rankingMetrics as $key => $metric) {
                 $rankings->put($key, $vehicleStats
+                    ->filter(fn ($row) => ! in_array($key, ['total_km', 'moving_days', 'idle_seconds'], true) || $row->days_with_data > 0)
                     ->sortBy(fn ($row) => (float) ($key === 'usage_count' ? $row->vehicle_expense_count : $row->{$key}), SORT_REGULAR, $metric['direction'] === 'desc')
                     ->values()
                     ->map(fn ($row, $index) => [
