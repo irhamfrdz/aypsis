@@ -37,7 +37,7 @@
             <thead class="bg-gray-50 text-left text-gray-700">
                 <tr>
                     <th class="px-4 py-3">@can('invoice-atb-update')<input type="checkbox" id="select-all-invoices" aria-label="Pilih semua invoice yang tersedia">@endcan</th>
-                    <th class="px-4 py-3">Nomor Invoice</th><th class="px-4 py-3">Jenis Biaya</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Penerima</th>
+                    <th class="px-4 py-3">Nomor Invoice</th><th class="px-4 py-3">Nomor Referensi</th><th class="px-4 py-3">Jenis Biaya</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Penerima</th>
                     <th class="px-4 py-3 text-right">Total</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Aksi</th>
                 </tr>
             </thead>
@@ -54,6 +54,7 @@
                         <td class="px-4 py-3 font-medium">
                             {{ $invoice->nomor_invoice }}
                         </td>
+                        <td class="px-4 py-3">{{ $invoice->referensi ?: '-' }}</td>
                         <td class="px-4 py-3">{{ \App\Models\InvoiceAtb::JENIS_BIAYA[$invoice->jenis_biaya] ?? ($invoice->jenis_biaya ?: '-') }}</td>
                         <td class="px-4 py-3 whitespace-nowrap">{{ $invoice->tanggal_transaksi?->format('d/m/Y') }}</td>
                         <td class="px-4 py-3">{{ $invoice->penerima ?: '-' }}</td>
@@ -82,7 +83,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="8" class="px-4 py-8 text-center text-gray-500">Belum ada Invoice ATB.</td></tr>
+                    <tr><td colspan="9" class="px-4 py-8 text-center text-gray-500">Belum ada Invoice ATB.</td></tr>
                 @endforelse
             </tbody>
         </table>
