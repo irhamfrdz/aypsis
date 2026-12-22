@@ -72,7 +72,7 @@
                                 const td = document.createElement('td'); td.className = 'p-2'; td.textContent = value; tr.append(td);
                             });
                             tr.lastElementChild.classList.add('pelindo-rc-activity-total');
-                            if (String(price.kegiatan).trim().toLowerCase() === 'masa 2') {
+                            if (['masa 2', 'masa 3'].includes(String(price.kegiatan).trim().toLowerCase())) {
                                 const dayCell = tr.children[4];
                                 dayCell.replaceChildren();
                                 const days = document.createElement('input');
@@ -84,7 +84,7 @@
                                 days.className = 'pelindo-rc-days w-20 rounded border px-2 py-1';
                                 days.name = `pelindo_sections[${section.dataset.sectionIndex}][rc_hari][${select.value}][${price.id}]`;
                                 days.value = activityData.days[select.value]?.[price.id] ?? 1;
-                                days.setAttribute('aria-label', `Jumlah hari masa 2 ${price.status_kontainer}`);
+                                days.setAttribute('aria-label', `Jumlah hari ${price.kegiatan} ${price.status_kontainer}`);
                                 days.addEventListener('input', () => updatePelindoRc(section));
                                 dayCell.append(days, document.createTextNode(' hari'));
                             }
@@ -231,7 +231,7 @@
             const available = (data.containers || []).some(container => !container.error);
             guard.setCustomValidity(available ? '' : 'Tidak ada kontainer dengan tarif RC yang tersedia. Hapus Tagihan RC untuk melanjutkan.');
             addButton.disabled = !available;
-            status.textContent = data.activity_mode ? `Semua biaya RC ${locations[0]} sesuai ukuran kontainer ditampilkan dan dipilih otomatis. Keluarkan biaya yang tidak ditagih. Isi jumlah hari masa 2 pada kolom Itm; total masa 2 = jumlah hari x tarif.` : available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
+            status.textContent = data.activity_mode ? `Semua biaya RC ${locations[0]} sesuai ukuran kontainer ditampilkan dan dipilih otomatis. Keluarkan biaya yang tidak ditagih. Isi jumlah hari masa 2 atau masa 3 yang tersedia pada kolom Itm; total = jumlah hari x tarif.` : available ? `Pilih kontainer RC. Tarif ${tier} ${locations[0]}, satu kali per kontainer.` : `Tidak ada kontainer dengan tarif ${tier} ${locations[0]} yang tersedia pada kapal/voyage ini.`;
             (previous.length ? previous : ['']).forEach(value => addPelindoRcRow(section, value));
         } catch (error) {
             if (panel.dataset.requestId === requestId) {

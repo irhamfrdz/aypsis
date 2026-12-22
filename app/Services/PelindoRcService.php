@@ -24,7 +24,7 @@ class PelindoRcService
 
         return PricelistPelindo::aktif()->where('lokasi', $lokasi)->orderBy('id')->get()
             ->filter(fn ($price) => ($lokasi === 'Jakarta' && in_array(strtolower(trim((string) $price->status_kontainer)), ['full', 'empty'], true)) || in_array(strtolower(trim($price->kegiatan)), [
-                'lolo', 'lift off', 'lift on', 'lolo depo', 'masa 1', 'masa 1a', 'masa 1b', 'masa 2', 'pas pelabuhan', 'haulage', 'stuffing mekanik', 'stripping non mekanik',
+                'lolo', 'lift off', 'lift on', 'lolo depo', 'masa 1', 'masa 1a', 'masa 1b', 'masa 2', 'masa 3', 'pas pelabuhan', 'haulage', 'stuffing mekanik', 'stripping non mekanik',
             ], true))
             ->reject(fn ($price) => $lokasi === 'Tanjung Pinang' && str_contains(strtoupper($voyage), 'PJ')
                 && strtolower(trim($price->kegiatan)) === 'masa 2')
@@ -114,10 +114,11 @@ class PelindoRcService
                         throw ValidationException::withMessages(['rc' => 'Kegiatan RC harus sesuai pricelist aktif, ukuran, dan status kontainer.']);
                     }
                     $quantity = 1;
-                    if (strtolower(trim($price['kegiatan'])) === 'masa 2') {
+                    $tier = strtolower(trim($price['kegiatan']));
+                    if (in_array($tier, ['masa 2', 'masa 3'], true)) {
                         $quantity = $days[$number][$id] ?? 1;
                         if (filter_var($quantity, FILTER_VALIDATE_INT) === false || $quantity < 1 || $quantity > 4294967295) {
-                            throw ValidationException::withMessages(['rc' => 'Jumlah hari masa 2 harus berupa bilangan bulat minimal 1.']);
+                            throw ValidationException::withMessages(['rc' => "Jumlah hari $tier harus berupa bilangan bulat minimal 1."]);
                         }
                         $quantity = (int) $quantity;
                     }

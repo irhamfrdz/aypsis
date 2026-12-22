@@ -43,4 +43,25 @@ class InvoiceAtbPelindoPrintTest extends TestCase
         $this->assertStringContainsString('Tagihan Pelindo lama', $html);
         $this->assertStringContainsString('25.000,00', $html);
     }
+
+    public function test_print_shows_masa_three_as_days_without_multiplying_total_twice(): void
+    {
+        $invoice = new InvoiceAtb([
+            'nomor_invoice' => 'IATB-MASA3', 'jenis_biaya' => 'pelindo', 'total' => 60000,
+            'pelindo_data' => [
+                'calculated' => [],
+                'details' => [[
+                    'nama_kapal' => 'KM UJI', 'no_voyage' => 'V001JP', 'lokasi' => 'Tanjung Pinang',
+                    'jenis_tagihan' => 'RC', 'jumlah' => 3, 'biaya' => '60000.00',
+                    'ukuran' => '40', 'status_kontainer' => 'full',
+                    'rc' => ['nomor_kontainer' => 'AYPU1234567', 'sumber_tarif' => 'masa 3', 'hari' => 3, 'tarif' => '20000.00'],
+                ]],
+            ],
+        ]);
+        $html = view('invoice-atb.print-pelindo', compact('invoice'))->render();
+        foreach (['masa 3', '3 hari', '20.000,00', '60.000,00'] as $expected) {
+            $this->assertStringContainsString($expected, $html);
+        }
+        $this->assertStringNotContainsString('180.000,00', $html);
+    }
 }

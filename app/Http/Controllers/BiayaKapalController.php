@@ -229,7 +229,7 @@ class BiayaKapalController extends Controller
                     if (isset($rcOnlyRows["$index.$tagihanIndex"])) {
                         continue;
                     }
-                    if (in_array(strtolower(trim($tagihan['jenis_tagihan'])), ['masa 1', 'masa 1b', 'masa 2', 'penumpukan', 'rc'], true)) {
+                    if (in_array(strtolower(trim($tagihan['jenis_tagihan'])), ['masa 1', 'masa 1b', 'masa 2', 'masa 3', 'penumpukan', 'rc'], true)) {
                         throw ValidationException::withMessages([
                             "pelindo_sections.$index.tagihans.$tagihanIndex.jenis_tagihan" => 'Gunakan tombol Tagihan Penumpukan atau Tagihan RC untuk menghitung biaya per kontainer.',
                         ]);
@@ -524,7 +524,7 @@ class BiayaKapalController extends Controller
     public function pelindoFormData(): array
     {
         $pelindoBarangOptions = PricelistPelindo::aktif()
-            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?, ?)', ['masa 1', 'masa 1b', 'masa 2'])
+            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?, ?, ?)', ['masa 1', 'masa 1b', 'masa 2', 'masa 3'])
             ->whereNotNull('status_kontainer')
             ->where('status_kontainer', '!=', '')
             ->whereNotNull('kegiatan')
@@ -4332,7 +4332,7 @@ class BiayaKapalController extends Controller
         ]);
 
         $pelindoBarangOptions = PricelistPelindo::aktif()
-            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?, ?)', ['masa 1', 'masa 1b', 'masa 2'])
+            ->whereRaw('LOWER(TRIM(kegiatan)) NOT IN (?, ?, ?, ?)', ['masa 1', 'masa 1b', 'masa 2', 'masa 3'])
             ->whereNotNull('status_kontainer')->where('status_kontainer', '!=', '')
             ->whereNotNull('kegiatan')->where('kegiatan', '!=', '')
             ->whereNotNull('lokasi')->where('lokasi', '!=', '')

@@ -79,7 +79,7 @@
                         $rate = $rc ? ($rc['tarif'] ?? ($count > 0 ? $lineTotal / $count : 0)) : ($line['biaya'] ?? 0);
                         $activity = $rc['sumber_tarif'] ?? $penumpukan['masa'] ?? $line['jenis_tagihan'] ?? '-';
                         $number = $rc['nomor_kontainer'] ?? $penumpukan['nomor_kontainer'] ?? null;
-                        $isDays = $penumpukan || ($rc && strtolower(trim($activity)) === 'masa 2');
+                        $isDays = $penumpukan || ($rc && in_array(strtolower(trim($activity)), ['masa 2', 'masa 3'], true));
                         $subtotal += round($lineTotal, 2);
                     @endphp
                     <tr>

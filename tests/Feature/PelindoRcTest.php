@@ -34,6 +34,8 @@ class PelindoRcTest extends TestCase
             $table->string('status_kontainer')->nullable();
             $table->decimal('tarif', 15, 2);
             $table->string('status');
+            $table->text('keterangan')->nullable();
+            $table->timestamps();
         });
         foreach ([['20', 'full', 7650], ['20', 'empty', 3850], ['40', 'full', 15250], ['40', 'empty', 7650]] as [$size, $status, $tarif]) {
             DB::table('pricelist_pelindos')->insert([
@@ -124,6 +126,59 @@ class PelindoRcTest extends TestCase
                 'kegiatan' => 'masa 1', 'lokasi' => 'Tanjung Pinang', 'ukuran' => $size,
                 'status_kontainer' => $status, 'tarif' => $rate, 'status' => 'aktif',
             ]);
+        }
+    }
+
+    public function test_masa_three_seed_is_repeatable_and_only_updates_pinang_rates(): void
+    {
+        $jakartaId = DB::table('pricelist_pelindos')->insertGetId([
+            'kegiatan' => 'masa 3', 'lokasi' => 'Jakarta', 'ukuran' => '20',
+            'status_kontainer' => 'full', 'tarif' => 12345, 'status' => 'aktif',
+        ]);
+        $pinangId = DB::table('pricelist_pelindos')->insertGetId([
+            'kegiatan' => ' Masa 3 ', 'lokasi' => 'Tanjung Pinang', 'ukuran' => '20ft',
+            'status_kontainer' => 'full', 'tarif' => 10000, 'status' => 'nonaktif',
+        ]);
+        $this->artisan('pelindo:seed-masa-3')->assertSuccessful();
+        $this->artisan('pelindo:seed-masa-3')->assertSuccessful();
+        $prices = DB::table('pricelist_pelindos')->where('lokasi', 'Tanjung Pinang')->get();
+        $this->assertCount(4, $prices);
+        $this->assertSame([$pinangId], $prices->where('ukuran', '20')->where('status_kontainer', 'full')->pluck('id')->all());
+        foreach ($prices as $price) {
+            $this->assertEquals(20000, $price->tarif);
+            $this->assertSame('aktif', $price->status);
+        }
+        $this->assertEquals(12345, DB::table('pricelist_pelindos')->where('id', $jakartaId)->value('tarif'));
+    }
+
+    public function test_pinang_masa_three_bills_days_for_both_voyage_directions_sizes_and_statuses(): void
+    {
+        $this->artisan('pelindo:seed-masa-3')->assertSuccessful();
+        $service = app(PelindoRcService::class);
+        foreach (['AS21JP26', 'AS20PJ26'] as $voyage) {
+            foreach (['20', '40'] as $size) {
+                $this->manifest('AYPU9876543', $size.'ft', 'BARANG', voyage: $voyage);
+                $prices = collect($service->activities($voyage, 'Tanjung Pinang'))->where('ukuran', $size);
+                $this->assertCount(2, $prices);
+                foreach ($prices as $price) {
+                    $quote = $service->quote('KM ALKEN PESONA', $voyage, ['AYPU9876543'], 'Tanjung Pinang',
+                        ['AYPU9876543' => [$price['id']]], ['AYPU9876543' => [$price['id'] => 3]]);
+                    $this->assertSame(6000000, $quote['total_cents']);
+                    $this->assertSame(3, $quote['lines'][0]['jumlah']);
+                    $this->assertSame(3, $quote['lines'][0]['rc']['hari']);
+                    $this->assertSame('60000.00', $quote['lines'][0]['biaya']);
+                    foreach ([0, -1, 1.5, 'abc', 4294967296] as $invalidDays) {
+                        try {
+                            $service->quote('KM ALKEN PESONA', $voyage, ['AYPU9876543'], 'Tanjung Pinang',
+                                ['AYPU9876543' => [$price['id']]], ['AYPU9876543' => [$price['id'] => $invalidDays]]);
+                            $this->fail('Invalid masa 3 days must be rejected.');
+                        } catch (ValidationException $e) {
+                            $this->assertArrayHasKey('rc', $e->errors());
+                        }
+                    }
+                }
+                DB::table('manifests')->where('nomor_kontainer', 'AYPU9876543')->delete();
+            }
         }
     }
 
