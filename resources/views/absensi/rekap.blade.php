@@ -200,6 +200,9 @@
                     </h3>
                 </div>
                 <div class="ar-export-actions flex items-center flex-wrap gap-2">
+                    <button type="submit" form="filterForm" name="export" value="ringkasan_excel" class="inline-flex items-center justify-center px-3 py-1.5 bg-emerald-600 text-white text-xs font-semibold rounded-lg hover:bg-emerald-700 focus:outline-none transition-colors duration-200 shadow-sm cursor-pointer" title="Ekspor total hadir, ketidakhadiran, sakit, izin, cuti, dan alpha sesuai filter. Jika karyawan dicentang, hanya pilihan tersebut yang diekspor.">
+                        <i class="fas fa-file-excel mr-2" aria-hidden="true"></i> Ekspor Ringkasan Excel
+                    </button>
                     <button type="submit" form="filterForm" name="export" value="pdf" class="inline-flex items-center justify-center px-3 py-1.5 bg-red-600 text-white text-xs font-semibold rounded-lg hover:bg-red-700 focus:outline-none transition-colors duration-200 shadow-sm cursor-pointer" title="Ekspor Rekap Absensi (PDF)">
                         <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>

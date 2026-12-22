@@ -69,6 +69,7 @@ class DashboardPerjalananKendaraanController extends Controller
 
     public function index(Request $request, RitSuratJalanService $ritService)
     {
+        $activeTab = $request->validate(['tab' => ['nullable', 'in:ranking,detail']])['tab'] ?? 'ranking';
         $search = trim($request->validate(['search' => ['nullable', 'string', 'max:100']])['search'] ?? '');
         $ukuran = $request->validate([
             'ukuran' => ['nullable', 'in:semua,panjang,pendek,belum_diisi'],
@@ -287,7 +288,7 @@ class DashboardPerjalananKendaraanController extends Controller
 
         return view('dashboard-perjalanan-kendaraan.index', compact(
             'hasReport', 'tanggalDari', 'tanggalSampai', 'vehicleStats', 'dailyTotals',
-            'totalDistance', 'maxVehicleDistance', 'maxDailyDistance', 'rankings', 'search', 'ukuran'
+            'totalDistance', 'maxVehicleDistance', 'maxDailyDistance', 'rankings', 'search', 'ukuran', 'activeTab'
         ));
     }
 }

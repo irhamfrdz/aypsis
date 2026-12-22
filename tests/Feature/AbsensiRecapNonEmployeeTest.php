@@ -71,6 +71,56 @@ class AbsensiRecapNonEmployeeTest extends TestCase
         return (new AbsensiController)->rekap($request)->getData();
     }
 
+    public function test_summary_export_uses_the_same_attendance_totals_and_excludes_sunday_and_holiday(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-22 12:00:00'));
+        DB::table('permohonan_izins')->insert([
+            ['karyawan_id' => 3, 'status' => 'APPROVED', 'jenis_izin' => 'Sakit', 'tanggal_mulai' => '2026-12-14', 'tanggal_selesai' => '2026-12-14'],
+            ['karyawan_id' => 3, 'status' => 'APPROVED', 'jenis_izin' => 'Izin', 'tanggal_mulai' => '2026-12-15', 'tanggal_selesai' => '2026-12-15'],
+        ]);
+        DB::table('cutis')->insert(['karyawan_id' => 3, 'status' => 'APPROVED', 'jenis_cuti' => 'Tahunan', 'tanggal_mulai' => '2026-12-16', 'tanggal_selesai' => '2026-12-16']);
+        DB::table('hari_liburs')->insert(['tanggal' => '2026-12-21']);
+        DB::table('absensis')->insert([
+            ['karyawan_id' => 3, 'nik' => '0003', 'tipe' => 'Masuk', 'waktu' => '2026-12-18 08:00:00'],
+            ['karyawan_id' => 3, 'nik' => '0003', 'tipe' => 'Pulang', 'waktu' => '2026-12-18 17:00:00'],
+        ]);
+        \Maatwebsite\Excel\Facades\Excel::fake();
+        $request = Request::create('/absensi/rekap', 'GET', [
+            'export' => 'ringkasan_excel', 'search' => 'Karyawan Tetap',
+            'start_date' => '2026-12-14', 'end_date' => '2026-12-22', 'page' => 2,
+        ]);
+        (new AbsensiController)->rekap($request);
+        \Maatwebsite\Excel\Facades\Excel::assertDownloaded('ringkasan-absensi-2026-12-14-sd-2026-12-22.xlsx', function ($export) {
+            $this->assertSame([['Karyawan Tetap', 1, 6, 1, 1, 1, 3]], $export->array());
+
+            return true;
+        });
+    }
+
+    public function test_summary_export_includes_all_filtered_pages_and_respects_selection(): void
+    {
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-22 12:00:00'));
+        for ($id = 4; $id <= 20; $id++) {
+            DB::table('karyawans')->insert(['id' => $id, 'nik' => 'K'.$id, 'nama_lengkap' => 'Karyawan '.$id, 'cabang' => 'JAKARTA']);
+        }
+        \Maatwebsite\Excel\Facades\Excel::fake();
+        $parameters = ['export' => 'ringkasan_excel', 'cabang' => 'JAKARTA', 'start_date' => '2026-12-18', 'end_date' => '2026-12-18', 'page' => 2];
+        (new AbsensiController)->rekap(Request::create('/absensi/rekap', 'GET', $parameters));
+        \Maatwebsite\Excel\Facades\Excel::assertDownloaded('ringkasan-absensi-2026-12-18-sd-2026-12-18.xlsx', function ($export) {
+            $this->assertCount(18, $export->array());
+
+            return true;
+        });
+        \Maatwebsite\Excel\Facades\Excel::fake();
+        $parameters['selected_karyawan'] = [4, 5, 3];
+        (new AbsensiController)->rekap(Request::create('/absensi/rekap', 'GET', $parameters));
+        \Maatwebsite\Excel\Facades\Excel::assertDownloaded('ringkasan-absensi-2026-12-18-sd-2026-12-18.xlsx', function ($export) {
+            $this->assertSame(['Karyawan 4', 'Karyawan 5'], array_column($export->array(), 0));
+
+            return true;
+        });
+    }
+
     public function test_subgroup_alone_and_combined_with_group_match_non_employee_subgroup(): void
     {
         DB::table('karyawan_tidak_tetaps')->where('id', 3)->update(['sub_group' => '["JAKARTA PELABUHAN"]']);

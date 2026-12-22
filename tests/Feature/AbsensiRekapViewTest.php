@@ -95,7 +95,7 @@ class AbsensiRekapViewTest extends TestCase
         $active = $xpath->query($quick.'//button[@aria-pressed="true"]');
         $this->assertSame(1, $active->length);
         $this->assertSame("setKehadiranFilter('terlambat')", $active->item(0)->getAttribute('onclick'));
-        foreach (['pdf', 'izin_excel', 'terlambat_excel'] as $format) {
+        foreach (['pdf', 'izin_excel', 'terlambat_excel', 'ringkasan_excel'] as $format) {
             $this->assertSame(1, $xpath->query('//button[@form="filterForm" and @name="export" and @value="'.$format.'"]')->length);
         }
         foreach (['eksporRekapExcel()', 'openIzinModal()', 'openHariLiburModal()'] as $action) {

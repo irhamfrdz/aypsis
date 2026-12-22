@@ -73,7 +73,11 @@ class DashboardPerjalananVehicleSizeTest extends TestCase
     {
         DB::table('mobils')->insert(['id' => 47, 'nomor_polisi' => 'BP8928YU', 'ukuran_tractor_head' => 'panjang']);
         $this->mock(VehicleAmprahanUsageService::class)->shouldReceive('forVehicles')->andReturn(collect([
-            47 => collect([['nama_barang' => 'AIR AKI', 'biaya' => 240000]]),
+            47 => collect([[
+                'nama_barang' => 'AIR AKI', 'biaya' => 240000, 'tanggal' => '2026-11-17',
+                'type_barang' => null, 'posisi' => 'Kendaraan', 'jumlah' => 8,
+                'satuan' => 'BOTOL', 'nomor_bukti' => '18039', 'keterangan' => 'BP8928YU',
+            ]]),
         ]));
         $query = Mockery::mock(Builder::class);
         $query->shouldReceive('whereNotNull', 'where', 'selectRaw', 'groupBy')->andReturnSelf();
@@ -83,9 +87,10 @@ class DashboardPerjalananVehicleSizeTest extends TestCase
 
         $request = Request::create('/', 'GET', [
             'tanggal_dari' => '2026-01-01', 'tanggal_sampai' => '2026-12-22',
-            'search' => 'BP 8928 YU', 'ukuran' => 'panjang',
+            'search' => 'BP 8928 YU', 'ukuran' => 'panjang', 'tab' => 'detail',
         ]);
-        $data = app(DashboardPerjalananKendaraanController::class)->index($request, $rit)->getData();
+        $view = app(DashboardPerjalananKendaraanController::class)->index($request, $rit);
+        $data = $view->getData();
         $this->assertSame([47], $data['vehicleStats']->pluck('mobil_id')->all());
         $row = $data['vehicleStats']->first();
         $this->assertSame(0, $row->days_with_data);
@@ -94,6 +99,24 @@ class DashboardPerjalananVehicleSizeTest extends TestCase
         $this->assertEmpty($data['rankings']['total_km']['rows']);
         $this->assertEmpty($data['dailyTotals']);
         $this->assertEquals(0, $data['totalDistance']);
+        $this->assertSame('detail', $data['activeTab']);
+
+        $this->app->instance('request', $request);
+        $html = $view->with('errors', new \Illuminate\Support\ViewErrorBag())->render();
+        $document = new \DOMDocument();
+        @$document->loadHTML($html);
+        $panel = $document->getElementById('vehicle-detail-panel');
+        $this->assertFalse($panel->hasAttribute('hidden'));
+        $this->assertTrue($document->getElementById('vehicle-ranking-panel')->hasAttribute('hidden'));
+        $this->assertStringContainsString('AIR AKI', $panel->textContent);
+        $this->assertStringContainsString('240.000', $panel->textContent);
+        parse_str(parse_url($document->getElementById('vehicle-detail-tab')->getAttribute('href'), PHP_URL_QUERY), $tabQuery);
+        $this->assertSame('detail', $tabQuery['tab']);
+        $this->assertSame('BP 8928 YU', $tabQuery['search']);
+        $this->assertSame('2026-01-01', $tabQuery['tanggal_dari']);
+        $this->assertSame('2026-12-22', $tabQuery['tanggal_sampai']);
+        $xpath = new \DOMXPath($document);
+        $this->assertSame(1, $xpath->query('.//details[@open]', $panel)->length);
     }
 
     #[DataProvider('vehicleSizeCases')]

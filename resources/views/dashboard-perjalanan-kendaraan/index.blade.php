@@ -81,6 +81,7 @@
         @endif
 
         <form method="GET" action="{{ route('dashboard-perjalanan-kendaraan.index') }}" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:items-end">
+            <input type="hidden" name="tab" id="vehicle-active-tab" value="{{ $activeTab }}">
             <div class="min-w-0">
                 <label for="tanggal_dari" class="mb-2 block text-sm font-semibold text-slate-700"><i class="fas fa-calendar-alt mr-1.5 text-slate-400" aria-hidden="true"></i>Dari tanggal</label>
                 <input id="tanggal_dari" name="tanggal_dari" type="date" required value="{{ old('tanggal_dari', $tanggalDari) }}" class="block h-11 w-full rounded-xl border-slate-300 bg-slate-50 px-3 text-sm text-slate-900 focus:border-indigo-500 focus:bg-white focus:ring-indigo-500">
@@ -158,15 +159,15 @@
             </div>
         @else
             <div class="vehicle-report-tabs" role="tablist" aria-label="Tampilan laporan kendaraan">
-                <button type="button" id="vehicle-ranking-tab" class="vehicle-report-tab" role="tab" aria-selected="true" aria-controls="vehicle-ranking-panel" tabindex="0">
+                <a href="{{ route('dashboard-perjalanan-kendaraan.index', array_merge(request()->query(), ['tab' => 'ranking'])) }}" id="vehicle-ranking-tab" class="vehicle-report-tab" role="tab" aria-selected="{{ $activeTab === 'ranking' ? 'true' : 'false' }}" aria-controls="vehicle-ranking-panel" tabindex="{{ $activeTab === 'ranking' ? 0 : -1 }}">
                     <i class="fas fa-trophy" aria-hidden="true"></i> Ranking Kendaraan
-                </button>
-                <button type="button" id="vehicle-detail-tab" class="vehicle-report-tab" role="tab" aria-selected="false" aria-controls="vehicle-detail-panel" tabindex="-1">
+                </a>
+                <a href="{{ route('dashboard-perjalanan-kendaraan.index', array_merge(request()->query(), ['tab' => 'detail'])) }}" id="vehicle-detail-tab" class="vehicle-report-tab" role="tab" aria-selected="{{ $activeTab === 'detail' ? 'true' : 'false' }}" aria-controls="vehicle-detail-panel" tabindex="{{ $activeTab === 'detail' ? 0 : -1 }}">
                     <i class="fas fa-list-alt" aria-hidden="true"></i> Detail Rincian
-                </button>
+                </a>
             </div>
 
-            <div id="vehicle-ranking-panel" class="vehicle-report-panel" role="tabpanel" aria-labelledby="vehicle-ranking-tab" tabindex="0">
+            <div id="vehicle-ranking-panel" class="vehicle-report-panel" role="tabpanel" aria-labelledby="vehicle-ranking-tab" tabindex="0" @if($activeTab !== 'ranking') hidden @endif>
             <section class="space-y-4" aria-labelledby="ranking-title">
                 <div>
                     <h3 id="ranking-title" class="text-lg font-bold text-slate-900"><i class="fas fa-trophy mr-1.5 text-slate-400" aria-hidden="true"></i>Ranking kendaraan per variabel</h3>
@@ -317,7 +318,7 @@
 
             </div>
 
-            <div id="vehicle-detail-panel" class="vehicle-report-panel" role="tabpanel" aria-labelledby="vehicle-detail-tab" tabindex="0" hidden>
+            <div id="vehicle-detail-panel" class="vehicle-report-panel" role="tabpanel" aria-labelledby="vehicle-detail-tab" tabindex="0" @if($activeTab !== 'detail') hidden @endif>
             <section aria-labelledby="kendaraan-title" class="space-y-4">
                 <div class="flex flex-wrap items-end justify-between gap-2">
                     <div>
@@ -367,7 +368,7 @@
                                 </dl>
                             </div>
 
-                            <details class="group border-t border-slate-100 bg-slate-50/50">
+                            <details class="group border-t border-slate-100 bg-slate-50/50" @if($vehicleStats->count() === 1) open @endif>
                                 <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500 sm:px-6 [&::-webkit-details-marker]:hidden">
                                     <span><i class="fas fa-clipboard-list mr-1.5 text-slate-400" aria-hidden="true"></i>Detail rit, ban &amp; velg, barang, dan pembayaran kendaraan</span>
                                     <i class="fas fa-chevron-down text-xs transition-transform group-open:rotate-180" aria-hidden="true"></i>
@@ -463,15 +464,25 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     const reportTabs = Array.from(document.querySelectorAll('.vehicle-report-tab'));
     function activateReportTab(selectedTab) {
+        const panels = reportTabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
+        if (panels.some(panel => !panel)) return false;
         reportTabs.forEach(tab => {
             const active = tab === selectedTab;
             tab.setAttribute('aria-selected', String(active));
             tab.tabIndex = active ? 0 : -1;
             document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
         });
+        const selectedView = selectedTab.id === 'vehicle-detail-tab' ? 'detail' : 'ranking';
+        document.getElementById('vehicle-active-tab').value = selectedView;
+        const url = new URL(window.location.href);
+        url.searchParams.set('tab', selectedView);
+        window.history.replaceState(null, '', url);
+        return true;
     }
     reportTabs.forEach((tab, index) => {
-        tab.addEventListener('click', () => activateReportTab(tab));
+        tab.addEventListener('click', event => {
+            if (activateReportTab(tab)) event.preventDefault();
+        });
         tab.addEventListener('keydown', event => {
             let nextIndex;
             if (event.key === 'ArrowRight') nextIndex = (index + 1) % reportTabs.length;

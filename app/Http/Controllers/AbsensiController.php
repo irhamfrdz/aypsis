@@ -893,7 +893,16 @@ class AbsensiController extends Controller
      */
     public function rekap(Request $request)
     {
-        if ($request->has('export')) {
+        $exportSummary = $request->input('export') === 'ringkasan_excel';
+        if ($exportSummary) {
+            $request->validate([
+                'start_date' => ['nullable', 'date_format:Y-m-d'],
+                'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+                'selected_karyawan' => ['nullable', 'array'],
+                'selected_karyawan.*' => ['integer'],
+            ]);
+        }
+        if ($request->has('export') && ! $exportSummary) {
             if ($request->export === 'pdf') {
                 return $this->exportRekapPdf($request);
             }
@@ -1041,7 +1050,10 @@ class AbsensiController extends Controller
             $karyawansQuery->where('grup_bpjs', 'LIKE', '%:'.$subGrupBpjsReq.'"%');
         }
 
-        $showAll = $request->query('per_page') === 'all';
+        if ($exportSummary && $request->filled('selected_karyawan')) {
+            $karyawansQuery->whereIn('id', $request->input('selected_karyawan'));
+        }
+        $showAll = $exportSummary || $request->query('per_page') === 'all';
         $perPage = $showAll ? max(1, (clone $karyawansQuery)->count()) : 15;
         $karyawans = $karyawansQuery->orderBy('nama_lengkap')
             ->paginate($perPage, ['*'], 'page', $showAll ? 1 : null)
@@ -1507,6 +1519,13 @@ class AbsensiController extends Controller
                 ->filter(fn ($karyawan) => ($rekapData[$karyawan->id]['terlambat_kali'] ?? 0) > 0)
                 ->values();
             $rekapData = array_intersect_key($rekapData, array_flip($karyawans->pluck('id')->all()));
+        }
+
+        if ($exportSummary) {
+            return \Maatwebsite\Excel\Facades\Excel::download(
+                new \App\Exports\AbsensiRingkasanExport($karyawans, $rekapData),
+                'ringkasan-absensi-'.$startDateStr.'-sd-'.$endDateStr.'.xlsx'
+            );
         }
 
         $allHariLiburs = \App\Models\HariLibur::orderBy('tanggal', 'desc')->get();
