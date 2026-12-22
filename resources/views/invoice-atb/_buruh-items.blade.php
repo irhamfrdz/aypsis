@@ -3,6 +3,7 @@
         <h2 class="text-lg font-semibold">Rincian Biaya Buruh per Kontainer</h2>
         <button type="button" id="buruh-add" disabled class="rounded border border-pink-600 px-3 py-2 text-sm text-pink-700 disabled:opacity-50">Tambah Kontainer</button>
     </div>
+    <p class="mt-2 text-xs text-gray-500">Ketik nomor kontainer pada pencarian dropdown untuk memilih kontainer.</p>
     <p id="buruh-items-status" class="my-3 text-sm text-gray-500" aria-live="polite">Pilih kapal dan voyage terlebih dahulu.</p>
     <div id="buruh-items" class="space-y-3"></div>
     <p class="mt-4 text-right font-semibold">Total: <span id="buruh-total">Rp 0</span></p>
@@ -17,12 +18,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const initial = @json(old('items', $invoice->exists ? $invoice->items->toArray() : []));
     let options = [], index = 0, requestId = 0;
     const currency = value => new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'}).format(value);
+    function destroySearch(root) {
+        if (typeof jQuery === 'undefined' || !jQuery.fn.select2) return;
+        jQuery(root).find('select').each(function () {
+            jQuery(this).off('.buruh');
+            if (jQuery(this).hasClass('select2-hidden-accessible')) jQuery(this).select2('destroy');
+        });
+    }
     function update() {
         const selected = [...rows.querySelectorAll('select')].map(el => el.value);
         rows.querySelectorAll('select').forEach(select => {
             [...select.options].forEach(option => option.disabled = !!option.value && option.value !== select.value && selected.includes(option.value));
         });
-        document.getElementById('buruh-total').textContent = currency([...rows.querySelectorAll('input')].reduce((sum, el) => sum + (Number(el.value) || 0), 0));
+        document.getElementById('buruh-total').textContent = currency([...rows.querySelectorAll('input[type="number"]')].reduce((sum, el) => sum + (Number(el.value) || 0), 0));
         add.disabled = !options.length || rows.children.length >= Math.min(options.length, 50);
     }
     function addRow(saved = {}) {
@@ -38,12 +46,34 @@ document.addEventListener('DOMContentLoaded', () => {
         select.setCustomValidity(previous && !options.includes(previous) ? 'Pilih kontainer yang tersedia pada voyage ini.' : '');
         select.addEventListener('change', () => { select.setCustomValidity(''); update(); });
         row.querySelector('input').value = saved.harga_satuan ?? '';
-        row.querySelector('button').addEventListener('click', () => { row.remove(); update(); });
-        rows.append(row); index++; update();
+        row.querySelector('button').addEventListener('click', () => { destroySearch(row); row.remove(); update(); });
+        rows.append(row);
+        if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {
+            jQuery(select).select2({
+                width: '100%',
+                dropdownParent: jQuery(document.getElementById('page-content') || rows),
+                placeholder: 'Cari nomor kontainer',
+                minimumResultsForSearch: 0,
+                language: { noResults: () => 'Kontainer tidak ditemukan.' },
+                matcher: (params, data) => {
+                    if (data.element && data.element.disabled) return null;
+                    const normalize = value => String(value || '').replace(/[\s-]/g, '').toUpperCase();
+                    return normalize(data.text).includes(normalize(params.term)) ? {...data, disabled: false} : null;
+                },
+            }).on('change.buruh', () => { select.setCustomValidity(''); update(); })
+                .on('select2:open.buruh', () => {
+                    const search = document.querySelector('.select2-container--open .select2-search__field');
+                    if (search) {
+                        search.placeholder = 'Ketik nomor kontainer...';
+                        search.focus({preventScroll: true});
+                    }
+                });
+        }
+        index++; update();
     }
     async function load(saved = []) {
         const current = ++requestId;
-        options = []; rows.replaceChildren(); add.disabled = true; update();
+        options = []; destroySearch(rows); rows.replaceChildren(); add.disabled = true; update();
         if (!ship.value || !voyage.value) { status.textContent = 'Pilih kapal dan voyage terlebih dahulu.'; return; }
         status.textContent = 'Memuat kontainer...';
         try {
