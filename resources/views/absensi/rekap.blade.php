@@ -1358,7 +1358,7 @@
                                 <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
                                     <span class="text-xs text-gray-500">Pengajuan: ${escapeDetail(item.tanggal_mulai)} s.d. ${escapeDetail(item.tanggal_selesai)}</span>
                                     <button type="button" class="btn-delete-rekap-cuti rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 disabled:opacity-50" data-index="${index}">
-                                        <i class="fas fa-trash mr-1" aria-hidden="true"></i> Hapus Pengajuan
+                                        <i class="fas fa-trash mr-1" aria-hidden="true"></i> Hapus Tanggal Ini
                                     </button>
                                 </div>` : ''}
                         </div>
@@ -1373,7 +1373,7 @@
         document.querySelectorAll('#detailLupaAbsenContent .btn-delete-rekap-cuti').forEach(button => {
             button.addEventListener('click', async () => {
                 const item = data[Number(button.dataset.index)];
-                if (!confirm(`Hapus pengajuan cuti ${nama} tanggal ${item.tanggal_mulai} s.d. ${item.tanggal_selesai}? Seluruh tanggal dalam pengajuan ini akan dihapus dan rekap dihitung ulang.`)) return;
+                if (!confirm(`Hapus cuti ${nama} hanya pada tanggal ${item.tanggal}? Tanggal cuti lainnya tetap tersimpan.`)) return;
                 const buttons = document.querySelectorAll('#detailLupaAbsenContent .btn-delete-rekap-cuti');
                 buttons.forEach(control => { control.disabled = true; });
                 try {
@@ -1381,15 +1381,17 @@
                         method: 'DELETE',
                         headers: {
                             'Accept': 'application/json',
+                            'Content-Type': 'application/json',
                             'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
                         },
-                        credentials: 'same-origin'
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ tanggal: item.tanggal_hapus })
                     });
                     const result = await response.json();
-                    if (!response.ok) throw new Error(result.message || 'Pengajuan cuti gagal dihapus.');
+                    if (!response.ok) throw new Error(result.message || 'Tanggal cuti gagal dihapus.');
                     window.location.reload();
                 } catch (error) {
-                    alert(error.message || 'Pengajuan cuti gagal dihapus.');
+                    alert(error.message || 'Tanggal cuti gagal dihapus.');
                     buttons.forEach(control => { control.disabled = false; });
                 }
             });

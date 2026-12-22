@@ -1296,6 +1296,7 @@ class AbsensiController extends Controller
                         $cuti++;
                         $detail_cuti[] = [
                             'tanggal' => $tanggal, 'jenis' => $matchedPerm->jenis_izin, 'alasan' => $alasan,
+                            'tanggal_hapus' => $dateStr,
                             'tanggal_mulai' => $matchedPerm->tanggal_mulai,
                             'tanggal_selesai' => $matchedPerm->tanggal_selesai,
                             'delete_url' => $canDeleteCuti && $karyawan->id > 0
@@ -1546,19 +1547,50 @@ class AbsensiController extends Controller
         \Illuminate\Support\Facades\Gate::authorize('absensi-rekap');
         \Illuminate\Support\Facades\Gate::authorize('data-cuti-delete');
         abort_unless(in_array($sumber, ['cuti', 'izin'], true), 404);
-        DB::transaction(function () use ($karyawan, $sumber, $id) {
+        $validated = $request->validate(['tanggal' => ['required', 'date_format:Y-m-d']]);
+        DB::transaction(function () use ($karyawan, $sumber, $id, $validated) {
             $table = $sumber === 'cuti' ? 'cutis' : 'permohonan_izins';
             $record = DB::table($table)->where('id', $id)->where('karyawan_id', $karyawan)->lockForUpdate()->first();
             abort_unless($record && strtoupper((string) $record->status) === 'APPROVED', 404);
             abort_if($sumber === 'izin' && ! str_contains(strtolower((string) $record->jenis_izin), 'cuti'), 422, 'Data yang dipilih bukan pengajuan cuti.');
-            DB::table($table)->where('id', $record->id)->delete();
+            $tanggal = $validated['tanggal'];
+            $mulai = Carbon::parse($record->tanggal_mulai)->toDateString();
+            $selesai = Carbon::parse($record->tanggal_selesai)->toDateString();
+            abort_if($tanggal < $mulai || $tanggal > $selesai, 422, 'Tanggal yang dipilih tidak termasuk dalam pengajuan cuti ini. Muat ulang rekap.');
+
+            if ($mulai === $selesai) {
+                DB::table($table)->where('id', $record->id)->delete();
+            } else {
+                $updates = [];
+                if ($tanggal === $mulai) {
+                    $updates['tanggal_mulai'] = Carbon::parse($tanggal)->addDay()->toDateString();
+                } else {
+                    $updates['tanggal_selesai'] = Carbon::parse($tanggal)->subDay()->toDateString();
+                }
+                if (property_exists($record, 'updated_at')) {
+                    $updates['updated_at'] = now();
+                }
+
+                // Removing a middle day leaves two ranges with the same approval and metadata.
+                if ($tanggal > $mulai && $tanggal < $selesai) {
+                    $remaining = (array) $record;
+                    unset($remaining['id']);
+                    $remaining['tanggal_mulai'] = Carbon::parse($tanggal)->addDay()->toDateString();
+                    if (array_key_exists('updated_at', $remaining)) {
+                        $remaining['updated_at'] = now();
+                    }
+                    DB::table($table)->insert($remaining);
+                }
+
+                DB::table($table)->where('id', $record->id)->update($updates);
+            }
         });
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Pengajuan cuti berhasil dihapus.']);
+            return response()->json(['message' => 'Cuti pada tanggal yang dipilih berhasil dihapus.']);
         }
 
-        return back()->with('success', 'Pengajuan cuti berhasil dihapus.');
+        return back()->with('success', 'Cuti pada tanggal yang dipilih berhasil dihapus.');
     }
 
     /**

@@ -92,14 +92,17 @@ class AbsensiRecapNonEmployeeTest extends TestCase
         $this->assertStringContainsString('/3/cuti/1', $stats['detail_cuti'][0]['delete_url']);
         $url = $stats['detail_cuti'][1]['delete_url'];
         $this->assertSame($url, $stats['detail_cuti'][3]['delete_url']);
-        $this->deleteJson($url)->assertOk();
+        $this->assertSame('2026-12-25', $stats['detail_cuti'][2]['tanggal_hapus']);
+        $this->deleteJson($url, ['tanggal' => '2026-12-25'])->assertOk();
         $this->assertDatabaseHas('cutis', ['id' => 1]);
-        $this->assertDatabaseMissing('permohonan_izins', ['id' => 1]);
+        $this->assertDatabaseHas('permohonan_izins', ['id' => 1, 'tanggal_mulai' => '2026-12-24', 'tanggal_selesai' => '2026-12-24']);
+        $this->assertDatabaseHas('permohonan_izins', ['tanggal_mulai' => '2026-12-26', 'tanggal_selesai' => '2026-12-26']);
         $this->assertDatabaseCount('absensis', 2);
         $stats = $this->recap($filters)['rekapData'][3];
-        $this->assertSame(1, $stats['cuti']);
-        $this->assertSame(6, $stats['alpha']);
-        $this->deleteJson($stats['detail_cuti'][0]['delete_url'])->assertOk();
+        $this->assertSame(3, $stats['cuti']);
+        $this->assertSame(4, $stats['alpha']);
+        $this->assertSame(['2026-12-19', '2026-12-24', '2026-12-26'], array_column($stats['detail_cuti'], 'tanggal_hapus'));
+        $this->deleteJson($stats['detail_cuti'][0]['delete_url'], ['tanggal' => '2026-12-19'])->assertOk();
         $this->assertDatabaseCount('cutis', 0);
     }
 
@@ -115,13 +118,58 @@ class AbsensiRecapNonEmployeeTest extends TestCase
     public function test_recap_leave_deletion_rejects_wrong_employee_non_leave_and_pending_requests(): void
     {
         $this->seedRecapLeaves();
-        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 99, 'sumber' => 'cuti', 'id' => 1]))->assertNotFound();
+        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 99, 'sumber' => 'cuti', 'id' => 1]), ['tanggal' => '2026-12-19'])->assertNotFound();
         DB::table('permohonan_izins')->where('id', 1)->update(['jenis_izin' => 'Sakit']);
-        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'izin', 'id' => 1]))->assertStatus(422);
+        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'izin', 'id' => 1]), ['tanggal' => '2026-12-24'])->assertStatus(422);
         DB::table('cutis')->where('id', 1)->update(['status' => 'PENDING']);
-        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'cuti', 'id' => 1]))->assertNotFound();
+        $this->deleteJson(route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'cuti', 'id' => 1]), ['tanggal' => '2026-12-19'])->assertNotFound();
         $this->assertDatabaseCount('cutis', 1);
         $this->assertDatabaseCount('permohonan_izins', 1);
+    }
+
+    public static function leaveDayCases(): array
+    {
+        $cases = [];
+        foreach (['cuti', 'izin'] as $source) {
+            $cases[$source.' first day'] = [$source, '2026-12-24', [['2026-12-25', '2026-12-26']]];
+            $cases[$source.' middle day'] = [$source, '2026-12-25', [['2026-12-24', '2026-12-24'], ['2026-12-26', '2026-12-26']]];
+            $cases[$source.' last day'] = [$source, '2026-12-26', [['2026-12-24', '2026-12-25']]];
+        }
+
+        return $cases;
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('leaveDayCases')]
+    public function test_only_selected_day_is_removed_and_other_dates_and_metadata_are_kept(string $source, string $date, array $ranges): void
+    {
+        $this->seedRecapLeaves();
+        $table = $source === 'cuti' ? 'cutis' : 'permohonan_izins';
+        DB::table($table)->where('id', 1)->update([
+            'tanggal_mulai' => '2026-12-24', 'tanggal_selesai' => '2026-12-26',
+            $source === 'cuti' ? 'keterangan' : 'alasan' => 'Ke Bandung',
+        ]);
+        $original = (array) DB::table($table)->where('id', 1)->first();
+        $url = route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => $source, 'id' => 1]);
+        $this->deleteJson($url, ['tanggal' => $date])->assertOk();
+        $rows = DB::table($table)->orderBy('tanggal_mulai')->get();
+        $this->assertSame($ranges, $rows->map(fn ($row) => [$row->tanggal_mulai, $row->tanggal_selesai])->all());
+        unset($original['id'], $original['tanggal_mulai'], $original['tanggal_selesai']);
+        foreach ($rows as $row) {
+            $this->assertEquals($original, array_intersect_key((array) $row, $original));
+        }
+    }
+
+    public function test_missing_invalid_or_stale_selected_date_cannot_delete_a_request(): void
+    {
+        $this->seedRecapLeaves();
+        $url = route('absensi.rekap.cuti.destroy', ['karyawan' => 3, 'sumber' => 'izin', 'id' => 1]);
+        $this->deleteJson($url)->assertUnprocessable();
+        $this->deleteJson($url, ['tanggal' => 'not-a-date'])->assertUnprocessable();
+        $this->deleteJson($url, ['tanggal' => '2026-12-23'])->assertUnprocessable();
+        $this->assertDatabaseHas('permohonan_izins', ['id' => 1, 'tanggal_mulai' => '2026-12-24', 'tanggal_selesai' => '2026-12-26']);
+        $this->deleteJson($url, ['tanggal' => '2026-12-24'])->assertOk();
+        $this->deleteJson($url, ['tanggal' => '2026-12-24'])->assertUnprocessable();
+        $this->assertDatabaseHas('permohonan_izins', ['id' => 1, 'tanggal_mulai' => '2026-12-25', 'tanggal_selesai' => '2026-12-26']);
     }
 
     public function test_summary_export_uses_the_same_attendance_totals_and_excludes_sunday_and_holiday(): void
