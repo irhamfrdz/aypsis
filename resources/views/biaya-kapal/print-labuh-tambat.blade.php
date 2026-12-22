@@ -140,6 +140,9 @@
             padding: 1px 4px;
             text-align: left;
             vertical-align: middle;
+            white-space: normal;
+            word-wrap: break-word;
+            overflow-wrap: anywhere;
         }
 
         .custom-table th {
