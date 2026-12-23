@@ -50,7 +50,7 @@ class StockBanUsageHistoryService
                             $existing = DB::table('stock_ban_usage_histories')
                                 ->where('source_type', $sourceType)
                                 ->where('source_id', $log->auditable_id)
-                                ->where('tanggal_digunakan', $date ? substr((string) $date, 0, 10) : '')
+                                ->where('tanggal_digunakan', $date ? (new TireCycleAudit)->date($date) : '')
                                 ->where('mobil_id', $beforeReturn['mobil_id'] ?? null)
                                 ->where('alat_berat_id', $beforeReturn['alat_berat_id'] ?? null)
                                 ->exists();
@@ -99,17 +99,19 @@ class StockBanUsageHistoryService
         $namaBan = ! empty($values['nama_stock_ban_id'])
             ? DB::table('nama_stock_bans')->where('id', $values['nama_stock_ban_id'])->value('nama') : null;
 
-        $historyId = DB::table('stock_ban_usage_histories')->insertGetId([
+        // Older migrations call this service before cycle columns are created.
+        $cycle = Schema::hasColumns('stock_ban_usage_histories', ['kondisi', 'jumlah_masak'])
+            ? ['kondisi' => $values['kondisi'] ?? null, 'jumlah_masak' => $values['jumlah_masak'] ?? null]
+            : [];
+        $historyId = DB::table('stock_ban_usage_histories')->insertGetId($cycle + [
             'source_type' => $sourceType,
             'source_id' => $sourceId,
             'audit_log_id' => $auditLogId,
             'mobil_id' => $mobilId,
             'alat_berat_id' => $alatBeratId,
-            'tanggal_digunakan' => substr((string) $date, 0, 10),
+            'tanggal_digunakan' => (new TireCycleAudit)->date($date),
             'unit_name' => $mobil?->nomor_polisi ?: ($mobil?->no_kir ?: ($alatBerat?->nama ?: null)),
             'nama_ban' => $namaBan,
-            'kondisi' => $values['kondisi'] ?? null,
-            'jumlah_masak' => $values['jumlah_masak'] ?? 0,
             'merk' => $values['merk'] ?? null,
             'ukuran' => $values['ukuran'] ?? null,
             'nomor_seri' => $values['nomor_seri'] ?? null,

@@ -1,0 +1,70 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\StockBan;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Tests\TestCase;
+
+class AuditTireUsageCyclesTest extends TestCase
+{
+    public function test_dry_run_apply_linked_date_and_repeat_are_safe(): void
+    {
+        $this->assertSame('sqlite', DB::connection()->getDriverName());
+        $this->assertSame(':memory:', DB::connection()->getDatabaseName());
+        foreach (['stock_bans', 'stock_ban_usage_histories'] as $table) {
+            Schema::create($table, function (Blueprint $t) {
+                $t->id();
+                $t->string('status')->nullable();
+                $t->string('source_type')->nullable();
+                $t->integer('source_id')->nullable();
+                $t->integer('audit_log_id')->nullable();
+                $t->integer('mobil_id')->nullable();
+                $t->integer('alat_berat_id')->nullable();
+                $t->string('tanggal_digunakan')->nullable();
+                $t->string('tanggal_keluar')->nullable();
+                $t->string('kondisi')->nullable();
+                $t->integer('jumlah_masak')->nullable();
+                $t->timestamps();
+            });
+        }
+        Schema::create('audit_logs', function (Blueprint $t) {
+            $t->id();
+            $t->string('auditable_type');
+            $t->integer('auditable_id');
+            $t->string('action');
+            $t->text('old_values')->nullable();
+            $t->text('new_values')->nullable();
+        });
+        Schema::create('pemakaian_ban', function (Blueprint $t) {
+            $t->id();
+            $t->string('source_table');
+            $t->integer('source_id');
+            $t->date('tanggal_digunakan');
+            $t->timestamps();
+        });
+        DB::table('stock_bans')->insert(['id' => 1, 'status' => 'Sedang Dimasak', 'kondisi' => 'kanisir', 'jumlah_masak' => 2]);
+        DB::table('audit_logs')->insert([
+            ['id' => 1, 'auditable_type' => StockBan::class, 'auditable_id' => 1, 'action' => 'updated', 'old_values' => json_encode(['status' => 'Terpakai', 'mobil_id' => 1, 'tanggal_keluar' => '2026-04-17T17:00:00Z']), 'new_values' => json_encode(['status' => 'Stok', 'mobil_id' => null, 'tanggal_keluar' => null])],
+            ['id' => 2, 'auditable_type' => StockBan::class, 'auditable_id' => 1, 'action' => 'updated', 'old_values' => json_encode(['status' => 'Stok', 'jumlah_masak' => 1]), 'new_values' => json_encode(['status' => 'Sedang Dimasak', 'jumlah_masak' => 2])],
+        ]);
+        DB::table('stock_ban_usage_histories')->insert(['id' => 1, 'source_type' => 'stock_bans', 'source_id' => 1, 'audit_log_id' => 1, 'mobil_id' => 1, 'tanggal_digunakan' => '2026-04-17']);
+        DB::table('pemakaian_ban')->insert(['id' => 1, 'source_table' => 'stock_ban_usage_histories', 'source_id' => 1, 'tanggal_digunakan' => '2026-04-17']);
+        $this->assertSame(0, Artisan::call('ban:audit-siklus'));
+        $this->assertNull(DB::table('stock_ban_usage_histories')->value('kondisi'));
+        $this->assertSame('2026-04-17', DB::table('pemakaian_ban')->value('tanggal_digunakan'));
+        $this->assertSame(0, Artisan::call('ban:audit-siklus', ['--apply' => true]));
+        $h = DB::table('stock_ban_usage_histories')->first();
+        $this->assertSame('kanisir', $h->kondisi);
+        $this->assertSame(1, $h->jumlah_masak);
+        $this->assertSame('2026-04-18', $h->tanggal_digunakan);
+        $this->assertSame('2026-04-18', DB::table('pemakaian_ban')->value('tanggal_digunakan'));
+        $this->assertSame(0, Artisan::call('ban:audit-siklus', ['--apply' => true]));
+        $this->assertStringContainsString('"unchanged":1', Artisan::output());
+        $this->assertSame(1, DB::table('stock_ban_usage_histories')->count());
+        $this->assertSame(2, DB::table('stock_bans')->value('jumlah_masak'));
+    }
+}
