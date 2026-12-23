@@ -22,7 +22,7 @@ class LastDocumentNumbersDownloadTest extends TestCase
             return true;
         }))->andReturn(0);
         $request = Request::create('/dashboard/nomor-terakhir/excel');
-        $request->setUserResolver(fn () => (object) ['name' => 'Kiky']);
+        $request->setUserResolver(fn () => (object) ['username' => 'kiky', 'name' => 'IRHAM FARIDZ RIZKY']);
         try {
             $response = (new LastDocumentNumbersDownloadController)($request);
             $this->assertSame($path, $response->getFile()->getPathname());
@@ -39,7 +39,7 @@ class LastDocumentNumbersDownloadTest extends TestCase
     {
         Artisan::shouldReceive('call')->never();
         $request = Request::create('/dashboard/nomor-terakhir/excel');
-        $request->setUserResolver(fn () => (object) ['name' => 'admin']);
+        $request->setUserResolver(fn () => (object) ['username' => 'admin', 'name' => 'kiky']);
         try {
             (new LastDocumentNumbersDownloadController)($request);
             $this->fail('Expected forbidden');

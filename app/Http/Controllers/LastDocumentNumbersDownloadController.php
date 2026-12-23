@@ -9,7 +9,7 @@ class LastDocumentNumbersDownloadController extends Controller
 {
     public function __invoke(Request $request)
     {
-        abort_unless(strtolower((string) $request->user()?->name) === 'kiky', 403);
+        abort_unless(strtolower((string) $request->user()?->username) === 'kiky', 403);
         set_time_limit(300);
         $path = storage_path('app/exports/browser-nomor-terakhir-'.bin2hex(random_bytes(16)).'.xlsx');
         try {
