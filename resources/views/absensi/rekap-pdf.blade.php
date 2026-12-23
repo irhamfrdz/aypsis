@@ -92,17 +92,21 @@
             $chunks = array_chunk($allLogs, 10);
         @endphp
 
-        @foreach($chunks as $chunk)
-            @php
-                $columnsCount = count($chunk);
-            @endphp
-            <table class="data-table">
+        <table class="data-table">
+            <colgroup>
+                @for($i = 0; $i < 10; $i++)
+                    <col style="width: 10%;">
+                @endfor
+            </colgroup>
                 <tr class="emp-header">
                     <td colspan="2">{{ $karyawan->penempatan ?: 'Jakarta Kantor' }}</td>
                     <td colspan="2" style="text-align: center;">{{ $karyawan->nik }}</td>
                     <td colspan="6">{{ strtoupper($karyawan->nama_lengkap) }}</td>
                 </tr>
-                
+            @foreach($chunks as $chunk)
+                @php
+                    $columnsCount = count($chunk);
+                @endphp
                 <tr>
                     @foreach($chunk as $log)
                         <td>{{ $log['date_label'] }}</td>
@@ -120,8 +124,8 @@
                         <td></td>
                     @endfor
                 </tr>
-            </table>
-        @endforeach
+            @endforeach
+        </table>
     @endforeach
 
     <div class="footer">
