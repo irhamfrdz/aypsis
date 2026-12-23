@@ -1,5 +1,5 @@
 <div id="buruh-voyage-fields" class="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
-    <div>
+    <div class="relative min-w-0">
         <label for="buruh-kapal" class="mb-2 block text-sm font-medium text-gray-700">Kapal <span class="text-red-600">*</span></label>
         <select id="buruh-kapal" name="nama_kapal" required class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-pink-500 focus:ring-2 focus:ring-pink-200">
             <option value="">Pilih kapal</option>
@@ -8,11 +8,47 @@
             @endforeach
         </select>
     </div>
-    <div>
+    <div class="relative min-w-0">
         <label for="buruh-voyage" class="mb-2 block text-sm font-medium text-gray-700">Voyage <span class="text-red-600">*</span></label>
         <select id="buruh-voyage" name="no_voyage" required class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-pink-500 focus:ring-2 focus:ring-pink-200"></select>
     </div>
 </div>
+@if($invoice->jenis_biaya === 'trucking')
+@push('styles')
+<style>
+    #buruh-voyage-fields .select2-container { max-width: 100%; font-size: 0.875rem; }
+    #buruh-voyage-fields .select2-selection--single {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        border: 1px solid #d1d5db;
+        border-radius: 0.5rem;
+    }
+    #buruh-voyage-fields .select2-selection--single .select2-selection__rendered {
+        width: 100%;
+        padding-left: 12px;
+        padding-right: 32px;
+        line-height: 1.5;
+    }
+    #buruh-voyage-fields .select2-selection--single .select2-selection__arrow { height: 42px; right: 8px; }
+    #buruh-voyage-fields .select2-container--focus .select2-selection--single,
+    #buruh-voyage-fields .select2-container--open .select2-selection--single {
+        border-color: #ec4899;
+        box-shadow: 0 0 0 2px #fbcfe8;
+    }
+    .invoice-atb-voyage-dropdown { border-color: #d1d5db; font-size: 0.875rem; }
+    .invoice-atb-voyage-dropdown .select2-search--dropdown { padding: 8px; }
+    .invoice-atb-voyage-dropdown .select2-search__field {
+        min-height: 40px;
+        padding: 8px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 0.375rem;
+    }
+    .invoice-atb-voyage-dropdown .select2-results__options { max-height: 240px; overflow-y: auto; }
+    .invoice-atb-voyage-dropdown .select2-results__option { padding: 10px 12px; overflow-wrap: anywhere; }
+</style>
+@endpush
+@endif
 <script>
 (() => {
     const pairs = @json($buruhVoyages);
@@ -35,7 +71,8 @@
             const isShip = select === ship;
             jQuery(select).select2({
                 width: '100%',
-                dropdownParent: jQuery(document.getElementById('page-content') || document.getElementById('buruh-voyage-fields')),
+                dropdownParent: jQuery(select.parentElement),
+                dropdownCssClass: 'invoice-atb-voyage-dropdown',
                 placeholder: isShip ? 'Pilih kapal' : 'Pilih voyage',
                 minimumResultsForSearch: 0,
                 language: { noResults: () => isShip ? 'Kapal tidak ditemukan.' : 'Voyage tidak ditemukan.' },
