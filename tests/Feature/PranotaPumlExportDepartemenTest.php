@@ -63,17 +63,22 @@ class PranotaPumlExportDepartemenTest extends TestCase
         try {
             $sheet = IOFactory::load($path)->getActiveSheet();
 
-            $this->assertSame('DEPARTEMEN', $sheet->getCell('D5')->getValue());
+            $this->assertSame('DEPARTEMEN', $sheet->getCell('A5')->getValue());
+            $this->assertSame('NO', $sheet->getCell('B5')->getValue());
+            $this->assertSame('NIK', $sheet->getCell('C5')->getValue());
+            $this->assertSame('NAMA', $sheet->getCell('D5')->getValue());
             $this->assertSame('No REK', $sheet->getCell('E5')->getValue());
-            $this->assertSame('OPERASIONAL', $sheet->getCell('D6')->getValue());
-            $this->assertSame('KEUANGAN', $sheet->getCell('D7')->getValue());
+            $this->assertSame('OPERASIONAL', $sheet->getCell('A6')->getValue());
+            $this->assertSame('KEUANGAN', $sheet->getCell('A7')->getValue());
             $this->assertSame('001234', $sheet->getCell('E6')->getValue());
             $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('E6')->getDataType());
-            $this->assertSame('0023', $sheet->getCell('B6')->getValue());
+            $this->assertSame('0023', $sheet->getCell('C6')->getValue());
+            $this->assertSame(DataType::TYPE_STRING, $sheet->getCell('C6')->getDataType());
+            $this->assertSame('TOTAL', $sheet->getCell('D8')->getValue());
             $this->assertEquals(20000, $sheet->getCell('J6')->getValue());
             $this->assertEquals(5000, $sheet->getCell('I7')->getValue());
-            $this->assertEquals(25000, $sheet->getCell('N8')->getValue());
-            $this->assertSame('A5:N7', $sheet->getAutoFilter()->getRange());
+            $this->assertEquals(25000, $sheet->getCell('O8')->getValue());
+            $this->assertSame('A5:O7', $sheet->getAutoFilter()->getRange());
         } finally {
             unlink($path);
         }

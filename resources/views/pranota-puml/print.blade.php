@@ -21,7 +21,7 @@
     $totalRow = array_diff_key($exportRows[count($exportRows) - 5], $hiddenColumns);
     $tanggal = $exportRows[count($exportRows) - 2][8];
     $creator = $exportRows[count($exportRows) - 1][8];
-    $columnWidths = [6, 11, 34, 22, 18, 9, 14, 17, 15, 15, 15, 15, 16];
+    $columnWidths = [22, 6, 11, 34, 18, 9, 14, 17, 15, 15, 15, 15, 16];
 @endphp
 <head>
     <meta charset="UTF-8">
@@ -80,15 +80,15 @@
                 @forelse($dataRows as $row)
                     <tr>
                         @foreach($row as $column => $value)
-                            <td class="{{ in_array($column, [0, 1, 5, 7]) ? 'center' : ($column >= 6 ? 'number' : 'text') }}">{{ $value === null || $value === '' ? '' : ($column >= 5 ? number_format($value, 0, ',', '.') : $value) }}</td>
+                            <td class="{{ in_array($column, [1, 2, 5, 7]) ? 'center' : ($column >= 6 ? 'number' : 'text') }}">{{ $value === null || $value === '' ? '' : ($column >= 5 ? number_format($value, 0, ',', '.') : $value) }}</td>
                         @endforeach
                     </tr>
                 @empty
                     <tr><td colspan="{{ count($headers) }}" class="center">Tidak ada rincian penerima dalam pranota ini.</td></tr>
                 @endforelse
                 <tr class="total">
-                    <td colspan="2"></td>
-                    @foreach(array_slice($totalRow, 2, null, true) as $column => $value)
+                    <td colspan="3"></td>
+                    @foreach(array_slice($totalRow, 3, null, true) as $column => $value)
                         <td class="{{ $column >= 5 ? 'number' : 'center' }}">{{ $value === null || $value === '' ? '' : ($column >= 5 ? number_format($value, 0, ',', '.') : $value) }}</td>
                     @endforeach
                 </tr>

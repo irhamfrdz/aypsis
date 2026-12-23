@@ -57,12 +57,12 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
     }
 
     /**
-     * Force NIK (col B) and No REK (col E) as text strings to preserve leading zeros
+     * Force NIK (col C) and No REK (col E) as text strings to preserve leading zeros
      * and suppress Excel's "number stored as text" warning triangle.
      */
     public function bindValue(Cell $cell, $value)
     {
-        if (in_array($cell->getColumn(), ['B', 'E']) && $cell->getRow() >= 6) {
+        if (in_array($cell->getColumn(), ['C', 'E']) && $cell->getRow() >= 6) {
             $cell->setValueExplicit((string) $value, DataType::TYPE_STRING);
             $cell->getIgnoredErrors()->setNumberStoredAsText(true);
 
@@ -75,7 +75,7 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
     public function columnFormats(): array
     {
         return [
-            'B' => NumberFormat::FORMAT_TEXT,
+            'C' => NumberFormat::FORMAT_TEXT,
             'E' => NumberFormat::FORMAT_TEXT,
             'G' => '#,##0',
             'I' => '#,##0',
@@ -242,10 +242,10 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
 
         // Row 5: Column header
         $rows[] = [
+            'DEPARTEMEN',
             'NO',
             'NIK',
             'NAMA',
-            'DEPARTEMEN',
             'No REK',
             'HADIR',
             'RP/HARI',
@@ -302,10 +302,10 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
             $sumTerima += $terima;
 
             $rows[] = [
+                $departemen,
                 $no++,
                 $nik,
                 $nama,
-                $departemen,
                 $noRek,
                 $hadir,
                 $rpHari,
@@ -324,8 +324,8 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
         $rows[] = [
             '',
             '',
-            'TOTAL',
             '',
+            'TOTAL',
             '',
             $sumHadir > 0 ? (int) $sumHadir : null,
             null,
@@ -374,10 +374,10 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
                 $footerNama = $footerKota + 1;
 
                 // ── Column widths ──────────────────────────────────────
-                $sheet->getColumnDimension('A')->setWidth(6);
-                $sheet->getColumnDimension('B')->setWidth(13);
-                $sheet->getColumnDimension('C')->setWidth(40);
-                $sheet->getColumnDimension('D')->setWidth(26);
+                $sheet->getColumnDimension('A')->setWidth(26);
+                $sheet->getColumnDimension('B')->setWidth(6);
+                $sheet->getColumnDimension('C')->setWidth(13);
+                $sheet->getColumnDimension('D')->setWidth(40);
                 $sheet->getColumnDimension('E')->setWidth(22);
                 $sheet->getColumnDimension('F')->setWidth(9);
                 $sheet->getColumnDimension('G')->setWidth(16);
@@ -473,28 +473,28 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
                             ->setVertical(Alignment::VERTICAL_CENTER);
                     }
 
-                    // Text format: B (NIK), E (No REK)
-                    foreach (['B', 'E'] as $col) {
+                    // Text format: C (NIK), E (No REK)
+                    foreach (['C', 'E'] as $col) {
                         $sheet->getStyle("{$col}6:{$col}{$dataLast}")
                             ->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
                     }
 
                     // Suppress Excel green warning triangle for numbers stored as text
                     for ($r = 6; $r <= $dataLast; $r++) {
-                        $sheet->getCell("B{$r}")->getIgnoredErrors()->setNumberStoredAsText(true);
+                        $sheet->getCell("C{$r}")->getIgnoredErrors()->setNumberStoredAsText(true);
                         $sheet->getCell("E{$r}")->getIgnoredErrors()->setNumberStoredAsText(true);
                     }
 
-                    // Left: C (Nama), D (Departemen), E (No REK)
-                    foreach (['C', 'D', 'E'] as $col) {
+                    // Left: A (Departemen), D (Nama), E (No REK)
+                    foreach (['A', 'D', 'E'] as $col) {
                         $sheet->getStyle("{$col}6:{$col}{$dataLast}")
                             ->getAlignment()
                             ->setHorizontal(Alignment::HORIZONTAL_LEFT)
                             ->setVertical(Alignment::VERTICAL_CENTER);
                     }
 
-                    // Center: A, B, F, H
-                    foreach (['A', 'B', 'F', 'H'] as $col) {
+                    // Center: B, C, F, H
+                    foreach (['B', 'C', 'F', 'H'] as $col) {
                         $sheet->getStyle("{$col}6:{$col}{$dataLast}")
                             ->getAlignment()
                             ->setHorizontal(Alignment::HORIZONTAL_CENTER)
@@ -526,9 +526,9 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
                         ],
                     ]);
 
-                    // Merge A-B for "TOTAL" label text in column C
-                    $sheet->mergeCells("A{$totalRow}:B{$totalRow}");
-                    $sheet->getStyle("C{$totalRow}")->getAlignment()
+                    // Merge A-C for "TOTAL" label text in column D
+                    $sheet->mergeCells("A{$totalRow}:C{$totalRow}");
+                    $sheet->getStyle("D{$totalRow}")->getAlignment()
                         ->setHorizontal(Alignment::HORIZONTAL_CENTER);
 
                     // Currency format for TOTAL row numeric columns
