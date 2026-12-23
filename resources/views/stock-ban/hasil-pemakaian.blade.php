@@ -29,7 +29,7 @@
                 <tbody class="divide-y divide-gray-100">
                     @forelse($items as $ban)
                         <tr class="hover:bg-gray-50">
-                            <td class="px-4 py-3 whitespace-nowrap">{{ $ban->tanggal_digunakan?->format('d/m/Y') ?? '-' }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap">{{ $ban->tanggal_digunakan?->format('d/M/Y') ?? '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->nomor_bukti_pakai ?: '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->nama_ban ?: '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->merk ?: '-' }}</td>
