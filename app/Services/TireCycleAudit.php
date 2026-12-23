@@ -55,6 +55,12 @@ class TireCycleAudit
                     continue;
                 }
                 $forward = $candidate['basis'] === 'before_return' ? $before : $after;
+                foreach (array_intersect_key($forward, $candidate['values']) as $field => $value) {
+                    if ($value !== null && $candidate['values'][$field] !== null
+                        && (string) $value !== (string) $candidate['values'][$field]) {
+                        $candidate['field_conflicts'][$field] = true;
+                    }
+                }
                 if (isset($forward['nomor_seri'], $candidate['values']['nomor_seri'])
                     && trim($forward['nomor_seri']) !== trim($candidate['values']['nomor_seri'])) {
                     $candidate['serial_conflict'] = true;

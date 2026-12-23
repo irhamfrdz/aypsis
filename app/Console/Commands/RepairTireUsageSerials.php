@@ -16,6 +16,23 @@ class RepairTireUsageSerials extends Command
 
     protected $description = 'Recover blank historical tire serials from matched audited usage snapshots';
 
+    protected string $reportPrefix = 'ban-nomor-seri';
+
+    protected function resolve(TireCycleAudit $audit, object $history, array $candidates): array
+    {
+        return $audit->resolveSerial($history, $candidates);
+    }
+
+    protected function linkedField(string $field): string
+    {
+        return $field;
+    }
+
+    protected function linkedIsBlank(string $field, mixed $value, object $history): bool
+    {
+        return trim((string) $value) === '';
+    }
+
     public function handle(TireCycleAudit $audit): int
     {
         if (! Schema::hasTable('stock_ban_usage_histories') || ! Schema::hasTable('audit_logs')) {
@@ -23,7 +40,7 @@ class RepairTireUsageSerials extends Command
 
             return self::FAILURE;
         }
-        $path = storage_path('logs/ban-nomor-seri-'.now()->format('Ymd-His').'-'.bin2hex(random_bytes(4)).'.jsonl');
+        $path = storage_path('logs/'.$this->reportPrefix.'-'.now()->format('Ymd-His').'-'.bin2hex(random_bytes(4)).'.jsonl');
         $file = fopen($path, 'x');
         if (! $file) {
             $this->error('Cannot create backup/report.');
@@ -49,7 +66,7 @@ class RepairTireUsageSerials extends Command
                     $logs = $type ? AuditLog::where('auditable_type', $type)->where('auditable_id', $history->source_id)->orderBy('id')->get() : collect();
                     $stock = $type && Schema::hasTable($history->source_type)
                         ? DB::table($history->source_type)->where('id', $history->source_id)->first() : null;
-                    $result = $audit->resolveSerial($history, $audit->candidates($logs, $stock ? (array) $stock : []));
+                    $result = $this->resolve($audit, $history, $audit->candidates($logs, $stock ? (array) $stock : []));
                     $linked = null;
                     if ($result['status'] === 'repairable' && Schema::hasTable('pemakaian_ban')) {
                         $linkedQuery = DB::table('pemakaian_ban')->where('source_table', 'stock_ban_usage_histories')->where('source_id', $history->id);
@@ -57,8 +74,13 @@ class RepairTireUsageSerials extends Command
                             $linkedQuery->lockForUpdate();
                         }
                         $linked = $linkedQuery->first();
-                        if ($linked && trim($linked->nomor_seri ?? '') !== '' && trim($linked->nomor_seri) !== $result['proposed']['nomor_seri']) {
-                            $result = ['status' => 'unresolved', 'reason' => 'Linked serial conflicts with audit evidence'];
+                        foreach ($result['proposed'] as $field => $value) {
+                            $target = $this->linkedField($field);
+                            if ($linked && ! $this->linkedIsBlank($field, $linked->$target ?? null, $history)
+                                && trim((string) $linked->$target) !== trim((string) $value)) {
+                                $result = ['status' => 'unresolved', 'reason' => 'Linked field conflicts with evidence: '.$target];
+                                break;
+                            }
                         }
                     }
                     $counts[$result['status']]++;
@@ -68,8 +90,17 @@ class RepairTireUsageSerials extends Command
                     }
                     if ($this->option('apply') && $result['status'] === 'repairable') {
                         DB::table('stock_ban_usage_histories')->where('id', $history->id)->update($result['proposed'] + ['updated_at' => now()]);
-                        if ($linked && trim($linked->nomor_seri ?? '') === '') {
-                            DB::table('pemakaian_ban')->where('id', $linked->id)->update($result['proposed'] + ['updated_at' => now()]);
+                        if ($linked) {
+                            $patch = [];
+                            foreach ($result['proposed'] as $field => $value) {
+                                $target = $this->linkedField($field);
+                                if ($this->linkedIsBlank($field, $linked->$target ?? null, $history)) {
+                                    $patch[$target] = $value;
+                                }
+                            }
+                            if ($patch !== []) {
+                                DB::table('pemakaian_ban')->where('id', $linked->id)->update($patch + ['updated_at' => now()]);
+                            }
                         }
                     }
                 }
