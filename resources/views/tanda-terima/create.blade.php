@@ -1021,7 +1021,16 @@
                                     <i class="fas fa-search mr-1"></i>Ketik untuk mencari nama kapal
                                 </p>
                             </div>
-                            <div>
+<div>
+                                <label for="estimasi_voyage" class="block text-sm font-medium text-gray-700 mb-2">Estimasi Voyage</label>
+                                <input type="text" name="estimasi_voyage" id="estimasi_voyage" maxlength="255"
+                                       value="{{ old('estimasi_voyage') }}" placeholder="Masukkan estimasi voyage"
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 @error('estimasi_voyage') border-red-500 @enderror">
+                                @error('estimasi_voyage')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                                                        <div>
                                 <label for="nomor_ro" class="block text-sm font-medium text-gray-700 mb-2">
                                     Nomor RO
                                 </label>
@@ -1426,17 +1435,30 @@
                                         <label for="estimasi_nama_kapal" class="block text-xs font-medium text-gray-500 mb-2">
                                             Estimasi Nama Kapal
                                         </label>
-                                        <input type="text"
-                                               name="estimasi_nama_kapal"
-                                               id="estimasi_nama_kapal"
-                                               class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm @error('estimasi_nama_kapal') border-red-500 @enderror"
-                                               placeholder="Contoh: Meratus"
-                                               value="{{ old('estimasi_nama_kapal') }}">
+                                        <select name="estimasi_nama_kapal"
+                                                id="estimasi_nama_kapal"
+                                                class="w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm select2-kapal @error('estimasi_nama_kapal') border-red-500 @enderror">
+                                            <option value="">-- Pilih Kapal --</option>
+                                            @foreach($masterKapals as $kapal)
+                                                <option value="{{ $kapal->nama_kapal }}" {{ old('estimasi_nama_kapal') == $kapal->nama_kapal ? 'selected' : '' }}>
+                                                    {{ $kapal->nama_kapal }}{{ $kapal->nickname ? ' (' . $kapal->nickname . ')' : '' }}
+                                                </option>
+                                            @endforeach
+                                        </select>
                                         @error('estimasi_nama_kapal')
                                             <p class="mt-1 text-xs text-red-600">{{ $message }}</p>
                                         @enderror
                                     </div>
-                                    <div>
+<div>
+                                <label for="estimasi_voyage" class="block text-sm font-medium text-gray-700 mb-2">Estimasi Voyage</label>
+                                <input type="text" name="estimasi_voyage" id="estimasi_voyage" maxlength="255"
+                                       value="{{ old('estimasi_voyage') }}" placeholder="Masukkan estimasi voyage"
+                                       class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 @error('estimasi_voyage') border-red-500 @enderror">
+                                @error('estimasi_voyage')
+                                    <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                                @enderror
+                            </div>
+                                                                <div>
                                         <label for="nomor_ro" class="block text-xs font-medium text-gray-500 mb-2">
                                             Nomor RO
                                         </label>

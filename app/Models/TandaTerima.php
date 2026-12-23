@@ -47,6 +47,7 @@ class TandaTerima extends Model
         'alamat_notify_party',
         'gambar_checkpoint',
         'estimasi_nama_kapal',
+        'estimasi_voyage',
         'nomor_ro',
         'expired_date',
         'nomor_performa',

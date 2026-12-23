@@ -554,6 +554,7 @@ class TandaTerimaController extends Controller
             'terpal' => 'nullable|string|max:50',
             // Field khusus tanda terima
             'estimasi_nama_kapal' => 'nullable|string|max:255',
+            'estimasi_voyage' => 'nullable|string|max:255',
             'nomor_ro' => 'nullable|string|max:255',
             'no_dn' => 'nullable|string|max:255',
             'tanggal_ambil_kontainer' => 'nullable|date',
@@ -672,6 +673,7 @@ class TandaTerimaController extends Controller
 
             // Additional data from form
             $tandaTerima->estimasi_nama_kapal = $request->estimasi_nama_kapal;
+            $tandaTerima->estimasi_voyage = $request->estimasi_voyage;
             $tandaTerima->nomor_ro = $request->nomor_ro;
             $tandaTerima->no_dn = $request->no_dn;
             $tandaTerima->surat_jalan_pabrik = $request->surat_jalan_pabrik;
