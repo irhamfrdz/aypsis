@@ -3302,6 +3302,10 @@ Route::middleware([
             ->name('rekap-pemakaian-barang.index')
             ->middleware('can:rekap-pemakaian-barang-view');
 
+        Route::get('stock-ban/pemakaian', [\App\Http\Controllers\StockBanController::class, 'pemakaian'])
+            ->name('stock-ban.pemakaian')
+            ->middleware('can:stock-ban-view');
+
         Route::get('rekap-pemakaian-ban', [\App\Http\Controllers\RekapPemakaianBanController::class, 'index'])
             ->name('rekap-pemakaian-ban.index')
             ->middleware('can:stock-ban-view');

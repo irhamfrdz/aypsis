@@ -19,6 +19,13 @@ class StockBanController extends Controller
     /**
      * Display a listing of the resource.
      */
+    public function pemakaian()
+    {
+        $mobils = Mobil::orderBy('nomor_polisi')->get();
+
+        return view('stock-ban.pemakaian', compact('mobils'));
+    }
+
     public function exportOpname(Request $request)
     {
         $bulan = $request->input('bulan', date('m'));
