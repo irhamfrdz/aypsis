@@ -22,8 +22,34 @@
         voyage.replaceChildren(new Option(ship.value ? 'Pilih voyage' : 'Pilih kapal terlebih dahulu', ''));
         pairs.filter(row => row.nama_kapal === ship.value).forEach(row => voyage.add(new Option(row.no_voyage, row.no_voyage)));
         voyage.value = previous;
+        if (typeof jQuery !== 'undefined' && jQuery(voyage).hasClass('select2-hidden-accessible')) {
+            jQuery(voyage).trigger('change.select2');
+        }
     };
     ship.addEventListener('change', () => update());
     update(@json(strtoupper(trim(old('no_voyage', $invoice->no_voyage) ?? ''))));
+    @if($invoice->jenis_biaya === 'trucking')
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof jQuery === 'undefined' || !jQuery.fn.select2) return;
+        [ship, voyage].forEach(select => {
+            const isShip = select === ship;
+            jQuery(select).select2({
+                width: '100%',
+                dropdownParent: jQuery(document.getElementById('page-content') || document.getElementById('buruh-voyage-fields')),
+                placeholder: isShip ? 'Pilih kapal' : 'Pilih voyage',
+                minimumResultsForSearch: 0,
+                language: { noResults: () => isShip ? 'Kapal tidak ditemukan.' : 'Voyage tidak ditemukan.' },
+            }).on('select2:select.invoiceAtbVoyage', () => {
+                select.dispatchEvent(new Event('change', { bubbles: true }));
+            }).on('select2:open.invoiceAtbVoyage', () => {
+                const search = document.querySelector('.select2-container--open .select2-search__field');
+                if (search) {
+                    search.placeholder = isShip ? 'Ketik nama kapal...' : 'Ketik voyage...';
+                    search.focus({ preventScroll: true });
+                }
+            });
+        });
+    });
+    @endif
 })();
 </script>
