@@ -189,11 +189,11 @@
                     </div>
                     <div>
                         <label for="jkn" class="{{ $labelClasses }}">JKN</label>
-                        <input type="text" name="jkn" id="jkn" class="{{ $inputClasses }}" placeholder="Nomor JKN/BPJS" value="{{ old('jkn', $pelamar?->no_bpjs_kesehatan) }}">
+                        <input type="text" name="jkn" id="jkn" class="{{ $inputClasses }}" placeholder="Nomor JKN/BPJS" value="{{ old('jkn') }}">
                     </div>
                     <div>
                         <label for="no_ketenagakerjaan" class="{{ $labelClasses }}">BP Jamsostek</label>
-                        <input type="text" name="no_ketenagakerjaan" id="no_ketenagakerjaan" class="{{ $inputClasses }}" placeholder="Nomor BP Jamsostek" value="{{ old('no_ketenagakerjaan', $pelamar?->no_ketenagakerjaan) }}">
+                        <input type="text" name="no_ketenagakerjaan" id="no_ketenagakerjaan" class="{{ $inputClasses }}" placeholder="Nomor BP Jamsostek" value="{{ old('no_ketenagakerjaan') }}">
                     </div>
                     <div>
                         @include('master-karyawan.partials.master-bpjs-select', [
@@ -232,7 +232,7 @@
                     </div>
                     <div>
                         <label for="cabang_bpjs" class="{{ $labelClasses }}">Cabang BPJS</label>
-                        <input type="text" name="cabang_bpjs" id="cabang_bpjs" class="{{ $inputClasses }}" placeholder="Contoh: Cabang Batam" value="{{ old('cabang_bpjs', $pelamar?->cabang_bpjs) }}">
+                        <input type="text" name="cabang_bpjs" id="cabang_bpjs" class="{{ $inputClasses }}" placeholder="Contoh: Cabang Batam" value="{{ old('cabang_bpjs') }}">
                     </div>
                 </div>
 
