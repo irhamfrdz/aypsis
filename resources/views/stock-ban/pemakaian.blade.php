@@ -21,7 +21,7 @@
                         <select name="unit" id="pemakaian-unit" required class="w-full border border-gray-300 rounded-lg px-3 py-2">
                             <option value="">-- Pilih Aktiva --</option>
                             @foreach($mobils as $mobil)
-                                <option value="{{ $mobil->id }}">{{ $mobil->nomor_polisi ?: $mobil->no_kir }}{{ $mobil->nama ? ' - ' . $mobil->nama : '' }}</option>
+                                <option value="{{ $mobil->id }}" @selected(old('unit') == $mobil->id)>{{ $mobil->nomor_polisi ?: $mobil->no_kir }}{{ $mobil->nama ? ' - ' . $mobil->nama : '' }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -42,3 +42,19 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    $(function () {
+        $('#pemakaian-unit').select2({
+            placeholder: '-- Pilih Aktiva --',
+            allowClear: true,
+            minimumResultsForSearch: 0,
+            width: '100%',
+            language: {
+                noResults: function () { return 'Aktiva tidak ditemukan'; }
+            }
+        });
+    });
+</script>
+@endpush
