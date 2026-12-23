@@ -19,6 +19,8 @@ class AuditTireUsageCyclesTest extends TestCase
             Schema::create($table, function (Blueprint $t) {
                 $t->id();
                 $t->string('status')->nullable();
+                $t->string('nomor_seri')->nullable();
+                $t->string('unit_name')->nullable();
                 $t->string('source_type')->nullable();
                 $t->integer('source_id')->nullable();
                 $t->integer('audit_log_id')->nullable();
@@ -40,6 +42,7 @@ class AuditTireUsageCyclesTest extends TestCase
             $t->text('new_values')->nullable();
         });
         Schema::create('pemakaian_ban', function (Blueprint $t) {
+            $t->string('nomor_seri')->nullable();
             $t->id();
             $t->string('source_table');
             $t->integer('source_id');
@@ -66,5 +69,28 @@ class AuditTireUsageCyclesTest extends TestCase
         $this->assertStringContainsString('"unchanged":1', Artisan::output());
         $this->assertSame(1, DB::table('stock_ban_usage_histories')->count());
         $this->assertSame(2, DB::table('stock_bans')->value('jumlah_masak'));
+
+        // Serial repair must recover the old number, not the current replacement.
+        DB::table('stock_bans')->where('id', 1)->update(['nomor_seri' => 'NEW-SERIAL']);
+        DB::table('stock_ban_usage_histories')->where('id', 1)->update(['unit_name' => 'JKT700173']);
+        DB::table('audit_logs')->insert(['id' => 3, 'auditable_type' => StockBan::class, 'auditable_id' => 1, 'action' => 'updated', 'old_values' => json_encode(['nomor_seri' => 'OLD-SERIAL']), 'new_values' => json_encode(['nomor_seri' => 'NEW-SERIAL'])]);
+        $this->assertSame(0, Artisan::call('ban:perbaiki-nomor-seri', ['--aktiva' => 'JKT700173']));
+        $this->assertNull(DB::table('stock_ban_usage_histories')->value('nomor_seri'));
+        $this->assertNull(DB::table('pemakaian_ban')->value('nomor_seri'));
+        $this->assertSame(0, Artisan::call('ban:perbaiki-nomor-seri', ['--aktiva' => 'JKT700173', '--apply' => true]));
+        $this->assertSame('OLD-SERIAL', DB::table('stock_ban_usage_histories')->value('nomor_seri'));
+        $this->assertSame('OLD-SERIAL', DB::table('pemakaian_ban')->value('nomor_seri'));
+        $this->assertSame('NEW-SERIAL', DB::table('stock_bans')->value('nomor_seri'));
+        $this->assertSame(0, Artisan::call('ban:perbaiki-nomor-seri', ['--apply' => true]));
+        $this->assertStringContainsString('"unchanged":1', Artisan::output());
+
+        DB::table('stock_ban_usage_histories')->insert(['id' => 2, 'unit_name' => 'OTHER', 'source_type' => 'stock_bans', 'source_id' => 1, 'audit_log_id' => 1, 'mobil_id' => 1, 'tanggal_digunakan' => '2026-04-18']);
+        DB::table('pemakaian_ban')->insert(['id' => 2, 'source_table' => 'stock_ban_usage_histories', 'source_id' => 2, 'tanggal_digunakan' => '2026-04-18', 'nomor_seri' => 'CONFLICT']);
+        $this->assertSame(0, Artisan::call('ban:perbaiki-nomor-seri', ['--aktiva' => 'JKT700173', '--apply' => true]));
+        $this->assertStringContainsString('"unresolved":0', Artisan::output());
+        $this->assertSame(0, Artisan::call('ban:perbaiki-nomor-seri', ['--apply' => true]));
+        $this->assertStringContainsString('"unresolved":1', Artisan::output());
+        $this->assertNull(DB::table('stock_ban_usage_histories')->where('id', 2)->value('nomor_seri'));
+        $this->assertSame('CONFLICT', DB::table('pemakaian_ban')->where('id', 2)->value('nomor_seri'));
     }
 }

@@ -7,6 +7,23 @@ use PHPUnit\Framework\TestCase;
 
 class TireCycleAuditTest extends TestCase
 {
+    public function test_serial_repair_rejects_ambiguity_and_preserves_existing_values(): void
+    {
+        $audit = new TireCycleAudit;
+        $history = $this->history('2026-01-01');
+        $history->nomor_seri = null;
+        $c = ['values' => ['mobil_id' => 1, 'tanggal_digunakan' => '2026-01-01', 'nomor_seri' => 'A']];
+        $this->assertSame('unresolved', $audit->resolveSerial($history, [])['status']);
+        $this->assertSame(['nomor_seri' => 'A'], $audit->resolveSerial($history, [$c])['proposed']);
+        $other = $c;
+        $other['values']['nomor_seri'] = 'B';
+        $this->assertSame('unresolved', $audit->resolveSerial($history, [$c, $other])['status']);
+        $other['values']['nomor_seri'] = null;
+        $this->assertSame('unresolved', $audit->resolveSerial($history, [$c, $other])['status']);
+        $history->nomor_seri = 'EXISTING';
+        $this->assertSame('unchanged', $audit->resolveSerial($history, [$c])['status']);
+    }
+
     private function history(string $date): object
     {
         return (object) ['tanggal_digunakan' => $date, 'mobil_id' => 1, 'alat_berat_id' => null, 'kondisi' => null, 'jumlah_masak' => null];

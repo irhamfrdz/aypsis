@@ -55,6 +55,10 @@ class TireCycleAudit
                     continue;
                 }
                 $forward = $candidate['basis'] === 'before_return' ? $before : $after;
+                if (isset($forward['nomor_seri'], $candidate['values']['nomor_seri'])
+                    && trim($forward['nomor_seri']) !== trim($candidate['values']['nomor_seri'])) {
+                    $candidate['serial_conflict'] = true;
+                }
                 foreach (['kondisi', 'jumlah_masak'] as $field) {
                     if (isset($forward[$field], $candidate['values'][$field])
                         && strtolower((string) $forward[$field]) !== strtolower((string) $candidate['values'][$field])) {
@@ -129,5 +133,41 @@ class TireCycleAudit
         }
 
         return ['status' => $history->kondisi !== null && $history->jumlah_masak !== null && ! isset($proposed['tanggal_digunakan']) ? 'unchanged' : 'repairable', 'proposed' => $proposed];
+    }
+
+    public function resolveSerial(object $history, array $candidates): array
+    {
+        if (trim($history->nomor_seri ?? '') !== '') {
+            return ['status' => 'unchanged'];
+        }
+        $direct = array_values(array_filter($candidates, fn ($c) => ! empty($history->audit_log_id) && ($c['audit_id'] ?? null) === (int) $history->audit_log_id));
+        $matches = [];
+        foreach ($direct ?: $candidates as $c) {
+            $v = $c['values'];
+            $date = $v['tanggal_digunakan'] ?? $v['tanggal_keluar'] ?? '';
+            $dateMatches = $this->date($date) === $this->date($history->tanggal_digunakan);
+            // Accept legacy UTC truncation only with the same audit event.
+            if ($direct !== []) {
+                foreach (['tanggal_digunakan', 'tanggal_keluar'] as $field) {
+                    if (! empty($v[$field]) && $this->date($v[$field]) === $this->date($date)
+                        && substr((string) $v[$field], 0, 10) === $this->date($history->tanggal_digunakan)) {
+                        $dateMatches = true;
+                    }
+                }
+            }
+            if (! $dateMatches || (string) ($v['mobil_id'] ?? '') !== (string) $history->mobil_id
+                || (string) ($v['alat_berat_id'] ?? '') !== (string) $history->alat_berat_id) {
+                continue;
+            }
+            if (($c['serial_conflict'] ?? false) || ($c['conflict'] ?? false) || trim($v['nomor_seri'] ?? '') === '') {
+                return ['status' => 'unresolved', 'reason' => 'Incomplete or conflicting serial evidence'];
+            }
+            $matches[] = trim($v['nomor_seri']);
+        }
+        $matches = array_values(array_unique($matches));
+
+        return count($matches) === 1
+            ? ['status' => 'repairable', 'proposed' => ['nomor_seri' => $matches[0]]]
+            : ['status' => 'unresolved', 'reason' => 'Missing or ambiguous usage/serial evidence'];
     }
 }
