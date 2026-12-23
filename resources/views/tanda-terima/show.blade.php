@@ -362,6 +362,10 @@
                             <dd class="text-sm text-gray-900 font-semibold">{{ $tandaTerima->estimasi_nama_kapal ?: '-' }}</dd>
                         </div>
                         <div>
+                            <dt class="text-xs font-medium text-gray-500 uppercase mb-1">Estimasi Voyage</dt>
+                            <dd class="text-sm text-gray-900 font-semibold">{{ $tandaTerima->estimasi_voyage ?: '-' }}</dd>
+                        </div>
+                        <div>
                             <dt class="text-xs font-medium text-gray-500 uppercase mb-1">Tanggal Ambil Kontainer</dt>
                             <dd class="text-sm text-gray-900">{{ $tandaTerima->tanggal_ambil_kontainer?->format('d F Y') ?? '-' }}</dd>
                         </div>
