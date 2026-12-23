@@ -7,11 +7,9 @@
     const submit = document.getElementById('merge-submit');
     function update() {
         const selected = rows.filter(row => row.querySelector('input').checked);
-        const periods = new Set(selected.map(row => row.dataset.period));
-        const valid = selected.length >= 2 && selected.length <= 100 && periods.size === 1;
+        const valid = selected.length >= 2 && selected.length <= 100;
         document.getElementById('merge-summary').textContent = `${selected.length} pranota dipilih: ${selected.map(row => row.querySelector('[data-merge-label]').textContent.trim()).join(', ')}`;
-        document.getElementById('merge-warning').textContent = periods.size > 1
-            ? 'Periode pranota terpilih harus sama.' : selected.length > 100 ? 'Maksimal 100 pranota dalam satu penggabungan.' : '';
+        document.getElementById('merge-warning').textContent = selected.length > 100 ? 'Maksimal 100 pranota dalam satu penggabungan.' : '';
         submit.disabled = !valid;
         let visible = 0;
         rows.forEach(row => {
@@ -35,7 +33,7 @@
         update();
     });
     form.addEventListener('submit', event => {
-        if (!update() || !window.confirm('Gabungkan pranota yang dipilih? Pranota asal akan diarsipkan dan digantikan satu pranota baru.')) event.preventDefault();
+        if (!update()) event.preventDefault();
     });
     update();
 })();

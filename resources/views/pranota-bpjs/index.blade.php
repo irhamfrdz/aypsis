@@ -48,13 +48,11 @@
     @if(isset($errors) && $errors->any())
         <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 mb-6 text-sm text-red-700" role="alert">{{ $errors->first() }}</div>
     @endif
-    @can('pranota-bpjs-create')
-    @can('pranota-bpjs-update')
+    @can('pranota-bpjs-view')
         <div class="rounded-lg border border-teal-200 bg-teal-50 px-4 py-3 mb-6">
-            <p class="text-sm text-gray-700 mb-2">Pilih pranota yang sudah dibuat untuk digabung menjadi satu pranota.</p>
+            <p class="text-sm text-gray-700 mb-2">Pilih beberapa pranota untuk diexport menjadi satu file Excel gabungan.</p>
             <a href="{{ route('pranota-bpjs.merge-selection') }}" class="inline-flex rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white"><i class="fas fa-object-group mr-2" aria-hidden="true"></i>Gabungkan Pranota — Pilih Pranota</a>
         </div>
-    @endcan
     @endcan
 
     {{-- Summary Cards --}}

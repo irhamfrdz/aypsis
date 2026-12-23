@@ -26,6 +26,10 @@ class PranotaBpjsMergeTest extends TestCase
             $table->string('no_voucher')->nullable();
             $table->json('tunjangan_manual')->nullable();
         });
+        Schema::create('karyawans', function (Blueprint $table) {
+            $table->id();
+            $table->string('cabang_bpjs')->nullable();
+        });
         foreach (['pembayaran_pranota_bpjs_items', 'pembayaran_pranota_bpjs_parts'] as $name) {
             Schema::create($name, function (Blueprint $table) {
                 $table->id();
@@ -51,7 +55,7 @@ class PranotaBpjsMergeTest extends TestCase
         return $header;
     }
 
-    public function test_selection_includes_pranotas_beyond_first_page_and_excludes_ineligible_sources(): void
+    public function test_selection_includes_all_statuses_and_paid_sources_beyond_first_page(): void
     {
         foreach (range(1, 12) as $employee) {
             $this->source($employee);
@@ -67,10 +71,13 @@ class PranotaBpjsMergeTest extends TestCase
         $view = (new PranotaBpjsController)->mergeSelection();
         $this->assertSame('pranota-bpjs.merge', $view->name());
         $numbers = $view->getData()['pranotas']->pluck('nomor_pranota')->all();
-        $this->assertCount(9, $numbers);
+        $this->assertCount(12, $numbers);
+        foreach ([2, 3, 4] as $included) {
+            $this->assertContains('SOURCE-'.$included, $numbers);
+        }
         $this->assertContains('SOURCE-1', $numbers);
         $this->assertContains('SOURCE-12', $numbers);
-        foreach ([2, 3, 4, 13, 14] as $excluded) {
+        foreach ([13, 14] as $excluded) {
             $this->assertNotContains('SOURCE-'.$excluded, $numbers);
         }
     }
@@ -80,56 +87,58 @@ class PranotaBpjsMergeTest extends TestCase
         return (new PranotaBpjsController)->merge(Request::create('/', 'POST', ['pranota_ids' => $ids]));
     }
 
-    public function test_merge_preserves_snapshots_and_decimals_and_archives_sources_once(): void
+    public function test_merge_downloads_template_excel_for_all_statuses_without_changing_sources(): void
     {
-        $a = $this->source(1);
-        $b = $this->source(2);
-        $this->merge([$a->id, $b->id]);
-        $merged = PranotaBpjsHeader::sole();
-        $this->assertSame('300.70', $merged->grand_total);
-        $this->assertSame('200.50', $merged->total_bpjs_kesehatan);
-        $this->assertSame('100.20', $merged->total_bpjs_ketenagakerjaan);
-        $this->assertEquals(2, $merged->total_karyawan);
-        $this->assertSame($a->snapshot_rumus, $merged->snapshot_rumus);
-        $this->assertStringContainsString('SOURCE-2', $merged->keterangan);
-        $this->assertTrue($a->fresh()->trashed());
-        $this->assertTrue($b->fresh()->trashed());
-        $this->assertSame($a->details()->first()->snapshot_bpjs, $merged->details()->first()->snapshot_bpjs);
-        $this->assertSame('V-1', $merged->details()->first()->no_voucher);
-        $this->assertEquals(['ppu' => 50.10], $merged->details()->first()->tunjangan_manual);
-        try {
-            $this->merge([$a->id, $b->id]);
-            $this->fail('Repeated merges must fail.');
-        } catch (ValidationException $exception) {
-            $this->assertSame(1, PranotaBpjsHeader::count());
+        $ids = [];
+        foreach (['draft', 'unpaid', 'paid', 'approved'] as $index => $status) {
+            $header = $this->source($index + 1);
+            $header->update(['status' => $status, 'periode_bulan' => $index + 1]);
+            // Repeated employees and existing payments must not prevent an export.
+            $header->details()->update(['karyawan_id' => 1]);
+            DB::table('pembayaran_pranota_bpjs_items')->insert(['pranota_bpjs_header_id' => $header->id]);
+            DB::table('pembayaran_pranota_bpjs_parts')->insert(['pranota_bpjs_header_id' => $header->id]);
+            $ids[] = $header->id;
         }
+        $beforeHeaders = DB::table('pranota_bpjs_headers')->orderBy('id')->get()->toJson();
+        $beforeDetails = DB::table('pranota_bpjs_details')->orderBy('id')->get()->toJson();
+        $response = $this->merge($ids);
+        $path = $response->getFile()->getPathname();
+        try {
+            $book = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $book->getSheetByName('Rincian BPJS');
+            $this->assertNotNull($sheet);
+            $this->assertSame('NIK. KARY.', $sheet->getCell('B1')->getValue());
+            foreach (range(1, 4) as $index) {
+                $this->assertSame('Lama '.$index, $sheet->getCell('C'.($index + 1))->getValue());
+            }
+            $this->assertSame('A1:BI5', $sheet->getAutoFilter()->getRange());
+            $this->assertStringContainsString('GABUNGAN_', $response->headers->get('Content-Disposition'));
+            $book->disconnectWorksheets();
+        } finally {
+            unlink($path);
+        }
+        $this->assertSame($beforeHeaders, DB::table('pranota_bpjs_headers')->orderBy('id')->get()->toJson());
+        $this->assertSame($beforeDetails, DB::table('pranota_bpjs_details')->orderBy('id')->get()->toJson());
+        $this->assertSame(4, DB::table('pembayaran_pranota_bpjs_items')->count());
+        $this->assertSame(4, DB::table('pembayaran_pranota_bpjs_parts')->count());
     }
 
-    public function test_invalid_merges_leave_all_sources_and_details_untouched(): void
+    public function test_invalid_selections_leave_sources_untouched(): void
     {
         $a = $this->source(1);
         $b = $this->source(2);
-        foreach (['period', 'status', 'payment', 'parts', 'duplicate', 'missing', 'single', 'repeated'] as $case) {
-            $b->update(['periode_bulan' => $case === 'period' ? 11 : 12, 'status' => $case === 'status' ? 'paid' : 'draft']);
-            $b->details()->update(['karyawan_id' => $case === 'duplicate' ? 1 : 2]);
-            DB::table('pembayaran_pranota_bpjs_items')->delete();
-            DB::table('pembayaran_pranota_bpjs_parts')->delete();
-            if (in_array($case, ['payment', 'parts'])) {
-                DB::table($case === 'payment' ? 'pembayaran_pranota_bpjs_items' : 'pembayaran_pranota_bpjs_parts')
-                    ->insert(['pranota_bpjs_header_id' => $b->id]);
-            }
-            $ids = match ($case) {
-                'missing' => [$a->id, 999], 'single' => [$a->id],
-                'repeated' => [$a->id, $a->id], default => [$a->id, $b->id],
-            };
+        foreach ([[$a->id, 999], [$a->id], [$a->id, $a->id]] as $ids) {
             try {
                 $this->merge($ids);
-                $this->fail('Invalid merge accepted: '.$case);
+                $this->fail('Invalid selection accepted.');
             } catch (ValidationException $exception) {
                 $this->assertNotEmpty($exception->errors());
                 $this->assertSame(2, PranotaBpjsHeader::count());
                 $this->assertSame(2, DB::table('pranota_bpjs_details')->count());
             }
         }
+        $b->details()->delete();
+        $this->expectException(ValidationException::class);
+        $this->merge([$a->id, $b->id]);
     }
 }

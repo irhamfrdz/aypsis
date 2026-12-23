@@ -5,7 +5,7 @@
 @section('content')
 <div class="px-4 sm:px-6 lg:px-8 py-8 max-w-7xl mx-auto">
     <h1 class="text-2xl font-bold text-gray-800 mb-2">Pilih Pranota yang Ingin Digabung</h1>
-    <p class="text-sm text-gray-600 mb-4">Centang minimal 2 pranota dengan periode yang sama. Pranota asal akan diarsipkan setelah digabung. Karyawan yang sama tidak boleh muncul pada beberapa pranota terpilih.</p>
+    <p class="text-sm text-gray-600 mb-4">Centang minimal 2 pranota untuk diunduh dalam satu Excel dengan format export BPJS. Semua status dan periode dapat dipilih. Rincian setiap pranota disertakan, termasuk karyawan yang muncul di beberapa pranota. Pranota asal tetap tersimpan.</p>
     @if(isset($errors) && $errors->any())
         <div role="alert" class="rounded-lg bg-red-50 text-red-700 p-4 mb-4">{{ $errors->first() }}</div>
     @endif
@@ -44,12 +44,12 @@
                 @endforeach
                 </tbody>
             </table>
-            <p id="merge-empty" class="p-6 text-center text-gray-500" @if($pranotas->isNotEmpty()) hidden @endif>Tidak ada pranota yang dapat dipilih. Hanya Draft/Unpaid berisi rincian dan tanpa pembayaran yang ditampilkan.</p>
+            <p id="merge-empty" class="p-6 text-center text-gray-500" @if($pranotas->isNotEmpty()) hidden @endif>Tidak ada pranota berisi rincian yang sesuai dengan pencarian.</p>
         </div>
         <p id="merge-summary" class="text-sm text-gray-700 mb-2" aria-live="polite"></p>
         <p id="merge-warning" class="text-sm text-red-700 mb-3" role="alert"></p>
         <div class="flex flex-wrap gap-2">
-            <button id="merge-submit" type="submit" disabled class="rounded-lg bg-teal-600 text-white px-4 py-2 disabled:opacity-50">Gabungkan Pranota Terpilih</button>
+            <button id="merge-submit" type="submit" disabled class="rounded-lg bg-teal-600 text-white px-4 py-2 disabled:opacity-50">Download Excel Gabungan</button>
             <button id="merge-clear" type="button" class="rounded-lg border border-gray-300 px-4 py-2">Batalkan Pilihan</button>
             <a href="{{ route('pranota-bpjs.index') }}" class="rounded-lg border border-gray-300 px-4 py-2">Kembali</a>
         </div>
