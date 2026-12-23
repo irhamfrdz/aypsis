@@ -192,6 +192,7 @@
         {{-- Opsi --}}
         <div class="flex flex-wrap gap-5 pt-1">
             <label class="flex items-center gap-2 cursor-pointer">
+                <input type="hidden" name="is_active" value="0">
                 <input type="checkbox" name="is_active" value="1" {{ old('is_active', $berita->is_active) ? 'checked' : '' }}
                        class="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
                 <span class="text-sm text-gray-700 font-medium">Aktif (tampil di PWA)</span>

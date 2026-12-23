@@ -144,7 +144,7 @@ class BeritaController extends Controller
             'target_departemen' => $targetDepartemen,
             'tipe' => $request->tipe,
             'gambar' => $gambarPath,
-            'is_active' => $request->boolean('is_active', true),
+            'is_active' => $request->boolean('is_active'),
             'pinned' => $request->boolean('pinned', false),
             'kecepatan_teks' => $request->input('kecepatan_teks', $berita->kecepatan_teks ?? 5),
             'published_at' => $request->published_at ? Carbon::parse($request->published_at) : $berita->published_at,
