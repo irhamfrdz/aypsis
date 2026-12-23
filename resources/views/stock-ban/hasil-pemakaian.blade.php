@@ -21,7 +21,7 @@
             <table class="min-w-full text-sm text-left divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        @foreach(['Tanggal', 'Bukti Pakai', 'Tipe Ban', 'Merek', 'Ukuran', 'Nomor Seri', 'Penerima', 'Keterangan'] as $heading)
+                        @foreach(['Tanggal', 'Bukti Pakai', 'Tipe Ban', 'Kondisi / Siklus', 'Merek', 'Ukuran', 'Nomor Seri', 'Penerima', 'Keterangan'] as $heading)
                             <th class="px-4 py-3">{{ $heading }}</th>
                         @endforeach
                     </tr>
@@ -32,6 +32,12 @@
                             <td class="px-4 py-3 whitespace-nowrap">{{ $ban->tanggal_digunakan?->format('d/M/Y') ?? '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->nomor_bukti_pakai ?: '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->nama_ban ?: '-' }}</td>
+                            <td class="px-4 py-3">
+                                {{ $ban->kondisi ? ucfirst($ban->kondisi) : 'Belum tercatat' }}
+                                @if($ban->jumlah_masak > 0)
+                                    (Kanisir ke-{{ $ban->jumlah_masak }})
+                                @endif
+                            </td>
                             <td class="px-4 py-3">{{ $ban->merk ?: '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->ukuran ?: '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->nomor_seri ?: '-' }}</td>
@@ -39,7 +45,7 @@
                             <td class="px-4 py-3">{{ $ban->keterangan ?: '-' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="8" class="px-4 py-10 text-center text-gray-500">Tidak ada pemakaian ban untuk aktiva dan periode yang dipilih.</td></tr>
+                        <tr><td colspan="9" class="px-4 py-10 text-center text-gray-500">Tidak ada pemakaian ban untuk aktiva dan periode yang dipilih.</td></tr>
                     @endforelse
                 </tbody>
             </table>

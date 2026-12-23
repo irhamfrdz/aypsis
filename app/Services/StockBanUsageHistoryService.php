@@ -108,6 +108,8 @@ class StockBanUsageHistoryService
             'tanggal_digunakan' => substr((string) $date, 0, 10),
             'unit_name' => $mobil?->nomor_polisi ?: ($mobil?->no_kir ?: ($alatBerat?->nama ?: null)),
             'nama_ban' => $namaBan,
+            'kondisi' => $values['kondisi'] ?? null,
+            'jumlah_masak' => $values['jumlah_masak'] ?? 0,
             'merk' => $values['merk'] ?? null,
             'ukuran' => $values['ukuran'] ?? null,
             'nomor_seri' => $values['nomor_seri'] ?? null,
