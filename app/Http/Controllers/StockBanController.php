@@ -26,6 +26,24 @@ class StockBanController extends Controller
         return view('stock-ban.pemakaian', compact('mobils'));
     }
 
+    public function hasilPemakaian(Request $request)
+    {
+        $filters = $request->validate([
+            'unit' => ['required', 'integer', 'exists:mobils,id'],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+        ]);
+        $mobil = Mobil::findOrFail($filters['unit']);
+        $items = \App\Models\StockBanUsageHistory::query()
+            ->where('mobil_id', $mobil->id)
+            ->whereDate('tanggal_digunakan', '>=', $filters['start_date'])
+            ->whereDate('tanggal_digunakan', '<=', $filters['end_date'])
+            ->orderByDesc('tanggal_digunakan')->orderByDesc('id')
+            ->paginate(25)->withQueryString();
+
+        return view('stock-ban.hasil-pemakaian', compact('mobil', 'items', 'filters'));
+    }
+
     public function exportOpname(Request $request)
     {
         $bulan = $request->input('bulan', date('m'));

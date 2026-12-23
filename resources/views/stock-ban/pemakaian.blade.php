@@ -15,7 +15,7 @@
                 @endforeach
             </ul>
         @endif
-                <form method="GET" action="{{ route('rekap-pemakaian-ban.index') }}" class="space-y-4">
+                <form method="GET" action="{{ route('stock-ban.pemakaian.hasil') }}" class="space-y-4">
                     <div>
                         <label for="pemakaian-unit" class="block text-sm font-medium text-gray-700 mb-2">Aktiva / Kendaraan</label>
                         <select name="unit" id="pemakaian-unit" required class="w-full border border-gray-300 rounded-lg px-3 py-2">

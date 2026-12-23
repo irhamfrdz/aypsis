@@ -1,0 +1,50 @@
+@extends('layouts.app')
+
+@section('title', 'Hasil Pemakaian Ban')
+@section('page_title', 'Hasil Pemakaian Ban')
+
+@section('content')
+<div class="container mx-auto px-4 py-6">
+    <div class="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div class="p-6 border-b flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <h1 class="text-xl font-semibold">Pemakaian Ban — {{ $mobil->nomor_polisi ?: $mobil->no_kir }}</h1>
+                <p class="text-sm text-gray-600 mt-2">
+                    Periode {{ \Carbon\Carbon::parse($filters['start_date'])->format('d/m/Y') }}
+                    sampai {{ \Carbon\Carbon::parse($filters['end_date'])->format('d/m/Y') }}
+                </p>
+                <p class="text-sm text-gray-600 mt-1">Total: {{ number_format($items->total()) }} pemakaian ban</p>
+            </div>
+            <a href="{{ route('stock-ban.pemakaian') }}" class="px-4 py-2 border rounded-lg hover:bg-gray-50">Pilih Aktiva / Periode</a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm text-left divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        @foreach(['Tanggal', 'Bukti Pakai', 'Tipe Ban', 'Merek', 'Ukuran', 'Nomor Seri', 'Penerima', 'Keterangan'] as $heading)
+                            <th class="px-4 py-3">{{ $heading }}</th>
+                        @endforeach
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse($items as $ban)
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-4 py-3 whitespace-nowrap">{{ $ban->tanggal_digunakan?->format('d/m/Y') ?? '-' }}</td>
+                            <td class="px-4 py-3">{{ $ban->nomor_bukti_pakai ?: '-' }}</td>
+                            <td class="px-4 py-3">{{ $ban->nama_ban ?: '-' }}</td>
+                            <td class="px-4 py-3">{{ $ban->merk ?: '-' }}</td>
+                            <td class="px-4 py-3">{{ $ban->ukuran ?: '-' }}</td>
+                            <td class="px-4 py-3">{{ $ban->nomor_seri ?: '-' }}</td>
+                            <td class="px-4 py-3">{{ $ban->penerima_name ?: '-' }}</td>
+                            <td class="px-4 py-3">{{ $ban->keterangan ?: '-' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="8" class="px-4 py-10 text-center text-gray-500">Tidak ada pemakaian ban untuk aktiva dan periode yang dipilih.</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="p-4">{{ $items->links() }}</div>
+    </div>
+</div>
+@endsection
