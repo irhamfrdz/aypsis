@@ -237,8 +237,8 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
         $rows[] = array_merge(['PERINCIAN UANG MAKAN'], array_fill(0, 14, ''));
         // Row 3: Periode (merged in AfterSheet)
         $rows[] = array_merge(['PERIODE '.$periodeStr], array_fill(0, 14, ''));
-        // Row 4: Blank
-        $rows[] = array_fill(0, 15, '');
+        // Row 4: Nomor PUML (merged in AfterSheet)
+        $rows[] = array_merge(['NOMOR PUML: '.$puml->nomor_pranota], array_fill(0, 14, ''));
 
         // Row 5: Column header
         $rows[] = [
@@ -393,6 +393,15 @@ class PranotaPumlExport extends DefaultValueBinder implements FromArray, WithCol
                 // ── Title / Periode (rows 2 & 3) ──────────────────────
                 $sheet->mergeCells('A2:O2');
                 $sheet->mergeCells('A3:O3');
+                $sheet->mergeCells('A4:O4');
+                $sheet->getStyle('A4')->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 12, 'name' => 'Calibri'],
+                    'alignment' => [
+                        'horizontal' => Alignment::HORIZONTAL_CENTER,
+                        'vertical' => Alignment::VERTICAL_CENTER,
+                    ],
+                ]);
+                $sheet->getRowDimension(4)->setRowHeight(23);
 
                 $sheet->getStyle('A2')->applyFromArray([
                     'font' => ['bold' => true, 'size' => 14, 'name' => 'Calibri'],
