@@ -8,11 +8,12 @@
     function update() {
         const selected = rows.filter(row => row.querySelector('input').checked);
         const valid = selected.length >= 2 && selected.length <= 100;
-        document.getElementById('merge-summary').textContent = `${selected.length} pranota dipilih: ${selected.map(row => row.querySelector('[data-merge-label]').textContent.trim()).join(', ')}`;
+        document.getElementById('merge-summary').textContent = `${selected.length} pranota dipilih`;
         document.getElementById('merge-warning').textContent = selected.length > 100 ? 'Maksimal 100 pranota dalam satu penggabungan.' : '';
         submit.disabled = !valid;
         let visible = 0;
         rows.forEach(row => {
+            row.classList.toggle('is-selected', row.querySelector('input').checked);
             row.hidden = !row.textContent.toLowerCase().includes(search.value.trim().toLowerCase())
                 || (period.value !== '' && row.dataset.period !== period.value);
             if (!row.hidden) visible++;
