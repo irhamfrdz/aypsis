@@ -197,6 +197,40 @@
                class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition flex items-center gap-2 whitespace-nowrap">
                 <i class="fas fa-history"></i> Riwayat Pemakaian Ban
             </a>
+            <button type="button" onclick="document.getElementById('lihat-pemakaian-ban-dialog').showModal()"
+                    class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition flex items-center gap-2 whitespace-nowrap">
+                <i class="fas fa-list" aria-hidden="true"></i> Lihat Pemakaian Ban
+            </button>
+            <dialog id="lihat-pemakaian-ban-dialog" class="rounded-xl p-6 w-full max-w-lg shadow-xl backdrop:bg-black/50">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold">Lihat Pemakaian Ban</h2>
+                    <button type="button" onclick="this.closest('dialog').close()" aria-label="Tutup" class="px-3 py-2 text-gray-600">&times;</button>
+                </div>
+                <form method="GET" action="{{ route('rekap-pemakaian-ban.index') }}" class="space-y-4">
+                    <div>
+                        <label for="pemakaian-unit" class="form-label-premium">Aktiva / Kendaraan</label>
+                        <select name="unit" id="pemakaian-unit" required class="form-input-premium">
+                            <option value="">-- Pilih Aktiva --</option>
+                            @foreach($mobils as $mobil)
+                                <option value="{{ $mobil->id }}">{{ $mobil->nomor_polisi ?: $mobil->no_kir }}{{ $mobil->nama ? ' - ' . $mobil->nama : '' }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="pemakaian-start" class="form-label-premium">Dari Tanggal</label>
+                        <input type="date" id="pemakaian-start" name="start_date" required value="{{ now()->startOfMonth()->toDateString() }}" class="form-input-premium"
+                               onchange="document.getElementById('pemakaian-end').min = this.value">
+                    </div>
+                    <div>
+                        <label for="pemakaian-end" class="form-label-premium">Sampai Tanggal</label>
+                        <input type="date" id="pemakaian-end" name="end_date" required value="{{ now()->toDateString() }}" min="{{ now()->startOfMonth()->toDateString() }}" class="form-input-premium">
+                    </div>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" onclick="this.closest('dialog').close()" class="px-4 py-2 border rounded-lg">Batal</button>
+                        <button type="submit" class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700">Tampilkan Pemakaian</button>
+                    </div>
+                </form>
+            </dialog>
             <!-- Search Box -->
             <div class="relative flex-1 md:flex-initial md:w-80">
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
