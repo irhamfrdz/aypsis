@@ -6,6 +6,13 @@
 
 @section('content')
 <div class="space-y-8">
+    @if(strtolower((string) auth()->user()?->name) === 'kiky')
+        <div class="flex justify-end">
+            <a href="{{ route('dashboard.nomor-terakhir.download') }}" class="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">
+                <i class="fas fa-file-excel" aria-hidden="true"></i> Download Nomor Terakhir Semua Menu
+            </a>
+        </div>
+    @endif
     <!-- Welcome Message & Actions -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

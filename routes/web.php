@@ -414,6 +414,10 @@ Route::middleware([
         ->name('backup.database')
         ->middleware(['auth']);
 
+    Route::get('/dashboard/nomor-terakhir/excel', \App\Http\Controllers\LastDocumentNumbersDownloadController::class)
+        ->name('dashboard.nomor-terakhir.download')
+        ->middleware('only.kiky');
+
     // Dashboard utama untuk admin/staff - controller handles permission logic
     Route::get('/dashboard', [DashboardController::class, 'index'])
         ->name('dashboard');
