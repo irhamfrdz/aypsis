@@ -512,96 +512,91 @@ class KaryawanController extends Controller
 
     public function exportExcel(Request $request)
     {
-        // Clear all possible caches to ensure fresh data
-        if (function_exists('opcache_reset')) {
-            opcache_reset();
-        }
-
-        // Clear Laravel caches
-        \Illuminate\Support\Facades\Cache::flush();
-
-        // Force database connection refresh
-        \Illuminate\Support\Facades\DB::reconnect();
-
         $columns = [
             'nik', 'nama_panggilan', 'nama_lengkap', 'plat', 'email', 'ktp', 'kk', 'alamat', 'rt_rw', 'kelurahan', 'kecamatan', 'kabupaten', 'provinsi', 'kode_pos', 'alamat_lengkap', 'tempat_lahir', 'tanggal_lahir', 'no_hp', 'jenis_kelamin', 'status_perkawinan', 'agama', 'divisi', 'pekerjaan', 'penempatan', 'tanggal_masuk', 'tanggal_berhenti', 'tanggal_masuk_sebelumnya', 'tanggal_berhenti_sebelumnya', 'catatan', 'status_pajak', 'nama_bank', 'bank_cabang', 'akun_bank', 'atas_nama', 'jkn', 'dpp_jkn', 'no_ketenagakerjaan', 'dpp_bp_jamsostek', 'no_sim', 'sim_berlaku_mulai', 'sim_berlaku_sampai', 'cabang', 'nik_supervisor', 'supervisor', 'grup', 'grup_bpjs',
         ];
 
-        $fileName = 'karyawans_excel_export_'.date('Ymd_His').'.csv';
+        $fileName = 'karyawans_excel_export_'.date('Ymd_His').'.xlsx';
 
         $callback = function () use ($columns, $request) {
-            $out = fopen('php://output', 'w');
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet;
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->setTitle('Karyawan');
+            $sheet->fromArray($columns, null, 'A1');
+            $sheet->freezePane('A2');
+            $lastColumn = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex(count($columns));
+            $sheet->getStyle('A1:'.$lastColumn.'1')->getFont()->setBold(true);
+            $rowNumber = 2;
 
-            // Write UTF-8 BOM for Excel recognition
-            fwrite($out, chr(0xEF).chr(0xBB).chr(0xBF));
+            try {
+                // Use database transaction to ensure data consistency
+                \Illuminate\Support\Facades\DB::transaction(function () use ($sheet, $columns, $request, &$rowNumber) {
+                    // Stream rows for actual export with proper formatting - apply filters
+                    $query = Karyawan::query();
+                    $this->applyKaryawanFilters($query, $request);
 
-            // Write header row with semicolon delimiter for Excel CSV compatibility
-            fwrite($out, implode(';', $columns)."\r\n");
-
-            // Use database transaction to ensure data consistency
-            \Illuminate\Support\Facades\DB::transaction(function () use ($out, $columns, $request) {
-                // Stream rows for actual export with proper formatting - apply filters
-                $query = Karyawan::query();
-                $this->applyKaryawanFilters($query, $request);
-
-                $query->chunk(200, function ($rows) use ($out, $columns) {
-                    foreach ($rows as $r) {
-                        $r = Karyawan::find($r->id);
-                        $line = [];
-                        foreach ($columns as $col) {
-                            $val = $r->{$col} ?? '';
-                            if (in_array($col, ['grup', 'grup_bpjs'])) {
-                                $rawGrup = $val;
-                                $grupList = [];
-                                if (is_array($rawGrup)) {
-                                    $grupList = $rawGrup;
-                                } elseif (is_string($rawGrup)) {
-                                    $decoded = json_decode($rawGrup, true);
-                                    if (is_array($decoded)) {
-                                        $grupList = $decoded;
-                                    } elseif (! empty(trim($rawGrup))) {
-                                        $grupList = [$rawGrup];
-                                    }
-                                }
-                                $grupFormatted = [];
-                                foreach ($grupList as $g) {
-                                    if (is_string($g) && ! empty(trim($g))) {
-                                        $parts = explode(':', $g, 2);
-                                        $grupFormatted[] = $parts[0].(isset($parts[1]) && trim($parts[1]) !== '' ? ' ('.trim($parts[1]).')' : '');
-                                    }
-                                }
-                                $val = empty($grupFormatted) ? '-' : implode(', ', $grupFormatted);
-                            } elseif ($val instanceof \DateTimeInterface) {
-                                $val = $val->format('d/M/Y');
-                            } elseif (in_array($col, ['tanggal_lahir', 'tanggal_masuk', 'tanggal_berhenti', 'tanggal_masuk_sebelumnya', 'tanggal_berhenti_sebelumnya'])) {
-                                if (! empty($val)) {
-                                    try {
-                                        $ts = strtotime($val);
-                                        if ($ts !== false && $ts !== -1) {
-                                            $val = date('d/M/Y', $ts);
+                    $query->chunk(200, function ($rows) use ($sheet, $columns, &$rowNumber) {
+                        foreach ($rows as $r) {
+                            $line = [];
+                            foreach ($columns as $col) {
+                                $val = $r->{$col} ?? '';
+                                if (in_array($col, ['grup', 'grup_bpjs'])) {
+                                    $rawGrup = $val;
+                                    $grupList = [];
+                                    if (is_array($rawGrup)) {
+                                        $grupList = $rawGrup;
+                                    } elseif (is_string($rawGrup)) {
+                                        $decoded = json_decode($rawGrup, true);
+                                        if (is_array($decoded)) {
+                                            $grupList = $decoded;
+                                        } elseif (! empty(trim($rawGrup))) {
+                                            $grupList = [$rawGrup];
                                         }
-                                    } catch (\Throwable $e) {
                                     }
-                                } else {
-                                    $val = '';
+                                    $grupFormatted = [];
+                                    foreach ($grupList as $g) {
+                                        if (is_string($g) && ! empty(trim($g))) {
+                                            $parts = explode(':', $g, 2);
+                                            $grupFormatted[] = $parts[0].(isset($parts[1]) && trim($parts[1]) !== '' ? ' ('.trim($parts[1]).')' : '');
+                                        }
+                                    }
+                                    $val = empty($grupFormatted) ? '-' : implode(', ', $grupFormatted);
+                                } elseif ($val instanceof \DateTimeInterface) {
+                                    $val = $val->format('d/M/Y');
+                                } elseif (in_array($col, ['tanggal_lahir', 'tanggal_masuk', 'tanggal_berhenti', 'tanggal_masuk_sebelumnya', 'tanggal_berhenti_sebelumnya'])) {
+                                    if (! empty($val)) {
+                                        try {
+                                            $ts = strtotime($val);
+                                            if ($ts !== false && $ts !== -1) {
+                                                $val = date('d/M/Y', $ts);
+                                            }
+                                        } catch (\Throwable $e) {
+                                        }
+                                    } else {
+                                        $val = '';
+                                    }
                                 }
+                                $val = str_replace(["\r", "\n"], ' ', $val);
+                                $line[] = $val;
                             }
-                            if (in_array($col, ['nik', 'ktp', 'kk', 'no_hp', 'akun_bank', 'jkn', 'dpp_jkn', 'no_ketenagakerjaan', 'dpp_bp_jamsostek']) && ! empty($val)) {
-                                $val = "\u{200B}".$val;
+                            foreach ($line as $index => $value) {
+                                // Explicit text preserves identifiers and leading zeroes without hidden prefixes.
+                                $sheet->setCellValueExplicit([$index + 1, $rowNumber], $value, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                             }
-                            $val = str_replace(["\r", "\n"], ' ', $val);
-                            $line[] = $val;
+                            $rowNumber++;
                         }
-                        fwrite($out, implode(';', $line)."\r\n");
-                    }
+                    });
                 });
-            });
 
-            fclose($out);
+                $sheet->setAutoFilter('A1:'.$lastColumn.($rowNumber - 1));
+                (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet))->save('php://output');
+            } finally {
+                $spreadsheet->disconnectWorksheets();
+            }
         };
 
         return response()->stream($callback, 200, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => "attachment; filename=\"{$fileName}\"",
             'Cache-Control' => 'no-cache, no-store, must-revalidate, max-age=0',
             'Pragma' => 'no-cache',

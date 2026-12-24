@@ -1246,6 +1246,8 @@ Route::middleware([
     */
 
     Route::view('rekap', 'rekap.index')->name('rekap.index');
+    Route::view('rekap-premi-abk', 'rekap-premi-abk.index')->name('rekap-premi-abk.index')
+        ->middleware('can:rekap-premi-abk-view');
 
     Route::prefix('master')->name('master.')->group(function () {
 

@@ -4665,6 +4665,11 @@
                                 <td class="text-center"><input type="checkbox" name="permissions[tunjangan-umkm][view]" value="1" class="permission-checkbox" @checked(old('permissions.tunjangan-umkm.view', $user && $user->can('tunjangan-umkm-view')))></td>
                                 <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
                             </tr>
+                            <tr class="module-row" data-module="rekap-premi-abk">
+                                <td class="module-header"><div class="font-semibold">REKAP PREMI ABK</div><div class="text-xs text-gray-500">Rekap dan Laporan</div></td>
+                                <td class="text-center"><input type="checkbox" name="permissions[rekap-premi-abk][view]" value="1" class="permission-checkbox" @checked(old('permissions.rekap-premi-abk.view', $userMatrixPermissions['rekap-premi-abk']['view'] ?? false))></td>
+                                <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
+                            </tr>
                             {{-- Kwitansi --}}
                             <tr class="module-row" data-module="kwitansi">
                                 <td class="module-header">

@@ -45,6 +45,7 @@
     $groups = collect([
         ['category' => 'Aktiva', 'label' => 'Rekap Perbaikan Kontainer', 'route' => 'rekap-perbaikan-kontainer.index', 'permission' => null],
         ['category' => 'Absensi', 'label' => 'Rekap Absensi', 'route' => 'absensi.rekap', 'permission' => 'absensi-rekap'],
+        ['category' => 'Laporan', 'label' => 'REKAP PREMI ABK', 'route' => 'rekap-premi-abk.index', 'permission' => 'rekap-premi-abk-view'],
         ['category' => 'Aktiva', 'label' => 'Rekap Biaya Kapal', 'route' => 'rekap-biaya-kapal.index', 'permission' => 'biaya-kapal-view'],
         ['category' => 'Aktiva', 'label' => 'Rekap Biaya Asset', 'route' => 'rekap-biaya-asset.index', 'permission' => 'rekap-biaya-asset-view'],
         ['category' => 'Aktiva', 'label' => 'Rekap Pemakaian Barang', 'route' => 'rekap-pemakaian-barang.index', 'permission' => 'rekap-pemakaian-barang-view'],

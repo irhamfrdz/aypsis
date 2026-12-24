@@ -22,6 +22,12 @@
 
 return [
     'modules' => [
+        'rekap-premi-abk' => [
+            'name' => 'REKAP PREMI ABK',
+            'description' => 'Akses laporan rekap premi Anak Buah Kapal',
+            'required' => true,
+            'sub_modules' => ['rekap-premi-abk-view' => 'Lihat Rekap Premi ABK'],
+        ],
         'tunjangan-umkm' => [
             'name' => 'TUNJANGAN UMKM',
             'description' => 'Akses halaman Tunjangan UMKM',
