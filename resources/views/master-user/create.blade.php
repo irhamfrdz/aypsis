@@ -227,7 +227,8 @@
                             <tr class="module-row" data-module="rekap-premi-abk">
                                 <td class="module-header"><div class="font-semibold">REKAP PREMI ABK</div><div class="text-xs text-gray-500">Rekap dan Laporan</div></td>
                                 <td class="text-center"><input type="checkbox" name="permissions[rekap-premi-abk][view]" value="1" class="permission-checkbox" @checked(old('permissions.rekap-premi-abk.view'))></td>
-                                <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
+                                <td class="text-center"><input type="checkbox" name="permissions[rekap-premi-abk][create]" value="1" class="permission-checkbox" @checked(old('permissions.rekap-premi-abk.create'))></td>
+                                <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
                             </tr>
                             {{-- Dashboard --}}
                             <tr class="module-row" data-module="dashboard">

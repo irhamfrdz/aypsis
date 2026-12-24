@@ -501,6 +501,7 @@
                                         <th scope="col" class="px-3 py-2 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Adjustment</th>
                                         <th scope="col" class="px-3 py-2 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Akhir</th>
                                         <th scope="col" class="px-3 py-2 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Catatan</th>
+                                        <th scope="col" class="px-3 py-2 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider">Aksi</th>
                                     </tr>
                                 </thead>
                                 <tbody id="modal-item-list" class="bg-white divide-y divide-gray-100 text-sm">
@@ -526,7 +527,7 @@
                 </div>
                 
                 <div class="sm:flex sm:flex-row-reverse">
-                    <button type="submit" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-5 py-2 bg-blue-600 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto transition-colors">
+                    <button type="submit" id="btn-simpan-pranota" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-5 py-2 bg-blue-600 text-sm font-medium text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:ml-3 sm:w-auto transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                         Simpan Pranota
                     </button>
                     <button type="button" onclick="closePranotaModal()" class="mt-3 w-full inline-flex justify-center rounded-lg border border-gray-300 shadow-sm px-5 py-2 bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 sm:mt-0 sm:w-auto transition-colors">
@@ -1104,7 +1105,11 @@
 
         const formPayout = document.getElementById('form-payout');
         if (formPayout) {
-            formPayout.addEventListener('submit', function() {
+            formPayout.addEventListener('submit', function(event) {
+                if (Object.keys(pranotaCart).length === 0) {
+                    event.preventDefault();
+                    return;
+                }
                 sessionStorage.removeItem('lembur_pranota_cart');
             });
         }
@@ -1191,7 +1196,13 @@
                 <td class="px-3 py-2 whitespace-nowrap">
                     <input type="text" name="karyawans[${karyawanId}][catatan]" class="w-full min-w-[120px] px-2 py-1 text-sm border border-gray-300 rounded shadow-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Catatan...">
                 </td>
+                <td class="px-3 py-2 whitespace-nowrap text-center">
+                    <button type="button" class="modal-remove-employee rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-red-500">Lepas</button>
+                </td>
             `;
+            trModal.querySelector('.modal-remove-employee').addEventListener('click', function() {
+                removePranotaCartItem(karyawanId, trModal);
+            });
             modalList.appendChild(trModal);
         });
         
@@ -1248,6 +1259,20 @@
         document.getElementById('pranota-modal').classList.remove('hidden');
     }
 
+    function removePranotaCartItem(karyawanId, row) {
+        delete pranotaCart[karyawanId];
+        saveCart();
+        document.querySelectorAll('.row-checkbox').forEach(cb => {
+            if (cb.value === String(karyawanId)) cb.checked = false;
+        });
+        const checkAll = document.getElementById('check-all');
+        const enabled = Array.from(document.querySelectorAll('.row-checkbox')).filter(cb => !cb.disabled);
+        if (checkAll) checkAll.checked = enabled.length > 0 && enabled.every(cb => cb.checked);
+        row.remove();
+        document.dispatchEvent(new Event('cartUpdated'));
+        updateModalTotal();
+    }
+
     function updateModalTotal() {
         const payouts = document.querySelectorAll('.modal-row-payout');
         let total = 0;
@@ -1255,6 +1280,16 @@
             total += parseInt(td.getAttribute('data-current-payout')) || 0;
         });
         document.getElementById('modal-total-nominal').innerText = 'Rp ' + new Intl.NumberFormat('id-ID').format(total);
+        const count = Object.keys(pranotaCart).length;
+        document.getElementById('modal-item-count').innerText = count;
+        document.getElementById('btn-simpan-pranota').disabled = count === 0;
+        const modalList = document.getElementById('modal-item-list');
+        if (count === 0 && !modalList.querySelector('.modal-empty-cart')) {
+            const emptyRow = document.createElement('tr');
+            emptyRow.className = 'modal-empty-cart';
+            emptyRow.innerHTML = '<td colspan="10" class="px-3 py-8 text-center text-sm text-gray-500">Tidak ada karyawan terpilih. Tutup konfirmasi dan pilih karyawan yang ingin dimasukkan.</td>';
+            modalList.appendChild(emptyRow);
+        }
     }
 
     function closePranotaModal() {

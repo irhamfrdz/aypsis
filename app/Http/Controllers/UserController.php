@@ -350,8 +350,8 @@ class UserController extends Controller
         $matrixPermissions = [];
 
         foreach ($permissionNames as $permissionName) {
-            if ($permissionName === 'rekap-premi-abk-view') {
-                $matrixPermissions['rekap-premi-abk']['view'] = true;
+            if (in_array($permissionName, ['rekap-premi-abk-view', 'rekap-premi-abk-create'], true)) {
+                $matrixPermissions['rekap-premi-abk'][substr($permissionName, strlen('rekap-premi-abk-'))] = true;
 
                 continue;
             }

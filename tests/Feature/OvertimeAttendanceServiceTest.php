@@ -122,6 +122,26 @@ class OvertimeAttendanceServiceTest extends TestCase
         $this->assertSame('2026-12-02 18:00:00', $days['2026-12-02']->waktu_lembur_masuk);
     }
 
+    public function test_repeated_checkins_keep_earliest_start_in_each_open_session(): void
+    {
+        $this->log(1, 'A0671', 'Mulai Lembur', '2026-12-19 18:00:00');
+        $this->log(1, 'A0671', 'lembur_masuk', '2026-12-19 19:48:02');
+        $this->log(1, 'A0671', 'Selesai Lembur', '2026-12-19 20:00:00');
+        $this->log(1, 'A0671', 'Mulai Lembur', '2026-12-22 18:00:00');
+        $this->log(null, 'A0671', 'lembur_masuk', '2026-12-22 19:48:02');
+        $this->log(1, 'A0671', 'Selesai Lembur', '2026-12-23 01:00:00');
+        $employee = (new Karyawan)->forceFill(['id' => 1, 'nik' => 'A0671']);
+        $days = app(OvertimeAttendanceService::class)->dailyForEmployees(
+            collect([$employee]), Carbon::parse('2026-12-19'), Carbon::parse('2026-12-22')
+        )->get(1)->keyBy('tanggal');
+
+        $this->assertSame('2026-12-19 18:00:00', $days['2026-12-19']->waktu_lembur_masuk);
+        $this->assertEquals(120, $days['2026-12-19']->durasi_menit);
+        $this->assertSame('2026-12-22 18:00:00', $days['2026-12-22']->waktu_lembur_masuk);
+        $this->assertSame('2026-12-23 01:00:00', $days['2026-12-22']->waktu_lembur_pulang);
+        $this->assertEquals(420, $days['2026-12-22']->durasi_menit);
+    }
+
     private function log(?int $employeeId, string $nik, string $type, string $time): void
     {
         DB::table('absensis')->insert([

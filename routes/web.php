@@ -1246,8 +1246,11 @@ Route::middleware([
     */
 
     Route::view('rekap', 'rekap.index')->name('rekap.index');
-    Route::view('rekap-premi-abk', 'rekap-premi-abk.index')->name('rekap-premi-abk.index')
-        ->middleware('can:rekap-premi-abk-view');
+    Route::prefix('rekap-premi-abk')->name('rekap-premi-abk.')->middleware('can:rekap-premi-abk-view')->group(function () {
+        Route::get('/', [\App\Http\Controllers\RekapPremiAbkController::class, 'index'])->name('index');
+        Route::get('/create', [\App\Http\Controllers\RekapPremiAbkController::class, 'create'])->name('create')->middleware('can:rekap-premi-abk-create');
+        Route::post('/', [\App\Http\Controllers\RekapPremiAbkController::class, 'store'])->name('store')->middleware('can:rekap-premi-abk-create');
+    });
 
     Route::prefix('master')->name('master.')->group(function () {
 

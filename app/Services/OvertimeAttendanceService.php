@@ -150,7 +150,14 @@ class OvertimeAttendanceService
 
             foreach ($starts as [$event, $targets]) {
                 foreach ($targets as $id) {
-                    $lastStart[$id] = $event->waktu;
+                    // Repeated check-ins in an open session keep its earliest start.
+                    // A new work date or a check-in coinciding with the previous
+                    // checkout must still allow a fresh session to start.
+                    if (! isset($lastStart[$id])
+                        || substr($lastStart[$id], 0, 10) !== substr($event->waktu, 0, 10)
+                        || ($lastEnd[$id] ?? null) === $lastStart[$id]) {
+                        $lastStart[$id] = $event->waktu;
+                    }
                 }
 
                 $employeeId = $event->karyawan_id;
