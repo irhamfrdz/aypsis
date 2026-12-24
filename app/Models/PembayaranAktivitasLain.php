@@ -10,6 +10,7 @@ class PembayaranAktivitasLain extends Model
     use SoftDeletes;
 
     protected $fillable = [
+        'palka_ke_area',
         'palka_qty',
         'palka_gudang_id',
         'palka_details',
@@ -74,7 +75,7 @@ class PembayaranAktivitasLain extends Model
     {
         static::saving(function (self $payment): void {
             if ($payment->jenis_aktivitas !== 'Pembayaran Pengantaran Palka') {
-                foreach (['palka_qty', 'palka_gudang_id', 'palka_details', 'palka_supir_id', 'palka_kapal_id', 'palka_plat', 'no_kartu_ob'] as $field) {
+                foreach (['palka_ke_area', 'palka_qty', 'palka_gudang_id', 'palka_details', 'palka_supir_id', 'palka_kapal_id', 'palka_plat', 'no_kartu_ob'] as $field) {
                     if ($payment->getAttribute($field) !== null) {
                         $payment->setAttribute($field, null);
                     }

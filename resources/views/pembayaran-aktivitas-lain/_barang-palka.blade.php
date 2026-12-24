@@ -8,7 +8,7 @@
     <select name="jenis_barang_palka" id="jenis_barang_palka" @required($palkaActivity) @disabled(!$palkaActivity) class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
         <option value="">Pilih Barang</option>
         @foreach(['PALKA', 'GENERAL'] as $barang)
-            <option value="{{ $barang }}" @selected($selectedGoods === $barang)>{{ $barang }}</option>
+            <option value="{{ $barang }}" @selected($selectedGoods === $barang)>{{ $barang === 'GENERAL' ? 'Cargo General' : $barang }}</option>
         @endforeach
     </select>
     @error('jenis_barang_palka')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror

@@ -106,8 +106,8 @@
 
                     @if($pembayaranAktivitasLain->jenis_aktivitas === 'Pembayaran Pengantaran Palka')
                         <div>
-                            <label class="block text-sm font-medium text-gray-500">Dari Gudang</label>
-                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palkaGudang?->nama_gudang ?? '-' }}</p>
+                            <label class="block text-sm font-medium text-gray-500">{{ $pembayaranAktivitasLain->jenis_barang_palka === 'GENERAL' ? 'Dari Kapal' : 'Dari Gudang' }}</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->jenis_barang_palka === 'GENERAL' ? ($pembayaranAktivitasLain->palkaKapal?->nama_kapal ?? '-') : ($pembayaranAktivitasLain->palkaGudang?->nama_gudang ?? '-') }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Qty</label>
@@ -126,14 +126,14 @@
                                     <dl class="grid grid-cols-1 md:grid-cols-2 gap-3 border rounded-md p-4 text-sm">
                                         @foreach([
                                             'Tanggal' => $detail['tanggal'],
-                                            'Barang' => $detail['jenis_barang_palka'] === 'PIPA' ? 'PALKA' : $detail['jenis_barang_palka'],
+                                            'Barang' => match ($detail['jenis_barang_palka']) { 'PIPA' => 'PALKA', 'GENERAL' => 'Cargo General', default => $detail['jenis_barang_palka'] },
                                             'Qty' => $detail['palka_qty'] ?? '-',
                                             'No Kartu OB' => $detail['no_kartu_ob'] ?? '-',
                                             'Lokasi' => ucfirst($detail['lokasi']),
                                             'Supir' => $detailDrivers[$detail['palka_supir_id']] ?? '-',
                                             'Plat Kendaraan' => $detail['palka_plat'] ?? '-',
-                                            'Dari Gudang' => $detailWarehouses[$detail['palka_gudang_id'] ?? null] ?? '-',
-                                            'Kapal' => $detailShips[$detail['palka_kapal_id']] ?? '-',
+                                            ($detail['jenis_barang_palka'] === 'GENERAL' ? 'Dari Kapal' : 'Dari Gudang') => $detail['jenis_barang_palka'] === 'GENERAL' ? ($detailShips[$detail['palka_kapal_id']] ?? '-') : ($detailWarehouses[$detail['palka_gudang_id'] ?? null] ?? '-'),
+                                            ($detail['jenis_barang_palka'] === 'GENERAL' ? 'Ke Area' : 'Kapal') => $detail['jenis_barang_palka'] === 'GENERAL' ? ($detail['palka_ke_area'] ?? '-') : ($detailShips[$detail['palka_kapal_id']] ?? '-'),
                                             'Keterangan' => $detail['keterangan'],
                                         ] as $label => $value)
                                             <div><dt class="text-gray-500">{{ $label }}</dt><dd class="whitespace-pre-line">{{ $value }}</dd></div>
@@ -148,7 +148,7 @@
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Barang</label>
-                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->jenis_barang_palka === 'PIPA' ? 'PALKA' : ($pembayaranAktivitasLain->jenis_barang_palka ?: '-') }}</p>
+                            <p class="mt-1 text-base text-gray-900">{{ match ($pembayaranAktivitasLain->jenis_barang_palka) { 'PIPA' => 'PALKA', 'GENERAL' => 'Cargo General', default => $pembayaranAktivitasLain->jenis_barang_palka ?: '-' } }}</p>
                         </div>
                         <div>
                             <label class="block text-sm font-medium text-gray-500">Supir</label>
@@ -159,8 +159,8 @@
                             <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palka_plat ?: '-' }}</p>
                         </div>
                         <div>
-                            <label class="block text-sm font-medium text-gray-500">Kapal</label>
-                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->palkaKapal?->nama_kapal ?? '-' }}</p>
+                            <label class="block text-sm font-medium text-gray-500">{{ $pembayaranAktivitasLain->jenis_barang_palka === 'GENERAL' ? 'Ke Area' : 'Kapal' }}</label>
+                            <p class="mt-1 text-base text-gray-900">{{ $pembayaranAktivitasLain->jenis_barang_palka === 'GENERAL' ? ($pembayaranAktivitasLain->palka_ke_area ?: '-') : ($pembayaranAktivitasLain->palkaKapal?->nama_kapal ?? '-') }}</p>
                         </div>
                     @endif
 

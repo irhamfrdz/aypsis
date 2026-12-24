@@ -14,11 +14,13 @@ class PalkaPaymentInfo
     {
         return [
             'palka_qty' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|numeric|decimal:0,3|min:0.001|max:999999999.999',
-            'palka_gudang_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|integer|exists:gudangs,id',
+            'palka_ke_area' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|exclude_unless:jenis_barang_palka,GENERAL|required|string|max:255',
+            'palka_gudang_id' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|exclude_if:jenis_barang_palka,GENERAL|nullable|integer|exists:gudangs,id',
             'palka_details' => 'exclude_unless:jenis_aktivitas,Pembayaran Pengantaran Palka|nullable|array|max:100',
-            'palka_details.*' => 'array:tanggal,jenis_barang_palka,palka_qty,no_kartu_ob,lokasi,palka_supir_id,palka_kapal_id,palka_gudang_id,keterangan',
+            'palka_details.*' => 'array:tanggal,jenis_barang_palka,palka_qty,no_kartu_ob,lokasi,palka_supir_id,palka_kapal_id,palka_gudang_id,palka_ke_area,keterangan',
             'palka_details.*.palka_qty' => 'nullable|numeric|decimal:0,3|min:0.001|max:999999999.999',
-            'palka_details.*.palka_gudang_id' => 'nullable|integer|exists:gudangs,id',
+            'palka_details.*.palka_ke_area' => 'exclude_unless:palka_details.*.jenis_barang_palka,GENERAL|required|string|max:255',
+            'palka_details.*.palka_gudang_id' => 'exclude_if:palka_details.*.jenis_barang_palka,GENERAL|nullable|integer|exists:gudangs,id',
             'palka_details.*.tanggal' => 'required|date',
             'palka_details.*.jenis_barang_palka' => 'required|in:PALKA,GENERAL',
             'palka_details.*.no_kartu_ob' => 'nullable|string|max:100',
@@ -64,6 +66,9 @@ class PalkaPaymentInfo
         if (! MasterKapal::whereKey($data['palka_kapal_id'])->exists()) {
             throw ValidationException::withMessages(['palka_kapal_id' => 'Kapal tidak ditemukan.']);
         }
+        $general = ($data['jenis_barang_palka'] ?? null) === 'GENERAL';
+        $data['palka_gudang_id'] = $general ? null : ($data['palka_gudang_id'] ?? null);
+        $data['palka_ke_area'] = $general ? ($data['palka_ke_area'] ?? null) : null;
         $data['palka_plat'] = DB::table('mobils')->where('karyawan_id', $data['palka_supir_id'])
             ->orderBy('nomor_polisi')->pluck('nomor_polisi')->filter()->unique()->implode(', ');
 

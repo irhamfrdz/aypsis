@@ -30,7 +30,7 @@
         @error('palka_gudang_id')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
     </div>
     <div>
-        <label for="palka_kapal_id" class="block text-sm font-medium text-gray-700 mb-2">Pilih Kapal <span class="text-red-500">*</span></label>
+        <label for="palka_kapal_id" class="block text-sm font-medium text-gray-700 mb-2"><span data-ship-label>Pilih Kapal</span> <span class="text-red-500">*</span></label>
         <select name="palka_kapal_id" id="palka_kapal_id" disabled class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
             <option value="">Pilih Kapal</option>
             @foreach($palkaShips ?? [] as $ship)
@@ -38,6 +38,11 @@
             @endforeach
         </select>
         @error('palka_kapal_id')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
+    </div>
+    <div id="palka_area_field" class="hidden">
+        <label for="palka_ke_area" class="block text-sm font-medium text-gray-700 mb-2">Ke Area <span class="text-red-500">*</span></label>
+        <input type="text" name="palka_ke_area" id="palka_ke_area" value="{{ old('palka_ke_area', $payment?->palka_ke_area) }}" disabled maxlength="255" placeholder="Masukkan area tujuan" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+        @error('palka_ke_area')<p class="text-red-500 text-xs mt-1">{{ $message }}</p>@enderror
     </div>
 </div>
 @include('pembayaran-aktivitas-lain._palka-details')
@@ -102,8 +107,15 @@ document.addEventListener('DOMContentLoaded', function () {
             (active ? amountsTarget : amountsHome).appendChild(amounts);
             amountsTarget.classList.toggle('hidden', !active);
         }
+        window.updatePalkaRoute(
+            document.getElementById('jenis_barang_palka'),
+            document.getElementById('palka_gudang_id'), ship,
+            document.getElementById('palka_ke_area'), active
+        );
         updatePlate();
     }
+    document.getElementById('jenis_barang_palka').addEventListener('change', updatePalkaInfo);
+    if (window.jQuery) window.jQuery('#jenis_barang_palka').on('change', updatePalkaInfo);
     driver.addEventListener('change', updatePlate);
     activity.addEventListener('change', updatePalkaInfo);
     if (window.jQuery) {

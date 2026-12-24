@@ -88,8 +88,9 @@ class PalkaPaymentInfoTest extends TestCase
     public function test_edit_form_restores_selected_driver_and_ship(): void
     {
         view()->share('errors', new \Illuminate\Support\ViewErrorBag);
-        $payment = (new PembayaranAktivitasLain)->forceFill(['palka_gudang_id' => 1, 'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_plat' => 'B 1234 AB']);
+        $payment = (new PembayaranAktivitasLain)->forceFill(['palka_ke_area' => 'Area Dermaga', 'palka_gudang_id' => 1, 'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_plat' => 'B 1234 AB']);
         $html = view('pembayaran-aktivitas-lain._palka-driver-ship', PalkaPaymentInfo::formData() + compact('payment'))->render();
+        $this->assertStringContainsString('value="Area Dermaga"', $html);
         $this->assertStringContainsString('Supir Satu (001)', $html);
         $this->assertStringContainsString('data-plat="B 1234 AB" selected', $html);
         $this->assertStringContainsString('value="1" selected>KM Contoh', $html);
@@ -129,4 +130,57 @@ class PalkaPaymentInfoTest extends TestCase
             }
         }
     }
+    public function test_general_requires_area_for_first_and_additional_deliveries(): void
+    {
+        $data = [
+            'jenis_aktivitas' => 'Pembayaran Pengantaran Palka',
+            'jenis_barang_palka' => 'GENERAL', 'palka_gudang_id' => 999,
+            'palka_details' => [[
+                'tanggal' => '2026-12-24', 'jenis_barang_palka' => 'GENERAL',
+                'lokasi' => 'jakarta', 'palka_supir_id' => 1, 'palka_kapal_id' => 1,
+                'palka_gudang_id' => 999, 'keterangan' => 'Bongkar general',
+            ]],
+        ];
+        $validator = validator($data, PalkaPaymentInfo::detailRules());
+        $this->assertTrue($validator->errors()->has('palka_ke_area'));
+        $this->assertTrue($validator->errors()->has('palka_details.0.palka_ke_area'));
+        $this->assertFalse($validator->errors()->has('palka_gudang_id'));
+        $this->assertFalse($validator->errors()->has('palka_details.0.palka_gudang_id'));
+
+        $data['palka_ke_area'] = 'Area A';
+        $data['palka_details'][0]['palka_ke_area'] = 'Area B';
+        $validator = validator($data, PalkaPaymentInfo::detailRules());
+        $this->assertTrue($validator->passes(), $validator->errors()->toJson());
+        $prepared = PalkaPaymentInfo::prepare($validator->validated() + ['jenis_aktivitas' => 'Pembayaran Pengantaran Palka', 'jenis_barang_palka' => 'GENERAL', 'palka_supir_id' => 1, 'palka_kapal_id' => 1]);
+        $this->assertSame('Area A', $prepared['palka_ke_area']);
+        $this->assertSame('Area B', $prepared['palka_details'][0]['palka_ke_area']);
+        $this->assertSame(1, $prepared['palka_kapal_id']);
+        $this->assertNull($prepared['palka_gudang_id']);
+        $this->assertNull($prepared['palka_details'][0]['palka_gudang_id']);
+    }
+
+    public function test_palka_discards_stale_general_area(): void
+    {
+        $prepared = PalkaPaymentInfo::prepare([
+            'jenis_aktivitas' => 'Pembayaran Pengantaran Palka', 'jenis_barang_palka' => 'PALKA',
+            'palka_supir_id' => 1, 'palka_kapal_id' => 1, 'palka_gudang_id' => 1,
+            'palka_ke_area' => 'Area lama',
+        ]);
+        $this->assertNull($prepared['palka_ke_area']);
+        $this->assertSame(1, $prepared['palka_gudang_id']);
+    }
+
+    public function test_area_migration_can_save_and_roll_back(): void
+    {
+        Schema::create('pembayaran_aktivitas_lains', function (Blueprint $table) {
+            $table->id();
+        });
+        $migration = require database_path('migrations/2026_12_24_000003_add_palka_ke_area_to_pembayaran_aktivitas_lains.php');
+        $migration->up();
+        DB::table('pembayaran_aktivitas_lains')->insert(['palka_ke_area' => 'Area Dermaga']);
+        $this->assertSame('Area Dermaga', DB::table('pembayaran_aktivitas_lains')->value('palka_ke_area'));
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('pembayaran_aktivitas_lains', 'palka_ke_area'));
+    }
+
 }

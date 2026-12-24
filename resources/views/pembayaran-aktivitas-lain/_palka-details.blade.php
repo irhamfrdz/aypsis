@@ -20,13 +20,13 @@
                 <button type="button" data-remove class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-sm text-red-600 hover:bg-red-50">Hapus</button>
             </div>
         </div>
-        @foreach(['tanggal' => 'Tanggal', 'jenis_barang_palka' => 'Pilih Barang', 'palka_qty' => 'Qty', 'no_kartu_ob' => 'No Kartu OB', 'lokasi' => 'Lokasi', 'palka_supir_id' => 'Pilih Supir', 'palka_plat' => 'Plat Kendaraan', 'palka_gudang_id' => 'Dari Gudang', 'palka_kapal_id' => 'Pilih Kapal', 'keterangan' => 'Keterangan'] as $key => $label)
-            <label @class(['block text-sm font-medium text-gray-700', 'md:col-span-2' => in_array($key, ['keterangan'])])>{{ $label }} @if(!in_array($key, ['no_kartu_ob', 'palka_plat', 'palka_gudang_id', 'palka_qty']))<span class="text-red-500">*</span>@endif
+        @foreach(['tanggal' => 'Tanggal', 'jenis_barang_palka' => 'Pilih Barang', 'palka_qty' => 'Qty', 'no_kartu_ob' => 'No Kartu OB', 'lokasi' => 'Lokasi', 'palka_supir_id' => 'Pilih Supir', 'palka_plat' => 'Plat Kendaraan', 'palka_gudang_id' => 'Dari Gudang', 'palka_kapal_id' => 'Pilih Kapal', 'palka_ke_area' => 'Ke Area', 'keterangan' => 'Keterangan'] as $key => $label)
+            <label @class(['block text-sm font-medium text-gray-700', 'md:col-span-2' => in_array($key, ['keterangan'])])><span @if($key === 'palka_kapal_id') data-ship-label @endif>{{ $label }}</span> @if(!in_array($key, ['no_kartu_ob', 'palka_plat', 'palka_gudang_id', 'palka_qty']))<span class="text-red-500">*</span>@endif
                 @if(in_array($key, ['jenis_barang_palka', 'lokasi', 'palka_supir_id', 'palka_kapal_id', 'palka_gudang_id']))
                     <select data-field="{{ $key }}" @required($key !== 'palka_gudang_id') class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2">
                         <option value="">{{ $label }}</option>
                         @if($key === 'jenis_barang_palka')
-                            <option value="PALKA">PALKA</option><option value="GENERAL">GENERAL</option>
+                            <option value="PALKA">PALKA</option><option value="GENERAL">Cargo General</option>
                         @elseif($key === 'lokasi')
                             <option value="jakarta">Jakarta</option><option value="batam">Batam</option>
                         @elseif($key === 'palka_supir_id')
@@ -39,6 +39,8 @@
                             @foreach($palkaShips ?? [] as $ship)<option value="{{ $ship->id }}">{{ $ship->nama_kapal }}</option>@endforeach
                         @endif
                     </select>
+                @elseif($key === 'palka_ke_area')
+                    <input data-field="palka_ke_area" type="text" maxlength="255" placeholder="Masukkan area tujuan" disabled class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2">
                 @elseif($key === 'palka_qty')
                     <input data-field="{{ $key }}" type="number" min="0.001" max="999999999.999" step="0.001" placeholder="Masukkan jumlah barang" class="mt-2 w-full border border-gray-300 rounded-md px-3 py-2">
                 @elseif($key === 'keterangan')
@@ -52,6 +54,23 @@
 </template>
 @push('scripts')
 <script>
+window.updatePalkaRoute = function (goods, warehouse, ship, area, active) {
+    const general = goods.value === 'GENERAL';
+    const warehouseField = warehouse.parentElement;
+    const shipField = ship.parentElement;
+    if (!ship.palkaHome) {
+        ship.palkaHome = document.createComment('palka-ship-home');
+        shipField.before(ship.palkaHome);
+    }
+    if (general) warehouseField.before(shipField);
+    else ship.palkaHome.after(shipField);
+    warehouseField.classList.toggle('hidden', general);
+    warehouse.disabled = !active || general;
+    shipField.querySelector('[data-ship-label]').textContent = general ? 'Dari Kapal' : 'Pilih Kapal';
+    area.parentElement.classList.toggle('hidden', !general);
+    area.disabled = !active || !general;
+    area.required = active && general;
+};
 window.initializePalkaSearchSelects = function (root = document) {
     const $ = window.jQuery;
     if (!$?.fn.select2) return;
@@ -91,6 +110,15 @@ document.addEventListener('DOMContentLoaded', function () {
     function toggle() {
         section.classList.toggle('hidden', !active());
         rows.querySelectorAll('input, select, textarea').forEach(input => input.disabled = !active());
+        Array.from(rows.children).forEach(updateRoute);
+    }
+    function updateRoute(row) {
+        window.updatePalkaRoute(
+            row.querySelector('[data-field="jenis_barang_palka"]'),
+            row.querySelector('[data-field="palka_gudang_id"]'),
+            row.querySelector('[data-field="palka_kapal_id"]'),
+            row.querySelector('[data-field="palka_ke_area"]'), active()
+        );
     }
     function focusRow(row) {
         row.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -118,6 +146,7 @@ document.addEventListener('DOMContentLoaded', function () {
             if (key === 'jenis_barang_palka' && data[key] === 'PIPA') data[key] = 'PALKA';
             input.value = data[key] ?? (key === 'tanggal' ? document.querySelector('[name="tanggal"]').value : '');
         });
+        row.querySelector('[data-field="jenis_barang_palka"]').addEventListener('change', () => updateRoute(row));
         const driver = row.querySelector('[data-field="palka_supir_id"]');
         const plate = row.querySelector('[data-field="palka_plat"]');
         const updatePlate = () => plate.value = driver.selectedOptions[0]?.dataset.plat || '';
