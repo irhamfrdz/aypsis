@@ -6,13 +6,10 @@ use App\Models\Karyawan;
 
 class AttendanceNik
 {
-    /** Convert the A-prefixed employee NIK back to its fingerprint machine PIN. */
+    /** Export only the numeric portion of the NIK as the fingerprint machine PIN. */
     public static function machinePin(string $nik): string
     {
-        $pin = trim($nik);
-        if (preg_match(Karyawan::NIK_PATTERN, strtoupper($pin))) {
-            $pin = substr($pin, 1);
-        }
+        $pin = preg_replace('/[^0-9]/', '', $nik);
 
         return ltrim($pin, '0') ?: '0';
     }

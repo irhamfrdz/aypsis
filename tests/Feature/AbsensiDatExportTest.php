@@ -78,4 +78,17 @@ class AbsensiDatExportTest extends TestCase
         }
     }
 
+    public function test_download_excludes_all_letters_from_the_exported_nik(): void
+    {
+        foreach (['A1593', 'AB01593', '15B93c'] as $nik) {
+            DB::table('absensis')->delete();
+            DB::table('absensis')->insert([
+                'nik' => $nik, 'waktu' => '2026-12-18 08:00:00', 'tipe' => 'Masuk',
+            ]);
+            $content = $this->download()->getContent();
+            $this->assertSame("     1593\t2026-12-18 08:00:00\t1\t0\t15\t0\r\n", $content);
+            $this->assertSame($nik, DB::table('absensis')->value('nik'));
+        }
+    }
+
 }
