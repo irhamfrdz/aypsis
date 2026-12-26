@@ -71,6 +71,33 @@ class AbsensiRecapNonEmployeeTest extends TestCase
         return (new AbsensiController)->rekap($request)->getData();
     }
 
+    public function test_late_filter_paginates_only_matching_employees_and_renders_second_page(): void
+    {
+        for ($id = 4; $id <= 20; $id++) {
+            DB::table('karyawans')->insert([
+                'id' => $id, 'nik' => 'L'.$id, 'nama_lengkap' => sprintf('Late %02d', $id),
+                'status' => 'active', 'penempatan' => 'KANTOR JAKARTA',
+            ]);
+            DB::table('absensis')->insert([
+                'karyawan_id' => $id, 'nik' => 'L'.$id, 'tipe' => 'Masuk', 'waktu' => '2026-12-18 10:00:00',
+            ]);
+        }
+        $first = $this->recap(['kehadiran' => 'terlambat']);
+        $this->assertInstanceOf(\Illuminate\Pagination\LengthAwarePaginator::class, $first['karyawans']);
+        $this->assertSame(17, $first['karyawans']->total());
+        $this->assertCount(15, $first['karyawans']);
+        $second = $this->recap(['kehadiran' => 'terlambat', 'page' => 2]);
+        $this->assertSame(16, $second['karyawans']->firstItem());
+        $this->assertCount(2, $second['karyawans']);
+        view()->share('errors', new \Illuminate\Support\ViewErrorBag);
+        $this->assertStringContainsString('Late 20', view('absensi.rekap', $second)->render());
+
+        DB::table('absensis')->where('nik', 'like', 'L%')->update(['waktu' => '2026-12-18 08:00:00']);
+        $empty = $this->recap(['kehadiran' => 'terlambat']);
+        $this->assertSame(0, $empty['karyawans']->total());
+        $this->assertNotEmpty(view('absensi.rekap', $empty)->render());
+    }
+
     public function test_sunday_scans_do_not_count_as_present_in_recap_or_summary_export(): void
     {
         $this->travelTo(\Carbon\Carbon::parse('2026-12-22 12:00:00'));

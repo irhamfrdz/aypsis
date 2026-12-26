@@ -1054,9 +1054,11 @@ class AbsensiController extends Controller
             $karyawansQuery->whereIn('id', $request->input('selected_karyawan'));
         }
         $showAll = $exportSummary || $request->query('per_page') === 'all';
-        $perPage = $showAll ? max(1, (clone $karyawansQuery)->count()) : 15;
+        // Lateness is calculated below; evaluate all candidates before paginating matches.
+        $filterLate = $request->input('kehadiran') === 'terlambat';
+        $perPage = ($showAll || $filterLate) ? max(1, (clone $karyawansQuery)->count()) : 15;
         $karyawans = $karyawansQuery->orderBy('nama_lengkap')
-            ->paginate($perPage, ['*'], 'page', $showAll ? 1 : null)
+            ->paginate($perPage, ['*'], 'page', ($showAll || $filterLate) ? 1 : null)
             ->withQueryString();
         $allKaryawans = Karyawan::where('status', 'active')->orderBy('nama_lengkap')->get();
 
@@ -1523,10 +1525,19 @@ class AbsensiController extends Controller
             ];
         }
 
-        if ($request->input('kehadiran') === 'terlambat') {
-            $karyawans = $karyawans
+        if ($filterLate) {
+            $matches = $karyawans->getCollection()
                 ->filter(fn ($karyawan) => ($rekapData[$karyawan->id]['terlambat_kali'] ?? 0) > 0)
                 ->values();
+            $page = $showAll ? 1 : \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
+            $pageSize = $showAll ? max(1, $matches->count()) : 15;
+            $karyawans = new \Illuminate\Pagination\LengthAwarePaginator(
+                $matches->forPage($page, $pageSize)->values(),
+                $matches->count(),
+                $pageSize,
+                $page,
+                ['path' => $request->url(), 'query' => $request->query()]
+            );
             $rekapData = array_intersect_key($rekapData, array_flip($karyawans->pluck('id')->all()));
         }
 
