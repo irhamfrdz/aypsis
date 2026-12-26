@@ -1957,17 +1957,24 @@ class AbsensiController extends Controller
      */
     public function storeHariLibur(\Illuminate\Http\Request $request)
     {
-        $request->validate([
-            'tanggal' => 'required|date|unique:hari_liburs,tanggal',
+        $validated = $request->validate([
+            'tanggal' => 'required_without:tanggals|date_format:Y-m-d|unique:hari_liburs,tanggal',
+            'tanggals' => 'required_without:tanggal|array|min:1|max:366',
+            'tanggals.*' => 'required|date_format:Y-m-d|distinct',
             'keterangan' => 'required|string|max:255',
         ]);
 
-        \App\Models\HariLibur::create([
-            'tanggal' => $request->tanggal,
-            'keterangan' => $request->keterangan,
-        ]);
+        $dates = $validated['tanggals'] ?? [$validated['tanggal']];
+        \Illuminate\Support\Facades\DB::transaction(function () use ($dates, $validated) {
+            foreach ($dates as $date) {
+                \App\Models\HariLibur::updateOrCreate(
+                    ['tanggal' => $date],
+                    ['keterangan' => $validated['keterangan']]
+                );
+            }
+        });
 
-        return redirect()->back()->with('success', 'Hari libur berhasil ditambahkan.');
+        return redirect()->back()->with('success', count($dates).' tanggal hari libur berhasil disimpan.');
     }
 
     /**
