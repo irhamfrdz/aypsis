@@ -228,7 +228,8 @@ class PerbaikanKontainerController extends Controller
             $bulan = now()->format('m');
             $tahun = now()->format('y');
             $prefix = "{$kode}-{$bulan}-{$tahun}-";
-            $lastPranota = PranotaPerbaikanKontainer::where('nomor_pranota', 'like', $prefix.'%')
+            $lastPranota = PranotaPerbaikanKontainer::withTrashed()
+                ->where('nomor_pranota', 'like', $prefix.'%')
                 ->orderBy('nomor_pranota', 'desc')
                 ->first();
 
