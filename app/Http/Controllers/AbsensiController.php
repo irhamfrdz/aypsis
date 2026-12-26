@@ -1751,6 +1751,12 @@ class AbsensiController extends Controller
 
     public function exportDat(Request $request)
     {
+        $request->validate([
+            'search' => 'nullable|string|max:255',
+            'mesin_id' => 'nullable|array',
+            'mesin_id.*' => 'integer',
+        ]);
+
         $defaultStart = Carbon::now()->startOfMonth()->toDateString();
         $defaultEnd = Carbon::now()->endOfMonth()->toDateString();
 
@@ -1762,12 +1768,29 @@ class AbsensiController extends Controller
         $query->workDates($startDateObj, $endDateObj);
 
         if ($request->filled('search')) {
-            $search = $request->search;
-            $query->where(function ($q) use ($search) {
+            $search = trim($request->search);
+            // Include logs stored before the employee NIK gained its A prefix.
+            $employeeNiks = Karyawan::where(function ($q) use ($search) {
+                $q->where('nama_lengkap', 'like', "%{$search}%")
+                    ->orWhere('nama_panggilan', 'like', "%{$search}%")
+                    ->orWhereIn('nik', Karyawan::nikAliases($search));
+            })->pluck('nik');
+            $aliases = collect(Karyawan::nikAliases($search))
+                ->merge($employeeNiks->flatMap(fn ($nik) => Karyawan::nikAliases($nik)))
+                ->unique()->values()->all();
+            $query->where(function ($q) use ($search, $aliases) {
                 $q->where('nik', 'like', "%{$search}%")
+                    ->orWhereIn('nik', $aliases)
                     ->orWhereHas('karyawan', function ($kQ) use ($search) {
                         $kQ->where('nama_lengkap', 'like', "%{$search}%")
                             ->orWhere('nama_panggilan', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('karyawanByNik', function ($kQ) use ($search) {
+                        $kQ->where('nama_lengkap', 'like', "%{$search}%")
+                            ->orWhere('nama_panggilan', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('karyawanTidakTetapByNik', function ($kQ) use ($search) {
+                        $kQ->where('nama_lengkap', 'like', "%{$search}%");
                     });
             });
         }
@@ -1786,6 +1809,12 @@ class AbsensiController extends Controller
             });
         }
 
+        foreach (['departemen', 'cabang'] as $field) {
+            if ($request->filled($field)) {
+                $query->whereHas('karyawan', fn ($q) => $q->where($field, $request->input($field)));
+            }
+        }
+
         if ($request->filled('mesin_id')) {
             $query->whereIn('mesin_id', (array) $request->mesin_id);
         }
@@ -1794,8 +1823,8 @@ class AbsensiController extends Controller
 
         $content = '';
         foreach ($absensis as $absensi) {
-            $pin = $absensi->nik ?: ($absensi->karyawan_id ?: '0');
-            $pin = ltrim($pin, '0') ?: '0';
+            $pin = $absensi->nik ?: ($absensi->karyawan?->nik ?: '0');
+            $pin = \App\Helpers\AttendanceNik::machinePin((string) $pin);
             $paddedPin = str_pad($pin, 9, ' ', STR_PAD_LEFT);
             $waktu = Carbon::parse($absensi->waktu)->format('Y-m-d H:i:s');
 

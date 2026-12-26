@@ -496,6 +496,9 @@
         <!-- Modal panel -->
         <div class="inline-block overflow-hidden text-left align-bottom transition-all transform bg-white rounded-lg shadow-xl sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
             <form action="{{ route('absensi.export_dat') }}" method="GET" onsubmit="setTimeout(() => document.getElementById('exportDatModal').classList.add('hidden'), 500);">
+                @foreach(['pekerjaan', 'departemen', 'divisi', 'cabang'] as $filter)
+                    <input type="hidden" name="{{ $filter }}" value="{{ request($filter) }}">
+                @endforeach
                 <div class="px-4 pt-5 pb-4 bg-white sm:p-6 sm:pb-4">
                     <div class="sm:flex sm:items-start">
                         <div class="flex items-center justify-center flex-shrink-0 w-12 h-12 mx-auto bg-blue-100 rounded-full sm:mx-0 sm:h-10 sm:w-10">
@@ -509,12 +512,17 @@
                             </h3>
                             <div class="mt-4 space-y-4">
                                 <div>
+                                    <label for="export_dat_search" class="block text-sm font-medium text-gray-700">Nama Karyawan / NIK (Opsional)</label>
+                                    <input id="export_dat_search" type="text" name="search" value="{{ request('search') }}" placeholder="Kosongkan untuk semua karyawan" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm">
+                                    <p class="mt-1 text-xs text-gray-500">Filter pekerjaan, departemen, dan cabang mengikuti halaman Data Absensi.</p>
+                                </div>
+                                <div>
                                     <label class="block text-sm font-medium text-gray-700">Dari Tanggal</label>
-                                    <input type="date" name="start_date" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" value="{{ request('start_date', \Carbon\Carbon::now()->startOfMonth()->toDateString()) }}" required>
+                                    <input type="date" name="start_date" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" value="{{ $startDate }}" required>
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700">Hingga Tanggal</label>
-                                    <input type="date" name="end_date" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" value="{{ request('end_date', \Carbon\Carbon::now()->endOfMonth()->toDateString()) }}" required>
+                                    <input type="date" name="end_date" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm" value="{{ $endDate }}" required>
                                 </div>
                                 <div>
                                     <label class="block text-sm font-medium text-gray-700">Sumber Mesin (Opsional)</label>
