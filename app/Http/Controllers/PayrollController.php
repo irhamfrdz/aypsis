@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\UangMakanHelper;
+use App\Models\HariLibur;
 use Illuminate\Http\Request;
 
 class PayrollController extends Controller
@@ -28,6 +29,9 @@ class PayrollController extends Controller
         $isGenerated = $request->has('generate');
 
         if ($isGenerated) {
+            $hariLiburDates = HariLibur::whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()])
+                ->pluck('tanggal')->mapWithKeys(fn ($tanggal) => [\Carbon\Carbon::parse($tanggal)->toDateString() => true])->all();
+
             $allKaryawans = collect();
 
             if ($tipeKaryawan === 'all' || $tipeKaryawan === 'Karyawan') {
@@ -106,12 +110,14 @@ class PayrollController extends Controller
                 }
 
                 // Match the attendance page: each workday runs from 06:00 until 06:00 the next day.
-                $uniqueDaysDates = $k->absensi->filter(function ($abs) use ($isSatpam) {
+                $uniqueDaysDates = $k->absensi->filter(function ($abs) use ($isSatpam, $hariLiburDates) {
                     if ($isSatpam) {
                         return true;
                     }
 
-                    return ! \Carbon\Carbon::parse($abs->waktu)->subHours(6)->isSunday();
+                    $workDate = \Carbon\Carbon::parse($abs->waktu)->subHours(6);
+
+                    return ! $workDate->isSunday() && ! isset($hariLiburDates[$workDate->toDateString()]);
                 })->map(function ($abs) {
                     return \Carbon\Carbon::parse($abs->waktu)->subHours(6)->format('Y-m-d');
                 })->unique()->values();
@@ -278,6 +284,9 @@ class PayrollController extends Controller
         }
 
         $submittedPayrolls = $request->input('payrolls', []);
+        $hariLiburDates = HariLibur::whereBetween('tanggal', [$startDate->toDateString(), $endDate->toDateString()])
+            ->pluck('tanggal')->mapWithKeys(fn ($tanggal) => [\Carbon\Carbon::parse($tanggal)->toDateString() => true])->all();
+
         $count = 0;
         foreach ($allKaryawans as $k) {
             $isNominalTetap = UangMakanHelper::isNominalTetap($k);
@@ -296,12 +305,14 @@ class PayrollController extends Controller
                 }
             }
 
-            $uniqueDaysDates = $k->absensi->filter(function ($abs) use ($isSatpam) {
+            $uniqueDaysDates = $k->absensi->filter(function ($abs) use ($isSatpam, $hariLiburDates) {
                 if ($isSatpam) {
                     return true;
                 }
 
-                return ! \Carbon\Carbon::parse($abs->waktu)->subHours(6)->isSunday();
+                $workDate = \Carbon\Carbon::parse($abs->waktu)->subHours(6);
+
+                return ! $workDate->isSunday() && ! isset($hariLiburDates[$workDate->toDateString()]);
             })->map(function ($abs) {
                 return \Carbon\Carbon::parse($abs->waktu)->subHours(6)->format('Y-m-d');
             })->unique()->values();

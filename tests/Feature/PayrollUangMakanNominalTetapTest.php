@@ -21,6 +21,11 @@ class PayrollUangMakanNominalTetapTest extends TestCase
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
 
+        Schema::create('hari_liburs', function (Blueprint $table) {
+            $table->id();
+            $table->date('tanggal');
+        });
+
         Schema::create('karyawans', function (Blueprint $table) {
             $table->id();
             $table->string('nama_lengkap');
@@ -101,6 +106,31 @@ class PayrollUangMakanNominalTetapTest extends TestCase
     private function parameters(): array
     {
         return ['start_date' => '2026-10-12', 'end_date' => '2026-10-18', 'tipe_karyawan' => 'Karyawan'];
+    }
+
+    public function test_registered_holiday_is_excluded_from_preview_and_payment_except_for_satpam(): void
+    {
+        DB::table('hari_liburs')->insert(['tanggal' => '2026-10-13']);
+        // Before 06:00 still belongs to the holiday work date.
+        DB::table('absensis')->insert([
+            'karyawan_id' => 2, 'waktu' => '2026-10-14 05:30:00', 'tipe' => 'Pulang',
+        ]);
+        $this->seedJakartaSatpam();
+        $controller = new PayrollController;
+        $view = $controller->uangMakan(Request::create('/', 'GET', $this->parameters() + ['generate' => 1]));
+        $rows = collect($view->getData()['payrolls'])->keyBy(fn ($row) => $row['karyawan']->id);
+        $this->assertSame(['2026-10-12'], $rows[2]['dates_kehadiran']);
+        $this->assertEquals(50000, $rows[2]['total_payout']);
+        $this->assertSame(3, $rows[4]['total_kehadiran']);
+        $this->assertEquals(75000, $rows[4]['total_payout']);
+
+        Excel::shouldReceive('download')->once()->andReturn(response('export'));
+        $controller->storeUangMakan(Request::create('/', 'POST', $this->parameters()));
+        $stored = PayrollUangMakan::all()->keyBy('karyawan_id');
+        $this->assertEquals(1, $stored[2]->total_kehadiran);
+        $this->assertEquals(50000, $stored[2]->total_payout);
+        $this->assertEquals(3, $stored[4]->total_kehadiran);
+        $this->assertEquals(75000, $stored[4]->total_payout);
     }
 
     public function test_payroll_uses_the_same_six_am_workday_as_attendance(): void
