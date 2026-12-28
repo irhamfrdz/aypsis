@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Karyawan;
-use App\Models\MasterKapal;
 use App\Models\PremiAbk;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -22,9 +21,8 @@ class RekapPremiAbkController extends Controller
     {
         $abks = Karyawan::where(fn ($query) => $query->where('divisi', 'ABK')->orWhere('pekerjaan', 'ABK'))
             ->whereNull('tanggal_berhenti')->orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap', 'pekerjaan']);
-        $kapals = MasterKapal::aktif()->orderBy('nama_kapal')->get(['id', 'nama_kapal']);
 
-        return view('rekap-premi-abk.create', compact('abks', 'kapals'));
+        return view('rekap-premi-abk.create', compact('abks'));
     }
 
     public function store(Request $request)
@@ -36,18 +34,17 @@ class RekapPremiAbkController extends Controller
             'jumlah' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999999.99'],
             'tanggal' => ['required', 'date_format:Y-m-d'],
             'no_kbj' => ['required', 'string', 'max:100'],
-            'kapal_id' => ['required', Rule::exists('master_kapals', 'id')->where('status', 'aktif')->whereNull('deleted_at')],
+            'nama_kapal' => ['required', 'string', 'max:255', 'regex:/\S/u'],
             'keterangan' => ['nullable', 'string', 'max:2000'],
         ], [], [
-            'karyawan_id' => 'ABK', 'kapal_id' => 'kapal', 'no_kbj' => 'nomor KBJ', 'jumlah' => 'jumlah premi',
+            'karyawan_id' => 'ABK', 'nama_kapal' => 'nama kapal', 'no_kbj' => 'nomor KBJ', 'jumlah' => 'jumlah premi',
         ]);
 
         $abk = Karyawan::findOrFail($data['karyawan_id']);
-        $kapal = MasterKapal::findOrFail($data['kapal_id']);
         $data['nik'] = $abk->nik;
         $data['nama_abk'] = $abk->nama_lengkap;
         $data['bagian'] = $abk->pekerjaan ?? '';
-        $data['nama_kapal'] = $kapal->nama_kapal;
+        $data['nama_kapal'] = trim($data['nama_kapal']);
         $data['masa'] = Carbon::parse($data['tanggal'])->format('n');
         PremiAbk::create($data);
 

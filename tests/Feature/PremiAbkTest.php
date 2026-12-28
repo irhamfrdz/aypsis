@@ -39,6 +39,7 @@ class PremiAbkTest extends TestCase
         });
         $migration = require database_path('migrations/2026_12_24_000002_create_premi_abks_table.php');
         $migration->up();
+        (require database_path('migrations/2026_12_28_000004_allow_manual_ship_name_on_premi_abks.php'))->up();
         DB::table('karyawans')->insert([
             ['id' => 1, 'nik' => 'A0133', 'nama_lengkap' => 'ABK Aktif', 'divisi' => 'ABK', 'tanggal_berhenti' => null],
             ['id' => 2, 'nik' => 'A0134', 'nama_lengkap' => 'Admin', 'divisi' => 'ADMIN', 'tanggal_berhenti' => null],
@@ -56,26 +57,27 @@ class PremiAbkTest extends TestCase
     {
         return [
             'karyawan_id' => 1, 'bagian' => 'Mesin', 'jumlah' => '125000.50',
-            'tanggal' => '2026-12-24', 'no_kbj' => 'KBJ-001', 'kapal_id' => 1,
+            'tanggal' => '2026-12-24', 'no_kbj' => 'KBJ-001', 'nama_kapal' => '  Kapal Manual Baru  ',
             'keterangan' => 'Premi pelayaran', 'masa' => 'MASA PALSU',
-            'nik' => 'PALSU', 'nama_abk' => 'PALSU', 'nama_kapal' => 'PALSU',
+            'nik' => 'PALSU', 'nama_abk' => 'PALSU',
         ];
     }
 
-    public function test_form_and_store_use_valid_master_data_and_display_saved_premi(): void
+    public function test_form_and_store_use_manual_ship_name_and_valid_abk_data(): void
     {
         $controller = app(RekapPremiAbkController::class);
         $form = $controller->create()->getData();
         $this->assertSame([1], $form['abks']->pluck('id')->all());
         $this->assertSame('MASINIS', $form['abks']->first()->pekerjaan);
-        $this->assertSame([1], $form['kapals']->pluck('id')->all());
+        $this->assertArrayNotHasKey('kapals', $form);
         $response = $controller->store(Request::create('/', 'POST', $this->payload()));
         $this->assertSame(route('rekap-premi-abk.index'), $response->getTargetUrl());
         $premi = PremiAbk::firstOrFail();
         $this->assertSame('A0133', $premi->nik);
         $this->assertSame('ABK Aktif', $premi->nama_abk);
         $this->assertSame('MASINIS', $premi->bagian);
-        $this->assertSame('Kapal Aktif', $premi->nama_kapal);
+        $this->assertSame('Kapal Manual Baru', $premi->nama_kapal);
+        $this->assertNull($premi->kapal_id);
         $this->assertSame('125000.50', $premi->jumlah);
         $this->assertSame('2026-12-24', $premi->tanggal->format('Y-m-d'));
         $this->assertSame('12', $premi->masa);
@@ -94,9 +96,19 @@ class PremiAbkTest extends TestCase
         }
     }
 
+    public function test_manual_ship_does_not_require_master_kapal_and_ignores_submitted_id(): void
+    {
+        DB::table('master_kapals')->delete();
+        $payload = array_replace($this->payload(), ['kapal_id' => 999]);
+        app(RekapPremiAbkController::class)->store(Request::create('/', 'POST', $payload));
+        $premi = PremiAbk::firstOrFail();
+        $this->assertNull($premi->kapal_id);
+        $this->assertSame('Kapal Manual Baru', $premi->nama_kapal);
+    }
+
     public function test_invalid_inputs_do_not_create_premi(): void
     {
-        foreach ([['karyawan_id' => 2], ['karyawan_id' => 3], ['kapal_id' => 2], ['kapal_id' => 3], ['jumlah' => '-1'], ['jumlah' => '0'], ['jumlah' => '12.345'], ['tanggal' => 'invalid'], ['no_kbj' => '']] as $invalid) {
+        foreach ([['karyawan_id' => 2], ['karyawan_id' => 3], ['nama_kapal' => ''], ['nama_kapal' => '   '], ['nama_kapal' => str_repeat('A', 256)], ['jumlah' => '-1'], ['jumlah' => '0'], ['jumlah' => '12.345'], ['tanggal' => 'invalid'], ['no_kbj' => '']] as $invalid) {
             try {
                 app(RekapPremiAbkController::class)->store(Request::create('/', 'POST', array_replace($this->payload(), $invalid)));
                 $this->fail('Invalid input should be rejected.');
