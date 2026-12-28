@@ -119,6 +119,79 @@ class PremiAbkTest extends TestCase
         $this->assertSame(0, PremiAbk::count());
     }
 
+    public function test_multiple_premis_save_independent_details_and_ignore_spoofed_identity(): void
+    {
+        $second = array_replace($this->payload(), [
+            'jumlah' => '50000', 'tanggal' => '2027-01-05', 'nama_kapal' => 'Kapal Kedua',
+            'no_kbj' => 'KBJ-002', 'kapal_id' => 999,
+        ]);
+        $request = Request::create('/', 'POST', ['premis' => [0 => $this->payload(), 2 => $second]]);
+        $response = app(RekapPremiAbkController::class)->store($request);
+        $this->assertSame(route('rekap-premi-abk.index'), $response->getTargetUrl());
+        $premis = PremiAbk::orderBy('id')->get();
+        $this->assertCount(2, $premis);
+        $this->assertSame(['125000.50', '50000.00'], $premis->pluck('jumlah')->all());
+        $this->assertSame(['12', '1'], $premis->pluck('masa')->all());
+        $this->assertSame(['Kapal Manual Baru', 'Kapal Kedua'], $premis->pluck('nama_kapal')->all());
+        $this->assertSame(['KBJ-001', 'KBJ-002'], $premis->pluck('no_kbj')->all());
+        $this->assertSame(['A0133', 'A0133'], $premis->pluck('nik')->all());
+        $this->assertSame([null, null], $premis->pluck('kapal_id')->all());
+    }
+
+    public function test_invalid_batch_row_prevents_all_inserts(): void
+    {
+        $payload = ['premis' => [$this->payload(), array_replace($this->payload(), ['karyawan_id' => 2, 'jumlah' => '-1'])]];
+        try {
+            app(RekapPremiAbkController::class)->store(Request::create('/', 'POST', $payload));
+            $this->fail('Invalid batch should be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('premis.1.karyawan_id', $exception->errors());
+            $this->assertArrayHasKey('premis.1.jumlah', $exception->errors());
+        }
+        $this->assertSame(0, PremiAbk::count());
+    }
+
+    public function test_empty_malformed_and_oversized_batches_are_rejected(): void
+    {
+        foreach ([[], 'invalid', null, [null], array_fill(0, 51, $this->payload())] as $rows) {
+            try {
+                app(RekapPremiAbkController::class)->store(Request::create('/', 'POST', ['premis' => $rows]));
+                $this->fail('Invalid batch should be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertNotEmpty($exception->errors());
+            }
+        }
+        $this->assertSame(0, PremiAbk::count());
+    }
+
+    public function test_database_failure_rolls_back_the_whole_batch(): void
+    {
+        DB::unprepared("CREATE TRIGGER reject_test_premi BEFORE INSERT ON premi_abks WHEN NEW.no_kbj = 'FAIL' BEGIN SELECT RAISE(ABORT, 'Simulated database failure'); END");
+        $rows = [$this->payload(), array_replace($this->payload(), ['no_kbj' => 'FAIL'])];
+        try {
+            app(RekapPremiAbkController::class)->store(Request::create('/', 'POST', ['premis' => $rows]));
+            $this->fail('Database failure should be propagated.');
+        } catch (\Illuminate\Database\QueryException $exception) {
+            $this->assertStringContainsString('Simulated database failure', $exception->getMessage());
+        }
+        $this->assertSame(0, PremiAbk::count());
+    }
+
+    public function test_card_restores_row_values_and_field_errors(): void
+    {
+        $errors = new \Illuminate\Support\ViewErrorBag;
+        $errors->put('default', new \Illuminate\Support\MessageBag(['premis.2.jumlah' => 'Jumlah tidak valid.']));
+        $html = view('rekap-premi-abk.partials.premi-fields', [
+            'index' => 2, 'premi' => $this->payload(),
+            'abks' => app(RekapPremiAbkController::class)->create()->getData()['abks'],
+            'errors' => $errors,
+        ])->render();
+        $this->assertStringContainsString('name="premis[2][jumlah]"', $html);
+        $this->assertStringContainsString('value="125000.50"', $html);
+        $this->assertStringContainsString('Jumlah tidak valid.', $html);
+        $this->assertStringContainsString('selected', $html);
+    }
+
     public function test_masa_is_month_number_without_year_or_leading_zero(): void
     {
         $payload = $this->payload();

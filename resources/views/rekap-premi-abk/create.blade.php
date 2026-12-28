@@ -5,16 +5,16 @@
 
 @push('styles')
 <style>
-    #karyawan_id + .select2-container .select2-selection--single {
+    .premi-card select[data-field="karyawan_id"] + .select2-container .select2-selection--single {
         height: 42px;
         border-color: #cbd5e1;
         border-radius: 0.5rem;
     }
-    #karyawan_id + .select2-container .select2-selection__rendered {
+    .premi-card select[data-field="karyawan_id"] + .select2-container .select2-selection__rendered {
         line-height: 40px;
         font-size: 0.875rem;
     }
-    #karyawan_id + .select2-container .select2-selection__arrow { height: 40px; }
+    .premi-card select[data-field="karyawan_id"] + .select2-container .select2-selection__arrow { height: 40px; }
 </style>
 @endpush
 
@@ -22,109 +22,121 @@
 <div class="mx-auto max-w-5xl px-4 py-8">
     <a href="{{ route('rekap-premi-abk.index') }}" class="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-700"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali ke rekap premi</a>
     <h1 class="text-2xl font-bold text-slate-900">Tambah Data Premi ABK</h1>
-    <p class="mt-1 mb-6 text-sm text-slate-600">Catat penerima, nilai premi, dan dokumen pelayaran. Kolom bertanda * wajib diisi.</p>
+    <p class="mt-1 mb-6 text-sm text-slate-600">Isi satu atau beberapa premi sekaligus. Gunakan Tambah Baris Premi untuk menambahkan catatan berikutnya. Kolom bertanda * wajib diisi.</p>
     @if($errors->any())
         <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">
             <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
-    <form method="POST" action="{{ route('rekap-premi-abk.store') }}" class="rounded-xl border border-slate-200 bg-white shadow-sm">
+    <form method="POST" action="{{ route('rekap-premi-abk.store') }}" id="premi-form">
         @csrf
-        <section class="border-b border-slate-200 p-6 sm:p-8" aria-labelledby="penerima-title">
-        <h2 id="penerima-title" class="text-base font-bold text-slate-900">1. Penerima premi</h2>
-        <p class="mt-1 mb-5 text-sm text-slate-500">Pilih ABK untuk mengisi NIK dan bagian secara otomatis.</p>
-        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div>
-                <label for="karyawan_id" class="mb-1 block text-sm font-medium text-slate-700">Nama ABK *</label>
-                <select id="karyawan_id" name="karyawan_id" required class="w-full rounded-lg border-slate-300 text-sm">
-                    <option value="">-- Pilih ABK --</option>
-                    @foreach($abks as $abk)
-                        <option value="{{ $abk->id }}" data-nik="{{ $abk->nik }}" data-pekerjaan="{{ $abk->pekerjaan }}" @selected(old('karyawan_id') == $abk->id)>{{ $abk->nik }} - {{ $abk->nama_lengkap }}</option>
-                    @endforeach
-                </select>
-                @if($abks->isEmpty())<p class="mt-1 text-sm text-amber-700">Belum ada karyawan ABK aktif. Lengkapi data karyawan terlebih dahulu.</p>@endif
-            </div>
-            <div>
-                <label for="nik" class="mb-1 block text-sm font-medium text-slate-700">NIK</label>
-                <input id="nik" type="text" readonly class="w-full rounded-lg border-slate-300 bg-slate-50 text-sm" placeholder="Otomatis mengikuti ABK">
-            </div>
-            <div>
-                <label for="bagian" class="mb-1 block text-sm font-medium text-slate-700">Bagian</label>
-                <input id="bagian" type="text" readonly class="w-full rounded-lg border-slate-300 bg-slate-50 text-sm" placeholder="Otomatis mengikuti pekerjaan ABK">
-            </div>
+        @php($premiRows = old('premis', [[]]))
+        @php($premiRows = is_array($premiRows) && count($premiRows) ? $premiRows : [[]])
+        <div id="premi-list" class="space-y-6">
+            @foreach($premiRows as $index => $premi)
+                @include('rekap-premi-abk.partials.premi-fields', ['index' => $index, 'premi' => is_array($premi) ? $premi : []])
+            @endforeach
         </div>
-        </section>
-        <section class="p-6 sm:p-8" aria-labelledby="premi-title">
-        <h2 id="premi-title" class="text-base font-bold text-slate-900">2. Premi &amp; dokumen pelayaran</h2>
-        <p class="mt-1 mb-5 text-sm text-slate-500">Masukkan nominal dalam rupiah dan referensi dokumen premi.</p>
-        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div>
-                <label for="jumlah" class="mb-1 block text-sm font-medium text-slate-700">Jumlah premi (Rp) *</label>
-                <input id="jumlah" name="jumlah" type="number" min="0.01" max="9999999999999.99" step="0.01" value="{{ old('jumlah') }}" placeholder="Contoh: 125000.50" required class="w-full rounded-lg border-slate-300 text-sm">
-            </div>
-            <div>
-                <label for="tanggal" class="mb-1 block text-sm font-medium text-slate-700">Tanggal premi *</label>
-                <input id="tanggal" name="tanggal" type="date" value="{{ old('tanggal', now()->format('Y-m-d')) }}" required class="w-full rounded-lg border-slate-300 text-sm">
-            </div>
-            <div>
-                <label for="no_kbj" class="mb-1 block text-sm font-medium text-slate-700">Nomor KBJ *</label>
-                <input id="no_kbj" name="no_kbj" value="{{ old('no_kbj') }}" placeholder="Contoh: KBJ-001" required maxlength="100" class="w-full rounded-lg border-slate-300 text-sm">
-            </div>
-            <div>
-                <label for="nama_kapal" class="mb-1 block text-sm font-medium text-slate-700">Nama kapal <span class="text-red-600">*</span></label>
-                <input id="nama_kapal" name="nama_kapal" type="text" value="{{ old('nama_kapal') }}" required maxlength="255" placeholder="Contoh: KM. Alexindo Jaya" class="w-full rounded-lg border-slate-300 text-sm" aria-describedby="kapal-help">
-                <p id="kapal-help" class="mt-2 text-xs text-slate-500">Ketik nama kapal sesuai dokumen KBJ.</p>
-            </div>
-            <div>
-                <label for="masa" class="mb-1 block text-sm font-medium text-slate-700">Masa (bulan)</label>
-                <input id="masa" type="text" readonly placeholder="Otomatis dari tanggal premi" class="w-full rounded-lg border-slate-300 bg-slate-50 text-sm">
-            </div>
-            <div class="md:col-span-2">
-                <label for="keterangan" class="mb-1 block text-sm font-medium text-slate-700">Keterangan (opsional)</label>
-                <textarea id="keterangan" name="keterangan" rows="3" maxlength="2000" placeholder="Tambahkan catatan jika diperlukan" class="w-full rounded-lg border-slate-300 text-sm">{{ old('keterangan') }}</textarea>
-            </div>
+        <div class="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <button id="add-premi" type="button" class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"><i class="fas fa-plus" aria-hidden="true"></i>Tambah Baris Premi</button>
+            <p class="text-xs text-slate-500">Maksimal 50 premi dalam sekali simpan.</p>
         </div>
-        </section>
+        <div class="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-5" aria-live="polite">
+            <p class="text-sm text-blue-700"><span id="premi-count">1</span> premi akan disimpan</p>
+            <p class="mt-1 text-xl font-bold text-blue-900">Total: <span id="premi-total">Rp 0,00</span></p>
+        </div>
         <div class="flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-slate-200 bg-slate-50 px-6 py-4">
             <a href="{{ route('rekap-premi-abk.index') }}" class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200">Batal</a>
-            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700">Simpan Premi</button>
+            <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700" id="save-premis">Simpan Semua Premi</button>
         </div>
     </form>
+    <template id="premi-template">
+        @include('rekap-premi-abk.partials.premi-fields', ['index' => '__INDEX__', 'premi' => []])
+    </template>
 </div>
 @endsection
 
 @push('scripts')
 <script>
-    const abkSelect = document.getElementById('karyawan_id');
-    function updateAbk() {
-        document.getElementById('nik').value = abkSelect.selectedOptions[0]?.dataset.nik || '';
-        document.getElementById('bagian').value = abkSelect.selectedOptions[0]?.dataset.pekerjaan || '';
-    }
-    if (window.jQuery && jQuery.fn.select2) {
-        jQuery(abkSelect).select2({
-            width: '100%',
-            placeholder: '-- Pilih ABK --',
-            allowClear: true,
-            minimumResultsForSearch: 0,
-            language: {
-                noResults: () => 'ABK tidak ditemukan',
-                searching: () => 'Mencari ABK...',
-                search: () => 'Cari nama atau NIK ABK',
-            },
-        }).on('change', updateAbk);
-    } else {
-        abkSelect.addEventListener('change', updateAbk);
-    }
-    updateAbk();
+(() => {
+    const form = document.getElementById('premi-form');
+    const list = document.getElementById('premi-list');
+    const addButton = document.getElementById('add-premi');
+    let nextIndex = Math.max(-1, ...Array.from(list.children, card => Number(card.dataset.index) || 0)) + 1;
+    const cards = () => Array.from(list.querySelectorAll('.premi-card'));
+    const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' });
 
-    const tanggalInput = document.getElementById('tanggal');
-    function updateMasa() {
-        const parts = tanggalInput.value.split('-');
-        const bulan = Number(parts[1]);
-        document.getElementById('masa').value = tanggalInput.value && bulan >= 1 && bulan <= 12 ? bulan : '';
+    function updateSummary() {
+        const entries = cards();
+        let total = 0;
+        entries.forEach((card, position) => {
+            card.querySelector('.premi-number').textContent = position + 1;
+            const remove = card.querySelector('.remove-premi');
+            remove.disabled = entries.length === 1;
+            remove.setAttribute('aria-label', `Hapus premi ${position + 1}`);
+            // Sum in cents so ordinary rupiah decimals remain exact.
+            total += Math.round((Number(card.querySelector('[data-field="jumlah"]').value) || 0) * 100);
+        });
+        document.getElementById('premi-count').textContent = entries.length;
+        document.getElementById('premi-total').textContent = currency.format(total / 100);
+        addButton.disabled = entries.length >= 50;
     }
-    tanggalInput.addEventListener('input', updateMasa);
-    tanggalInput.addEventListener('change', updateMasa);
-    updateMasa();
+
+    function initCard(card) {
+        const abkSelect = card.querySelector('[data-field="karyawan_id"]');
+        function updateAbk() {
+            const selected = abkSelect.selectedOptions[0];
+            card.querySelector('[data-field="nik"]').value = selected?.dataset.nik || '';
+            card.querySelector('[data-field="bagian"]').value = selected?.dataset.pekerjaan || '';
+        }
+        if (window.jQuery && jQuery.fn.select2) {
+            jQuery(abkSelect).select2({
+                width: '100%', placeholder: '-- Pilih ABK --', allowClear: true,
+                minimumResultsForSearch: 0,
+                language: { noResults: () => 'ABK tidak ditemukan', searching: () => 'Mencari ABK...' },
+            }).on('change', updateAbk);
+        } else {
+            abkSelect.addEventListener('change', updateAbk);
+        }
+        updateAbk();
+        const dateInput = card.querySelector('[data-field="tanggal"]');
+        function updateMasa() {
+            card.querySelector('[data-field="masa"]').value = dateInput.value ? Number(dateInput.value.split('-')[1]) || '' : '';
+        }
+        dateInput.addEventListener('input', updateMasa);
+        dateInput.addEventListener('change', updateMasa);
+        updateMasa();
+        card.querySelector('[data-field="jumlah"]').addEventListener('input', updateSummary);
+        card.querySelector('.remove-premi').addEventListener('click', () => {
+            if (cards().length === 1) return;
+            if (window.jQuery && jQuery.fn.select2) jQuery(abkSelect).select2('destroy');
+            card.remove();
+            updateSummary();
+        });
+    }
+
+    cards().forEach(initCard);
+    updateSummary();
+    addButton.addEventListener('click', () => {
+        if (cards().length >= 50) return;
+        const html = document.getElementById('premi-template').innerHTML.replaceAll('__INDEX__', String(nextIndex++));
+        list.insertAdjacentHTML('beforeend', html);
+        const card = list.lastElementChild;
+        initCard(card);
+        updateSummary();
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        card.querySelector('[data-field="karyawan_id"]').focus({ preventScroll: true });
+    });
+    form.addEventListener('submit', () => {
+        const saveButton = document.getElementById('save-premis');
+        saveButton.disabled = true;
+        saveButton.textContent = 'Menyimpan...';
+    });
+    window.addEventListener('pageshow', () => {
+        const saveButton = document.getElementById('save-premis');
+        saveButton.disabled = false;
+        saveButton.textContent = 'Simpan Semua Premi';
+    });
+})();
 </script>
 @endpush

@@ -1,0 +1,67 @@
+<article class="premi-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" data-index="{{ $index }}">
+    <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-6 py-4">
+        <h2 class="font-bold text-slate-900">Premi <span class="premi-number"></span></h2>
+        <button type="button" class="remove-premi rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Hapus premi"><i class="fas fa-trash mr-1" aria-hidden="true"></i>Hapus</button>
+    </div>
+        <section class="border-b border-slate-200 p-6 sm:p-8" aria-labelledby="penerima-title-{{ $index }}">
+        <h2 id="penerima-title-{{ $index }}" class="text-base font-bold text-slate-900">1. Penerima premi</h2>
+        <p class="mt-1 mb-5 text-sm text-slate-500">Pilih ABK untuk mengisi NIK dan bagian secara otomatis.</p>
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div>
+                <label for="premi-{{ $index }}-karyawan_id" class="mb-1 block text-sm font-medium text-slate-700">Nama ABK *</label>
+                <select id="premi-{{ $index }}-karyawan_id" data-field="karyawan_id" name="premis[{{ $index }}][karyawan_id]" required class="w-full rounded-lg border-slate-300 text-sm">
+                    <option value="">-- Pilih ABK --</option>
+                    @foreach($abks as $abk)
+                        <option value="{{ $abk->id }}" data-nik="{{ $abk->nik }}" data-pekerjaan="{{ $abk->pekerjaan }}" @selected(($premi['karyawan_id'] ?? '') == $abk->id)>{{ $abk->nik }} - {{ $abk->nama_lengkap }}</option>
+                    @endforeach
+                </select>
+                @if($abks->isEmpty())<p class="mt-1 text-sm text-amber-700">Belum ada karyawan ABK aktif. Lengkapi data karyawan terlebih dahulu.</p>@endif
+                @error("premis.$index.karyawan_id")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="premi-{{ $index }}-nik" class="mb-1 block text-sm font-medium text-slate-700">NIK</label>
+                <input id="premi-{{ $index }}-nik" data-field="nik" type="text" readonly class="w-full rounded-lg border-slate-300 bg-slate-50 text-sm" placeholder="Otomatis mengikuti ABK">
+            </div>
+            <div>
+                <label for="premi-{{ $index }}-bagian" class="mb-1 block text-sm font-medium text-slate-700">Bagian</label>
+                <input id="premi-{{ $index }}-bagian" data-field="bagian" type="text" readonly class="w-full rounded-lg border-slate-300 bg-slate-50 text-sm" placeholder="Otomatis mengikuti pekerjaan ABK">
+            </div>
+        </div>
+        </section>
+        <section class="p-6 sm:p-8" aria-labelledby="premi-title-{{ $index }}">
+        <h2 id="premi-title-{{ $index }}" class="text-base font-bold text-slate-900">2. Premi &amp; dokumen pelayaran</h2>
+        <p class="mt-1 mb-5 text-sm text-slate-500">Masukkan nominal dalam rupiah dan referensi dokumen premi.</p>
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <div>
+                <label for="premi-{{ $index }}-jumlah" class="mb-1 block text-sm font-medium text-slate-700">Jumlah premi (Rp) *</label>
+                <input id="premi-{{ $index }}-jumlah" data-field="jumlah" name="premis[{{ $index }}][jumlah]" type="number" min="0.01" max="9999999999999.99" step="0.01" value="{{ $premi['jumlah'] ?? '' }}" placeholder="Contoh: 125000.50" required class="w-full rounded-lg border-slate-300 text-sm">
+                @error("premis.$index.jumlah")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="premi-{{ $index }}-tanggal" class="mb-1 block text-sm font-medium text-slate-700">Tanggal premi *</label>
+                <input id="premi-{{ $index }}-tanggal" data-field="tanggal" name="premis[{{ $index }}][tanggal]" type="date" value="{{ $premi['tanggal'] ?? now()->format('Y-m-d') }}" required class="w-full rounded-lg border-slate-300 text-sm">
+                @error("premis.$index.tanggal")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="premi-{{ $index }}-no_kbj" class="mb-1 block text-sm font-medium text-slate-700">Nomor KBJ *</label>
+                <input id="premi-{{ $index }}-no_kbj" data-field="no_kbj" name="premis[{{ $index }}][no_kbj]" value="{{ $premi['no_kbj'] ?? '' }}" placeholder="Contoh: KBJ-001" required maxlength="100" class="w-full rounded-lg border-slate-300 text-sm">
+                @error("premis.$index.no_kbj")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="premi-{{ $index }}-nama_kapal" class="mb-1 block text-sm font-medium text-slate-700">Nama kapal <span class="text-red-600">*</span></label>
+                <input id="premi-{{ $index }}-nama_kapal" data-field="nama_kapal" name="premis[{{ $index }}][nama_kapal]" type="text" value="{{ $premi['nama_kapal'] ?? '' }}" required maxlength="255" placeholder="Contoh: KM. Alexindo Jaya" class="w-full rounded-lg border-slate-300 text-sm" aria-describedby="kapal-help-{{ $index }}">
+                <p id="kapal-help-{{ $index }}" class="mt-2 text-xs text-slate-500">Ketik nama kapal sesuai dokumen KBJ.</p>
+                @error("premis.$index.nama_kapal")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+            <div>
+                <label for="premi-{{ $index }}-masa" class="mb-1 block text-sm font-medium text-slate-700">Masa (bulan)</label>
+                <input id="premi-{{ $index }}-masa" data-field="masa" type="text" readonly placeholder="Otomatis dari tanggal premi" class="w-full rounded-lg border-slate-300 bg-slate-50 text-sm">
+            </div>
+            <div class="md:col-span-2">
+                <label for="premi-{{ $index }}-keterangan" class="mb-1 block text-sm font-medium text-slate-700">Keterangan (opsional)</label>
+                <textarea id="premi-{{ $index }}-keterangan" data-field="keterangan" name="premis[{{ $index }}][keterangan]" rows="3" maxlength="2000" placeholder="Tambahkan catatan jika diperlukan" class="w-full rounded-lg border-slate-300 text-sm">{{ $premi['keterangan'] ?? '' }}</textarea>
+                @error("premis.$index.keterangan")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+            </div>
+        </div>
+        </section>
+</article>
