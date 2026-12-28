@@ -5,48 +5,58 @@
 
 @push('styles')
     <style>
-        .working-hours-page { color: #1e293b; }
+        .working-hours-page { color: #334155; }
         .working-hours-page label { font-size: 13px; text-transform: none; letter-spacing: normal; line-height: 1.5; }
-        .working-hours-page input:not([type="checkbox"]), .working-hours-page select { min-width: 0; min-height: 44px; font-size: 15px; border-radius: 8px; }
+        .working-hours-page input:not([type="checkbox"]), .working-hours-page select { min-width: 0; min-height: 44px; font-size: 14px; border-radius: 8px; }
         .working-hours-page input[type="time"] { font-variant-numeric: tabular-nums; }
-        .working-hours-page input:disabled { background: #e2e8f0; color: #64748b; cursor: not-allowed; }
-        .wh-section { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background: #f8fafc; }
-        .wh-section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: #0f172a; }
-        .wh-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 16px; color: #1e293b; }
-        .wh-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+        .working-hours-page input:disabled { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
+        .wh-page-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; padding: 20px 24px; background: white; border: 1px solid #e2e8f0; border-radius: 12px; }
+        .wh-list-section { display: flex; flex-direction: column; gap: 16px; }
+        .wh-card { padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background: white; box-shadow: 0 1px 2px rgb(15 23 42 / 3%); }
+        .wh-edit-button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 14px; border: 1px solid #cbd5e1; border-radius: 8px; color: #334155; font-size: 13px; font-weight: 600; background: white; }
+        .wh-edit-button:hover { border-color: #93c5fd; color: #1d4ed8; background: #eff6ff; }
+        .wh-section { margin-top: 16px; padding: 16px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+        .wh-section > div + div { margin-top: 12px; }
+        .wh-section-title { margin-bottom: 12px; color: #0f172a; font-size: 14px; font-weight: 600; }
+        .wh-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 14px; color: #334155; box-shadow: 0 20px 60px rgb(15 23 42 / 20%); }
+        .wh-dialog::backdrop { background: rgb(15 23 42 / 45%); }
         .wh-dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; background: white; border-bottom: 1px solid #e2e8f0; }
         .wh-schedule-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
-        .wh-time-panel { padding: 14px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; }
-        .wh-time-panel h5 { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
-        .wh-time-panel dl { display: grid; gap: 10px; }
-        .wh-time-panel dt { color: #475569; font-size: 12px; }
-        .wh-time-panel dd { color: #0f172a; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.5; overflow-wrap: anywhere; }
-        .wh-time-panel small { display: block; color: #92400e; font-size: 12px; margin-top: 8px; }
-        .wh-time-panel.wh-overtime { background: #fffbeb; border-color: #fde68a; }
-        .wh-department { padding: 16px 0; gap: 12px; }
-        .wh-department button { min-height: 40px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
-        .wh-department-list { max-height: 440px; overflow-y: auto; padding-right: 12px; scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; scrollbar-gutter: stable; }
-        .wh-department-list::-webkit-scrollbar { width: 8px; }
-        .wh-department-list::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
-        .wh-department-list::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 8px; }
-        .wh-department-list:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 8px; }
-        @media (max-width: 640px) { .wh-department-list { max-height: 360px; } }
-        .wh-tolerance { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: #475569; }
+        .wh-time-panel { padding: 16px 18px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; }
+        .wh-time-panel h5 { font-size: 13px; font-weight: 600; color: #475569; margin-bottom: 16px; }
+        .wh-time-panel dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+        .wh-time-panel dt { color: #64748b; font-size: 12px; margin-bottom: 4px; }
+        .wh-time-panel dd { color: #0f172a; font-weight: 600; font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.4; overflow-wrap: anywhere; }
+        .wh-time-panel small { display: block; color: #64748b; font-size: 12px; margin-top: 10px; }
+        .wh-time-panel.wh-overtime { background: #f0f7ff; border-color: #dbeafe; }
+        .wh-rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 12px 0 20px; padding: 16px; border: 1px solid #edf0f4; border-radius: 10px; }
+        .wh-rules dt { font-size: 12px; color: #64748b; margin-bottom: 5px; }
+        .wh-rules dd { font-size: 13px; font-weight: 600; color: #334155; line-height: 1.6; }
+        .wh-rules small { display: block; font-size: 12px; color: #64748b; font-weight: 400; }
+        .wh-department { min-height: 64px; padding: 14px 4px; gap: 12px; }
+        .wh-department .wh-rules { margin-bottom: 0; padding: 0; border: 0; }
+        .wh-department button { min-height: 36px; padding: 8px 10px; font-size: 12px; font-weight: 500; }
+        .wh-department-list { max-height: 280px; overflow-y: auto; padding-right: 8px; scrollbar-width: thin; scrollbar-color: #cbd5e1 #f8fafc; scrollbar-gutter: stable; }
+        .wh-department-list::-webkit-scrollbar { width: 6px; }
+        .wh-department-list::-webkit-scrollbar-track { background: #f8fafc; }
+        .wh-department-list::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 6px; }
+        .wh-department-list:focus-visible, .wh-edit-button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 8px; }
+        @media (max-width: 900px) { .wh-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
         @media (max-width: 640px) {
+            .wh-page-header, .wh-card { padding: 16px; }
             .wh-schedule-grid { grid-template-columns: 1fr; }
-            .wh-time-panel dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .wh-time-panel dd { font-size: 22px; }
             .wh-section { padding: 12px; }
+            .wh-rules { gap: 12px; padding: 12px; }
+            .wh-department-list { max-height: 320px; }
         }
-        .wh-section { margin-top: 16px; }
-        .wh-section > div + div { margin-top: 12px; }
-        @media (max-width: 640px) { .wh-section { padding: 12px; } }
     </style>
 @endpush
 
 @section('content')
 <div class="working-hours-page">
 <!-- Page Header Card -->
-<div class="bg-white rounded-lg border border-gray-200 p-6 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+<div class="wh-page-header">
     <div>
     <h1 class="text-xl font-bold text-gray-900 leading-tight">Kelola Jam Kerja</h1>
     <p class="text-sm text-gray-600 mt-2">Atur jam kerja dan toleransi keterlambatan berdasarkan departemen karyawan.</p>
@@ -185,7 +195,7 @@
     </div>
 </dialog>
 
-<div class="flex flex-col gap-4 bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+<div class="wh-list-section">
         <div class="flex flex-wrap gap-3 justify-between items-center mb-2 pb-2 border-b border-gray-100">
             <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2">
                 <span class="text-blue-600"><i class="fa-solid fa-list"></i></span> Kelompok Jam Kerja
@@ -193,7 +203,7 @@
             <span id="shift-count-badge" class="bg-blue-50 text-blue-700 text-xs px-2.5 py-0.5 rounded-full border border-blue-200 font-semibold">0 Departemen</span>
         </div>
 
-        <p class="text-sm text-gray-600">Departemen dengan jadwal yang sama ditampilkan dalam satu kelompok. Toleransi dan status tersedia pada masing-masing departemen.</p>
+        <p class="text-sm text-gray-600">Kelola jadwal bersama untuk beberapa departemen dalam satu tempat.</p>
 
         <div id="shifts-list" class="space-y-5" aria-live="polite">
             <p class="py-8 text-center text-gray-500" role="status">Memuat data jam kerja...</p>
@@ -255,6 +265,15 @@
         const total = hours * 60 + mins - Number(minutes);
         const clock = (total + 1440) % 1440;
         return `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}${total < 0 ? ' (hari sebelumnya)' : ''}`;
+    }
+
+    function renderDepartmentRules(item) {
+        return `<dl class="wh-rules">
+            <div><dt>Jenis jadwal</dt><dd>${item.jenis_jadwal === 'fleksibel' ? 'Fleksibel' : 'Tetap'}</dd></div>
+            <div><dt>Masuk lebih awal</dt><dd>${Number(item.absen_masuk_lebih_awal_menit ?? 60)} menit<small>Hari biasa ${earlyCheckinTime(item.jam_masuk, item.absen_masuk_lebih_awal_menit ?? 60)} / Sabtu ${earlyCheckinTime(item.jam_masuk_sabtu, item.absen_masuk_lebih_awal_menit ?? 60)}</small></dd></div>
+            <div><dt>Batas pulang tambahan</dt><dd>${Number(item.absen_pulang_lebih_lambat_menit ?? 60)} menit</dd></div>
+            <div><dt>Toleransi terlambat</dt><dd>${Number(item.toleransi_keterlambatan ?? 0)} menit<small>Sabtu ${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</small></dd></div>
+        </dl>`;
     }
 
     function renderTimePanel(title, startLabel, start, endLabel, end, untilFinished = false, overtime = false) {
@@ -340,19 +359,21 @@
             
             container.innerHTML = groups.map((items, groupIndex) => {
                 const schedule = items[0];
+                const sameRules = new Set(items.map(item => JSON.stringify([
+                    item.jenis_jadwal ?? 'tetap', Number(item.absen_masuk_lebih_awal_menit ?? 60),
+                    Number(item.absen_pulang_lebih_lambat_menit ?? 60),
+                    Number(item.toleransi_keterlambatan ?? 0), Number(item.toleransi_keterlambatan_sabtu ?? 0)
+                ]))).size === 1;
                 const departments = items.map(item => {
                     const active = Number(item.is_active) === 1;
                     return `
                         <div class="wh-department flex flex-wrap items-center justify-between" id="shift-card-${Number(item.id)}">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <h4 class="text-sm font-bold text-gray-900 break-words">${escapeHtml(item.departemen)}</h4>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-50 text-gray-600 border border-gray-200'}">${active ? 'AKTIF' : 'NON-AKTIF'}</span>
+                                    <h4 class="text-sm font-semibold text-gray-800 break-words">${escapeHtml(item.departemen)}</h4>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-50 text-gray-600 border border-gray-200'}">${active ? 'Aktif' : 'Nonaktif'}</span>
                                 </div>
-                                <p class="mt-2 text-sm text-gray-600">Masuk lebih awal: <strong>${Number(item.absen_masuk_lebih_awal_menit ?? 60)} menit</strong><br>
-                                    Batas awal hari biasa: <strong>${earlyCheckinTime(item.jam_masuk, item.absen_masuk_lebih_awal_menit ?? 60)}</strong> / Sabtu: <strong>${earlyCheckinTime(item.jam_masuk_sabtu, item.absen_masuk_lebih_awal_menit ?? 60)}</strong></p>
-                                <p class="mt-2 text-sm text-gray-600">Jadwal: <strong>${item.jenis_jadwal === 'fleksibel' ? 'Fleksibel' : 'Tetap'}</strong> / Batas pulang: <strong>+${Number(item.absen_pulang_lebih_lambat_menit ?? 60)} menit</strong></p>
-                                <div class="wh-tolerance"><span>Toleransi hari biasa: <strong>${Number(item.toleransi_keterlambatan ?? 0)} menit</strong></span><span>Sabtu: <strong>${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</strong></span></div>
+                                ${sameRules ? '' : renderDepartmentRules(item)}
                             </div>
                             <div class="flex gap-2">
                                 <button onclick="deleteShift(${Number(item.id)})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition" title="Hapus departemen" aria-label="Hapus ${escapeHtml(item.departemen)}">
@@ -363,12 +384,12 @@
                 }).join('');
 
                 return `
-                    <div class="p-4 border border-gray-200 rounded-lg card-animate bg-white">
+                    <div class="wh-card">
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                            <h4 class="text-base font-bold text-gray-900">Jadwal ${groupIndex + 1}</h4>
+                            <h4 class="text-base font-bold text-gray-900">Jadwal ${String(groupIndex + 1).padStart(2, '0')}</h4>
                             <div class="flex flex-wrap items-center gap-3">
-                                <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">${items.length} Departemen</span>
-                                <button type="button" onclick="editGroup(${Number(schedule.id)})" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Jadwal</button>
+                                <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">${items.length} Departemen</span>
+                                <button type="button" onclick="editGroup(${Number(schedule.id)})" class="wh-edit-button"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Jadwal</button>
                             </div>
                         </div>
                         <div class="wh-schedule-grid">
@@ -376,9 +397,10 @@
                             ${renderTimePanel('Hari Sabtu', 'Masuk', schedule.jam_masuk_sabtu, 'Pulang', schedule.jam_keluar_sabtu)}
                             ${renderTimePanel('Lembur', 'Mulai', schedule.jam_lembur_mulai, 'Pulang', schedule.jam_lembur_pulang, Number(schedule.lembur_sampai_selesai) === 1, true)}
                         </div>
+                        ${sameRules ? renderDepartmentRules(schedule) : ''}
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
                             <p id="department-heading-${Number(schedule.id)}" class="text-xs font-semibold uppercase tracking-wider text-gray-500">Departemen yang menggunakan jadwal ini</p>
-                            ${items.length > 2 ? '<span class="text-xs text-blue-700"><i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i> Gulir untuk melihat departemen lainnya</span>' : ''}
+                            ${items.length > 4 || (!sameRules && items.length > 1) ? '<span class="text-xs text-slate-500"><i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i> Gulir untuk melihat departemen lainnya</span>' : ''}
                         </div>
                         <div class="wh-department-list divide-y divide-gray-100 border-t border-gray-100" tabindex="0" role="region" aria-labelledby="department-heading-${Number(schedule.id)}">${departments}</div>
                     </div>`;
