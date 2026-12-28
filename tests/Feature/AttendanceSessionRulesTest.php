@@ -260,4 +260,39 @@ class AttendanceSessionRulesTest extends TestCase
         $actual = Absensi::selectRaw(Absensi::checkoutTimeSql().' as checkout')->first();
         $this->assertSame('2026-12-25 14:00:00', $actual->checkout);
     }
+
+    public function test_group_edit_updates_all_selected_schedules_and_preserves_department_rules(): void
+    {
+        $this->withoutMiddleware();
+        $second = DB::table('jam_kerjas')->insertGetId([
+            'departemen' => 'LAPANGAN', 'jam_masuk' => '09:00', 'jam_keluar' => '17:00',
+            'toleransi_keterlambatan' => 15, 'is_active' => 0, 'jenis_jadwal' => 'fleksibel',
+        ]);
+        $other = DB::table('jam_kerjas')->insertGetId(['departemen' => 'LAIN', 'jam_masuk' => '10:00', 'jam_keluar' => '18:00']);
+        $payload = ['ids' => [1, $second], 'apply_department_rules' => false,
+            'jam_masuk' => '08:30', 'jam_keluar' => '16:30',
+            'jam_masuk_sabtu' => '08:30', 'jam_keluar_sabtu' => '14:30',
+            'jam_lembur_mulai' => '19:00', 'lembur_sampai_selesai' => true];
+        $this->putJson('/api/working-hours/group', $payload)->assertOk();
+        foreach ([1, $second] as $id) {
+            $this->assertDatabaseHas('jam_kerjas', ['id' => $id, 'jam_masuk' => '08:30',
+                'jam_keluar' => '16:30', 'jam_keluar_sabtu' => '14:30', 'lembur_sampai_selesai' => 1]);
+        }
+        $this->assertDatabaseHas('jam_kerjas', ['id' => $second, 'departemen' => 'LAPANGAN',
+            'toleransi_keterlambatan' => 15, 'is_active' => 0, 'jenis_jadwal' => 'fleksibel']);
+        $this->assertDatabaseHas('jam_kerjas', ['id' => $other, 'jam_masuk' => '10:00']);
+        $payload['apply_department_rules'] = true;
+        $payload['toleransi_keterlambatan'] = 5;
+        $this->putJson('/api/working-hours/group', $payload)->assertOk();
+        $this->assertDatabaseHas('jam_kerjas', ['id' => $second, 'toleransi_keterlambatan' => 5, 'is_active' => 1, 'jenis_jadwal' => 'tetap']);
+    }
+
+    public function test_invalid_group_member_prevents_any_schedule_update(): void
+    {
+        $this->withoutMiddleware();
+        $this->putJson('/api/working-hours/group', ['ids' => [1, 99999],
+            'apply_department_rules' => false, 'jam_masuk' => '08:30', 'jam_keluar' => '16:30'])
+            ->assertUnprocessable();
+        $this->assertDatabaseHas('jam_kerjas', ['id' => 1, 'jam_masuk' => '09:00', 'jam_keluar' => '17:00']);
+    }
 }

@@ -341,6 +341,55 @@ Route::post('/working-hours', function (Request $request) {
     ]);
 });
 
+Route::put('/working-hours/group', function (Request $request) {
+    $data = $request->validate([
+        'ids' => 'required|array|min:1',
+        'ids.*' => 'required|integer|distinct|exists:jam_kerjas,id',
+        'apply_department_rules' => 'required|boolean',
+        'jam_masuk' => 'required|date_format:H:i',
+        'jam_keluar' => 'required|date_format:H:i',
+        'jenis_jadwal' => 'sometimes|required|in:tetap,fleksibel',
+        'absen_pulang_lebih_lambat_menit' => 'sometimes|required|integer|min:0|max:1439',
+        'absen_masuk_lebih_awal_menit' => 'sometimes|required|integer|min:0|max:1439',
+        'toleransi_keterlambatan' => 'nullable|integer|min:0',
+        'lembur_sampai_selesai' => 'nullable|boolean',
+        'jam_lembur_mulai' => ['nullable', \Illuminate\Validation\Rule::requiredIf($request->boolean('lembur_sampai_selesai')), 'required_with:jam_lembur_pulang', 'date_format:H:i'],
+        'jam_lembur_pulang' => [\Illuminate\Validation\Rule::excludeIf($request->boolean('lembur_sampai_selesai')), 'nullable', 'required_with:jam_lembur_mulai', 'date_format:H:i'],
+        'jam_masuk_sabtu' => 'nullable|required_with:jam_keluar_sabtu|date_format:H:i',
+        'jam_keluar_sabtu' => 'nullable|required_with:jam_masuk_sabtu|date_format:H:i',
+        'toleransi_keterlambatan_sabtu' => 'nullable|integer|min:0',
+        'is_active' => 'nullable',
+    ]);
+
+    $updates = [
+        'jam_masuk' => $data['jam_masuk'],
+        'jam_keluar' => $data['jam_keluar'],
+        'jam_masuk_sabtu' => $data['jam_masuk_sabtu'] ?? null,
+        'jam_keluar_sabtu' => $data['jam_keluar_sabtu'] ?? null,
+        'jam_lembur_mulai' => $data['jam_lembur_mulai'] ?? null,
+        'jam_lembur_pulang' => $request->boolean('lembur_sampai_selesai') ? null : ($data['jam_lembur_pulang'] ?? null),
+        'lembur_sampai_selesai' => $request->boolean('lembur_sampai_selesai'),
+        'updated_at' => now(),
+    ];
+    if ($request->boolean('apply_department_rules')) {
+        $updates += [
+            'jenis_jadwal' => $data['jenis_jadwal'] ?? 'tetap',
+            'absen_pulang_lebih_lambat_menit' => $data['absen_pulang_lebih_lambat_menit'] ?? 60,
+            'absen_masuk_lebih_awal_menit' => $data['absen_masuk_lebih_awal_menit'] ?? 60,
+            'toleransi_keterlambatan' => $data['toleransi_keterlambatan'] ?? 0,
+            'toleransi_keterlambatan_sabtu' => $data['toleransi_keterlambatan_sabtu'] ?? 0,
+            'is_active' => isset($data['is_active']) ? (int) ($data['is_active'] == 1) : 1,
+        ];
+    }
+    DB::transaction(function () use ($data, $updates) {
+        $ids = DB::table('jam_kerjas')->whereIn('id', $data['ids'])->lockForUpdate()->pluck('id');
+        abort_unless($ids->count() === count($data['ids']), 409, 'Data kelompok berubah. Muat ulang halaman.');
+        DB::table('jam_kerjas')->whereIn('id', $ids)->update($updates);
+    });
+
+    return response()->json(['message' => 'Jadwal seluruh departemen dalam kelompok berhasil diperbarui.']);
+});
+
 Route::put('/working-hours/{id}', function (Request $request, $id) {
     $data = $request->validate([
         'departemen' => 'required|string|max:100|exists:karyawans,departemen',

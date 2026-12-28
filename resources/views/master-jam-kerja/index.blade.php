@@ -25,6 +25,12 @@
         .wh-time-panel.wh-overtime { background: #fffbeb; border-color: #fde68a; }
         .wh-department { padding: 16px 0; gap: 12px; }
         .wh-department button { min-height: 40px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
+        .wh-department-list { max-height: 440px; overflow-y: auto; padding-right: 12px; scrollbar-width: thin; scrollbar-color: #94a3b8 #f1f5f9; scrollbar-gutter: stable; }
+        .wh-department-list::-webkit-scrollbar { width: 8px; }
+        .wh-department-list::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+        .wh-department-list::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 8px; }
+        .wh-department-list:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; border-radius: 8px; }
+        @media (max-width: 640px) { .wh-department-list { max-height: 360px; } }
         .wh-tolerance { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: #475569; }
         @media (max-width: 640px) {
             .wh-schedule-grid { grid-template-columns: 1fr; }
@@ -56,6 +62,14 @@
     <div class="p-5">
             <form id="shift-form" class="space-y-5">
                 <input type="hidden" id="shift-id" value="">
+                <div id="group-edit-info" class="hidden rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                    <p class="font-semibold">Perubahan jam berlaku untuk:</p>
+                    <p id="group-departments" class="mt-1"></p>
+                    <label class="mt-3 flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="apply-department-rules" class="w-4 h-4 rounded border-gray-300"> Samakan aturan semua departemen
+                    </label>
+                    <p class="mt-1 text-xs">Jika tidak dicentang, toleransi, batas absen, jenis jadwal, dan status tiap departemen tetap seperti sebelumnya.</p>
+                </div>
                 
                 <div>
                     <label for="departemen" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Departemen Karyawan</label>
@@ -209,6 +223,7 @@
 <script>
     const API_BASE_URL = "{{ url('') }}";
     let shiftsData = [];
+    let editingGroupIds = [];
 
     function scheduleTime(value) {
         return value ? String(value).substring(0, 5) : '';
@@ -340,9 +355,6 @@
                                 <div class="wh-tolerance"><span>Toleransi hari biasa: <strong>${Number(item.toleransi_keterlambatan ?? 0)} menit</strong></span><span>Sabtu: <strong>${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</strong></span></div>
                             </div>
                             <div class="flex gap-2">
-                                <button onclick="editShift(${Number(item.id)})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition" title="Edit departemen" aria-label="Edit ${escapeHtml(item.departemen)}">
-                                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit
-                                </button>
                                 <button onclick="deleteShift(${Number(item.id)})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition" title="Hapus departemen" aria-label="Hapus ${escapeHtml(item.departemen)}">
                                     <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus
                                 </button>
@@ -354,15 +366,21 @@
                     <div class="p-4 border border-gray-200 rounded-lg card-animate bg-white">
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                             <h4 class="text-base font-bold text-gray-900">Jadwal ${groupIndex + 1}</h4>
-                            <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">${items.length} Departemen</span>
+                            <div class="flex flex-wrap items-center gap-3">
+                                <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">${items.length} Departemen</span>
+                                <button type="button" onclick="editGroup(${Number(schedule.id)})" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit Jadwal</button>
+                            </div>
                         </div>
                         <div class="wh-schedule-grid">
                             ${renderTimePanel('Hari biasa', 'Masuk', schedule.jam_masuk, 'Pulang', schedule.jam_keluar)}
                             ${renderTimePanel('Hari Sabtu', 'Masuk', schedule.jam_masuk_sabtu, 'Pulang', schedule.jam_keluar_sabtu)}
                             ${renderTimePanel('Lembur', 'Mulai', schedule.jam_lembur_mulai, 'Pulang', schedule.jam_lembur_pulang, Number(schedule.lembur_sampai_selesai) === 1, true)}
                         </div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Departemen yang menggunakan jadwal ini</p>
-                        <div class="divide-y divide-gray-100 border-t border-gray-100">${departments}</div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <p id="department-heading-${Number(schedule.id)}" class="text-xs font-semibold uppercase tracking-wider text-gray-500">Departemen yang menggunakan jadwal ini</p>
+                            ${items.length > 2 ? '<span class="text-xs text-blue-700"><i class="fa-solid fa-arrows-up-down" aria-hidden="true"></i> Gulir untuk melihat departemen lainnya</span>' : ''}
+                        </div>
+                        <div class="wh-department-list divide-y divide-gray-100 border-t border-gray-100" tabindex="0" role="region" aria-labelledby="department-heading-${Number(schedule.id)}">${departments}</div>
                     </div>`;
             }).join('');
         } catch (err) {
@@ -398,7 +416,13 @@
         
         try {
             let response;
-            if (id) {
+            if (editingGroupIds.length) {
+                response = await fetch(`${API_BASE_URL}/api/working-hours/group`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    body: JSON.stringify({ ...payload, ids: editingGroupIds, apply_department_rules: document.getElementById('apply-department-rules').checked })
+                });
+            } else if (id) {
                 response = await fetch(`${API_BASE_URL}/api/working-hours/${id}`, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
@@ -423,6 +447,33 @@
             showToast('❌', err.message, 'rose');
         }
     });
+
+    function syncGroupRules() {
+        const grouped = editingGroupIds.length > 0;
+        const lockRules = grouped && !document.getElementById('apply-department-rules').checked;
+        document.getElementById('group-edit-info').classList.toggle('hidden', !grouped);
+        const departmentSelect = document.getElementById('departemen');
+        departmentSelect.disabled = grouped;
+        departmentSelect.parentElement.classList.toggle('hidden', grouped);
+        ['toleransi', 'toleransi-sabtu', 'absen-masuk-lebih-awal', 'absen-pulang-lebih-lambat', 'jenis-jadwal', 'is-active'].forEach(id => {
+            document.getElementById(id).disabled = lockRules;
+        });
+    }
+
+    document.getElementById('apply-department-rules').addEventListener('change', syncGroupRules);
+
+    function editGroup(id) {
+        const items = groupShifts(shiftsData).find(group => group.some(item => Number(item.id) === Number(id)));
+        if (!items) return;
+        resetForm();
+        editShift(items[0].id);
+        editingGroupIds = items.map(item => Number(item.id));
+        document.getElementById('apply-department-rules').checked = items.length === 1;
+        document.getElementById('group-departments').textContent = items.map(item => item.departemen).join(', ');
+        document.getElementById('form-title').textContent = `Edit Jadwal - ${items.length} Departemen`;
+        syncGroupRules();
+        document.getElementById('jam-masuk').focus();
+    }
 
     function editShift(id) {
         const item = shiftsData.find(s => s.id === id);
@@ -474,6 +525,9 @@
     document.getElementById('cancel-edit-btn').addEventListener('click', () => shiftDialog.close());
 
     function resetForm() {
+        editingGroupIds = [];
+        document.getElementById('apply-department-rules').checked = false;
+        syncGroupRules();
         document.getElementById('jam-lembur-mulai').value = '';
         document.getElementById('jam-lembur-pulang').value = '';
         document.getElementById('lembur-sampai-selesai').checked = false;
