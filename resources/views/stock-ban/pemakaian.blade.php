@@ -7,7 +7,7 @@
 <div class="container mx-auto px-4 py-6">
     <div class="max-w-2xl mx-auto bg-white rounded-xl border border-gray-200 shadow-sm p-6">
         <h1 class="text-xl font-semibold mb-2">Lihat Pemakaian Ban</h1>
-        <p class="text-sm text-gray-500 mb-6">Pilih aktiva dan rentang tanggal untuk melihat pemakaian ban.</p>
+        <p class="text-sm text-gray-500 mb-6">Pilih aktiva dan rentang tanggal untuk melihat pemakaian ban dan barang lainnya (ban dalam, ban perut, cat, velg, dan lainnya).</p>
         @if($errors->any())
             <ul class="mb-4 text-sm text-red-600 list-disc list-inside">
                 @foreach($errors->all() as $error)

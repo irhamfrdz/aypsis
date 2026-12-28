@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Hasil Pemakaian Ban')
-@section('page_title', 'Hasil Pemakaian Ban')
+@section('title', 'Hasil Pemakaian Ban dan Barang Lainnya')
+@section('page_title', 'Hasil Pemakaian Ban dan Barang Lainnya')
 
 @section('content')
 <div class="container mx-auto px-4 py-6">
@@ -54,6 +54,10 @@
             </table>
         </div>
         <div class="p-4">{{ $items->links() }}</div>
+        <div class="p-6 border-t">
+            @include('stock-ban._pemakaian-barang-lainnya', ['otherTotal' => $otherItems->total()])
+            <div class="mt-4">{{ $otherItems->links() }}</div>
+        </div>
     </div>
 </div>
 @endsection

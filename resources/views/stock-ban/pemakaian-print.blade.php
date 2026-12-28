@@ -96,7 +96,7 @@
 <body onload="window.print()">
     <div class="header-container">
         <div class="company-name">AYPSIS</div>
-        <div class="report-title">Rincian Pemakaian Stock Ban</div>
+        <div class="report-title">Rincian Pemakaian Stock Ban dan Barang Lainnya</div>
         <div class="report-period">Dari {{ \Carbon\Carbon::parse($filters['start_date'])->format('d M Y') }} ke {{ \Carbon\Carbon::parse($filters['end_date'])->format('d M Y') }}</div>
     </div>
     <div class="filter-text">Filter berdasarkan : Tanggal, Aktiva / Kendaraan</div>
@@ -136,5 +136,6 @@
             <tr class="totals-row"><td colspan="9">TOTAL: {{ number_format($items->count(), 0, ',', '.') }} pemakaian ban</td></tr>
         </tbody>
     </table>
+    @include('stock-ban._pemakaian-barang-lainnya', ['otherTotal' => $otherItems->count()])
 </body>
 </html>

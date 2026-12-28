@@ -40,15 +40,53 @@ class StockBanController extends Controller
             ->whereDate('tanggal_digunakan', '<=', $filters['end_date'])
             ->orderByDesc('tanggal_digunakan')->orderByDesc('id');
 
+        $otherQuery = \App\Models\StockBanDalamUsage::with(['stockBanDalam' => fn ($query) => $query->withTrashed()->with('namaStockBan'), 'penerima'])
+            ->where('mobil_id', $mobil->id)
+            ->whereDate(DB::raw('COALESCE(tanggal_digunakan, tanggal_keluar)'), '>=', $filters['start_date'])
+            ->whereDate(DB::raw('COALESCE(tanggal_digunakan, tanggal_keluar)'), '<=', $filters['end_date'])
+            ->orderByRaw('COALESCE(tanggal_digunakan, tanggal_keluar) DESC')->orderByDesc('id');
+
         if ($request->routeIs('stock-ban.pemakaian.print')) {
             $items = $query->get();
+            $otherItems = $otherQuery->get();
+            $this->prepareOtherUsageItems($otherItems);
 
-            return view('stock-ban.pemakaian-print', compact('mobil', 'items', 'filters'));
+            return view('stock-ban.pemakaian-print', compact('mobil', 'items', 'otherItems', 'filters'));
         }
 
         $items = $query->paginate(25)->withQueryString();
+        $otherItems = $otherQuery->paginate(25, ['*'], 'other_page')->withQueryString();
+        $this->prepareOtherUsageItems($otherItems->getCollection());
 
-        return view('stock-ban.hasil-pemakaian', compact('mobil', 'items', 'filters'));
+        return view('stock-ban.hasil-pemakaian', compact('mobil', 'items', 'otherItems', 'filters'));
+    }
+
+    private function prepareOtherUsageItems(\Illuminate\Support\Collection $items): void
+    {
+        $references = [];
+        foreach ($items as $item) {
+            if (! $item->stock_ban_dalam_id && preg_match('/^\[(Ring Velg|Velg) ID: (\d+)\]/', $item->keterangan ?? '', $matches)) {
+                $references[$matches[1]][] = (int) $matches[2];
+            }
+        }
+
+        $stocks = [];
+        foreach (['Ring Velg' => StockRingVelg::class, 'Velg' => StockVelg::class] as $type => $model) {
+            $stocks[$type] = empty($references[$type]) ? collect() : $model::withTrashed()
+                ->with('namaStockBan')->whereIn('id', $references[$type])->get()->keyBy('id');
+        }
+
+        foreach ($items as $item) {
+            $stock = $item->stockBanDalam;
+            $fallbackName = 'Barang Lainnya';
+            if (! $item->stock_ban_dalam_id && preg_match('/^\[(Ring Velg|Velg) ID: (\d+)\]/', $item->keterangan ?? '', $matches)) {
+                $stock = $stocks[$matches[1]]->get((int) $matches[2]);
+                $fallbackName = $matches[1].' (Ref ID: '.$matches[2].')';
+            }
+            $item->nama_barang = $stock?->namaStockBan?->nama ?? $fallbackName;
+            $item->ukuran_barang = $stock?->ukuran;
+            $item->satuan_barang = $stock?->type;
+        }
     }
 
     public function exportOpname(Request $request)
