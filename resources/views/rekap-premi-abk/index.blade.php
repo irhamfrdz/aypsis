@@ -72,9 +72,6 @@
                             <span class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-500"><i class="fas fa-ship text-xl" aria-hidden="true"></i></span>
                             <p class="font-semibold text-slate-900">Belum ada catatan premi</p>
                             <p class="mt-2 text-sm text-slate-500">Data premi yang disimpan akan muncul di sini.</p>
-                            @can('rekap-premi-abk-create')
-                                <a href="{{ route('rekap-premi-abk.create') }}" class="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"><i class="fas fa-plus" aria-hidden="true"></i>Tambah Premi Pertama</a>
-                            @endcan
                         </td>
                     </tr>
                     @endforelse
