@@ -23,27 +23,51 @@
             box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
             border-color: #cbd5e1;
         }
+        .working-hours-page { color: #1e293b; }
+        .working-hours-page label { font-size: 13px; text-transform: none; letter-spacing: normal; line-height: 1.5; }
+        .working-hours-page input:not([type="checkbox"]), .working-hours-page select { min-width: 0; min-height: 44px; font-size: 15px; border-radius: 8px; }
+        .working-hours-page input[type="time"] { font-variant-numeric: tabular-nums; }
+        .working-hours-page input:disabled { background: #e2e8f0; color: #64748b; cursor: not-allowed; }
+        .wh-section { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background: #f8fafc; }
+        .wh-section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: #0f172a; }
+        .wh-schedule-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+        .wh-time-panel { padding: 14px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; }
+        .wh-time-panel h5 { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
+        .wh-time-panel dl { display: grid; gap: 10px; }
+        .wh-time-panel dt { color: #475569; font-size: 12px; }
+        .wh-time-panel dd { color: #0f172a; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.5; overflow-wrap: anywhere; }
+        .wh-time-panel small { display: block; color: #92400e; font-size: 12px; margin-top: 8px; }
+        .wh-time-panel.wh-overtime { background: #fffbeb; border-color: #fde68a; }
+        .wh-department { padding: 16px 0; gap: 12px; }
+        .wh-department button { min-height: 40px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
+        .wh-tolerance { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: #475569; }
+        @media (max-width: 640px) {
+            .wh-schedule-grid { grid-template-columns: 1fr; }
+            .wh-time-panel dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .wh-section { padding: 12px; }
+        }
     </style>
 @endpush
 
 @section('content')
+<div class="working-hours-page">
 <!-- Page Header Card -->
 <div class="bg-white rounded-lg border border-gray-200 p-6 mb-6 shadow-sm">
     <h1 class="text-xl font-bold text-gray-900 leading-tight">Kelola Jam Kerja</h1>
-    <p class="text-xs text-gray-500 mt-1">Atur jam kerja dan toleransi keterlambatan berdasarkan departemen karyawan.</p>
+    <p class="text-sm text-gray-600 mt-2">Atur jam kerja dan toleransi keterlambatan berdasarkan departemen karyawan.</p>
 </div>
 
 <!-- Main Layout Grid -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
     
-    <!-- Left Panel: Form Card (5 Cols) -->
-    <div class="lg:col-span-5 flex flex-col gap-6">
+    <!-- Form pengaturan -->
+    <div class="xl:col-span-5 flex flex-col gap-6">
         <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
             <h3 id="form-title" class="text-sm font-bold text-gray-800 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
                 <span class="text-blue-600"><i class="fa-solid fa-plus-minus"></i></span> Tambah Jam Kerja Departemen
             </h3>
             
-            <form id="shift-form" class="space-y-4">
+            <form id="shift-form" class="space-y-5">
                 <input type="hidden" id="shift-id" value="">
                 
                 <div>
@@ -54,6 +78,8 @@
                     </select>
                 </div>
                 
+                <div class="wh-section">
+                    <h4 class="wh-section-title">Hari biasa</h4>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Jam Masuk</label>
@@ -66,9 +92,18 @@
                             class="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
                     </div>
                 </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Toleransi Keterlambatan</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="toleransi" min="0" value="0" required
+                            class="flex-1 bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
+                        <span class="text-xs text-gray-500 font-bold bg-gray-50 border border-gray-300 px-3 py-2.5 rounded-md">MENIT</span>
+                    </div>
+                </div>
+                </div>
 
-                <div class="rounded-md border border-blue-100 bg-blue-50/50 p-3 space-y-3">
-                    <p class="text-xs font-bold text-gray-700">Jam Kerja Hari Sabtu</p>
+                <div class="wh-section space-y-3">
+                    <h4 class="wh-section-title">Hari Sabtu <span class="text-xs font-normal text-gray-500">(opsional)</span></h4>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="jam-masuk-sabtu" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Jam Masuk</label>
@@ -91,17 +126,10 @@
                     </div>
                 </div>
                 
-                <div>
-                    <label class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Toleransi Keterlambatan</label>
-                    <div class="flex items-center gap-2">
-                        <input type="number" id="toleransi" min="0" value="0" required
-                            class="flex-1 bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition">
-                        <span class="text-xs text-gray-500 font-bold bg-gray-50 border border-gray-300 px-3 py-2.5 rounded-md">MENIT</span>
-                    </div>
-                </div>
 
-                <div class="rounded-md border border-blue-100 bg-blue-50/50 p-3 space-y-3">
-                    <p class="text-xs font-bold text-gray-700">Jam Lembur</p>
+
+                <div class="wh-section space-y-3">
+                    <h4 class="wh-section-title">Lembur <span class="text-xs font-normal text-gray-500">(opsional)</span></h4>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label for="jam-lembur-mulai" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Jam Mulai Lembur</label>
@@ -112,10 +140,10 @@
                             <input type="time" id="jam-lembur-pulang" class="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                         </div>
                     </div>
-                    <label class="flex items-center gap-2 text-xs font-semibold text-gray-700">
-                        <input type="checkbox" id="lembur-sampai-selesai" class="w-4 h-4 text-blue-600 border-gray-300 rounded"> s/d selesai
+                    <label class="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 cursor-pointer text-sm font-semibold text-gray-800">
+                        <input type="checkbox" id="lembur-sampai-selesai" class="w-4 h-4 text-blue-600 border-gray-300 rounded"> <span>s/d selesai<span class="block text-xs font-normal text-gray-600">Centang jika jam pulang lembur belum ditentukan.</span></span>
                     </label>
-                    <p class="text-xs text-gray-500">Opsional, isi kedua jam atau centang s/d selesai untuk mengosongkan jam pulang. Jam pulang yang lebih awal dari jam mulai berarti pulang keesokan hari.</p>
+                    <p class="text-xs text-gray-500">Isi jam mulai dan jam pulang, atau pilih s/d selesai. Jika melewati tengah malam, jam pulang berlaku pada hari berikutnya.</p>
                 </div>
 
                 <div class="flex items-center gap-2 py-1">
@@ -137,16 +165,18 @@
     </div>
 
     <!-- Right Panel: List Card (7 Cols) -->
-    <div class="lg:col-span-7 flex flex-col gap-4 bg-white rounded-lg border border-gray-200 p-5 shadow-sm h-fit min-h-[350px]">
-        <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-100">
+    <div class="xl:col-span-7 flex flex-col gap-4 bg-white rounded-lg border border-gray-200 p-5 shadow-sm h-fit min-h-[350px]">
+        <div class="flex flex-wrap gap-3 justify-between items-center mb-2 pb-2 border-b border-gray-100">
             <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2">
                 <span class="text-blue-600"><i class="fa-solid fa-list"></i></span> Kelompok Jam Kerja
             </h3>
             <span id="shift-count-badge" class="bg-blue-50 text-blue-700 text-xs px-2.5 py-0.5 rounded-full border border-blue-200 font-semibold">0 Departemen</span>
         </div>
 
+        <p class="text-sm text-gray-600">Departemen dengan jadwal yang sama ditampilkan dalam satu kelompok. Toleransi dan status tersedia pada masing-masing departemen.</p>
+
         <!-- List Container -->
-        <div id="shifts-list" class="space-y-3 flex-1 overflow-y-auto max-h-[480px] custom-scrollbar pr-1">
+        <div id="shifts-list" class="space-y-5 flex-1">
             <!-- Skeletons -->
             <div class="p-4 border border-gray-100 rounded-lg animate-pulse bg-gray-50 flex justify-between items-center">
                 <div class="space-y-2 w-1/3">
@@ -175,6 +205,7 @@
         <span id="toast-icon"></span>
         <span id="toast-text" class="text-xs font-semibold text-gray-800"></span>
     </div>
+</div>
 </div>
 @endsection
 
@@ -207,11 +238,22 @@
         return element.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
     }
 
+    function renderTimePanel(title, startLabel, start, endLabel, end, untilFinished = false, overtime = false) {
+        const nextDay = !untilFinished && start && end && scheduleTime(end) < scheduleTime(start);
+        return `<section class="wh-time-panel ${overtime ? 'wh-overtime' : ''}">
+            <h5>${title}</h5>
+            <dl><div><dt>${startLabel}</dt><dd>${scheduleTime(start) || 'Belum diatur'}</dd></div>
+                <div><dt>${endLabel}</dt><dd>${untilFinished ? 's/d selesai' : (scheduleTime(end) || 'Belum diatur')}</dd></div></dl>
+            ${nextDay ? '<small>Pulang hari berikutnya</small>' : ''}
+        </section>`;
+    }
+
     function syncOvertimeEnd() {
         const untilFinished = document.getElementById('lembur-sampai-selesai').checked;
         const endInput = document.getElementById('jam-lembur-pulang');
         endInput.disabled = untilFinished;
         if (untilFinished) endInput.value = '';
+        endInput.closest('div').style.opacity = untilFinished ? '0.6' : '1';
     }
 
     document.getElementById('lembur-sampai-selesai').addEventListener('change', syncOvertimeEnd);
@@ -268,25 +310,25 @@
 
             emptyState.classList.add('hidden');
             
-            container.innerHTML = groups.map(items => {
+            container.innerHTML = groups.map((items, groupIndex) => {
                 const schedule = items[0];
                 const departments = items.map(item => {
                     const active = Number(item.is_active) === 1;
                     return `
-                        <div class="flex flex-wrap items-center justify-between gap-2 py-3" id="shift-card-${Number(item.id)}">
+                        <div class="wh-department flex flex-wrap items-center justify-between" id="shift-card-${Number(item.id)}">
                             <div class="min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h4 class="text-sm font-bold text-gray-900 break-words">${escapeHtml(item.departemen)}</h4>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-50 text-gray-600 border border-gray-200'}">${active ? 'AKTIF' : 'NON-AKTIF'}</span>
                                 </div>
-                                <p class="mt-1 text-xs text-gray-500">Toleransi hari biasa: ${Number(item.toleransi_keterlambatan ?? 0)} menit ? Sabtu: ${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</p>
+                                <div class="wh-tolerance"><span>Toleransi hari biasa: <strong>${Number(item.toleransi_keterlambatan ?? 0)} menit</strong></span><span>Sabtu: <strong>${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</strong></span></div>
                             </div>
                             <div class="flex gap-2">
                                 <button onclick="editShift(${Number(item.id)})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition" title="Edit departemen" aria-label="Edit ${escapeHtml(item.departemen)}">
-                                    <i class="fa-solid fa-pen-to-square"></i>
+                                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit
                                 </button>
                                 <button onclick="deleteShift(${Number(item.id)})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition" title="Hapus departemen" aria-label="Hapus ${escapeHtml(item.departemen)}">
-                                    <i class="fa-solid fa-trash"></i>
+                                    <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus
                                 </button>
                             </div>
                         </div>`;
@@ -294,12 +336,16 @@
 
                 return `
                     <div class="p-4 border border-gray-200 rounded-lg card-animate bg-white">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                            <h4 class="text-sm font-bold text-gray-900">Hari biasa: ${scheduleTime(schedule.jam_masuk) || '-'} ? ${scheduleTime(schedule.jam_keluar) || '-'}</h4>
-                            <span class="text-xs text-gray-500">${items.length} Departemen</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <h4 class="text-base font-bold text-gray-900">Jadwal ${groupIndex + 1}</h4>
+                            <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">${items.length} Departemen</span>
                         </div>
-                        <p class="mb-3 text-xs text-gray-500"><i class="fa-solid fa-calendar-day text-gray-400"></i> Sabtu: ${scheduleTime(schedule.jam_masuk_sabtu) || '-'} ? ${scheduleTime(schedule.jam_keluar_sabtu) || '-'}</p>
-                        <p class="mb-3 text-xs text-gray-500">Lembur: ${scheduleTime(schedule.jam_lembur_mulai) || '-'} - ${Number(schedule.lembur_sampai_selesai) === 1 ? 's/d selesai' : (scheduleTime(schedule.jam_lembur_pulang) || '-')}${!Number(schedule.lembur_sampai_selesai) && schedule.jam_lembur_mulai && schedule.jam_lembur_pulang && scheduleTime(schedule.jam_lembur_pulang) < scheduleTime(schedule.jam_lembur_mulai) ? ' (hari berikutnya)' : ''}</p>
+                        <div class="wh-schedule-grid">
+                            ${renderTimePanel('Hari biasa', 'Masuk', schedule.jam_masuk, 'Pulang', schedule.jam_keluar)}
+                            ${renderTimePanel('Hari Sabtu', 'Masuk', schedule.jam_masuk_sabtu, 'Pulang', schedule.jam_keluar_sabtu)}
+                            ${renderTimePanel('Lembur', 'Mulai', schedule.jam_lembur_mulai, 'Pulang', schedule.jam_lembur_pulang, Number(schedule.lembur_sampai_selesai) === 1, true)}
+                        </div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Departemen yang menggunakan jadwal ini</p>
                         <div class="divide-y divide-gray-100 border-t border-gray-100">${departments}</div>
                     </div>`;
             }).join('');
