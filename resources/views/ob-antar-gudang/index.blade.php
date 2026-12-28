@@ -558,7 +558,7 @@
                                         <input type="checkbox" name="is_zona_mobil_panjang" id="modal_zona_mobil_panjang" value="1" class="h-4 w-4 rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500">
                                         <span>Memakai mobil panjang</span>
                                     </label>
-                                    <p class="mt-1 pl-6 text-[10px] text-indigo-700">Tarif Rp 150.000 per kontainer. Pilih satu kontainer 20 ft tambahan; Grand Total Rp 300.000.</p>
+                                    <p id="long_vehicle_rate_hint" class="mt-1 pl-6 text-[10px] text-indigo-700">Tarif Rp 150.000 per kontainer. Pilih satu kontainer 20 ft tambahan; Grand Total Rp 300.000.</p>
                                 </div>
 
                                 <div id="modal_sekalian_antar_wrapper" class="hidden rounded-md border border-emerald-200 bg-emerald-50 p-3">
@@ -1092,6 +1092,24 @@
             || document.getElementById('modal_langsung_antar').checked;
         const pricelistSelect = document.getElementById('pricelist_id');
         const pricelistStar = document.getElementById('pricelist_required_star');
+        const originOption = document.getElementById('modal_gudang_id').selectedOptions[0];
+        const isKgsOrigin = originOption?.dataset.isKgs === '1';
+        const statusService = document.getElementById('modal_status_service').value;
+        const statusKontainer = document.getElementById('modal_status_kontainer').value;
+        const kgsLongRates = Array.from(pricelistSelect.options).filter(option =>
+            option.dataset.isKgs === '1' && option.dataset.ukuran === '40'
+            && option.dataset.statusService === statusService
+            && option.dataset.statusKontainer === (statusService === 'service' ? '' : statusKontainer)
+        );
+        const kgsLongRate = kgsLongRates.length === 1 ? kgsLongRates[0].dataset.biaya : null;
+        document.getElementById('long_vehicle_rate_hint').textContent = isKgsOrigin
+            ? 'Tarif total mengikuti pricelist 40 ft Depo KGS. Pilih satu kontainer 20 ft tambahan.'
+            : 'Tarif Rp 150.000 per kontainer. Pilih satu kontainer 20 ft tambahan; Grand Total Rp 300.000.';
+        if (longVehicleActive && isKgsOrigin) {
+            document.getElementById('paired_ob_total').textContent = kgsLongRate !== null
+                ? 'Grand Total: Rp ' + new Intl.NumberFormat('id-ID').format(Number(kgsLongRate)) + ' (pricelist 40 ft KGS)'
+                : 'Pricelist 40 ft Depo KGS untuk status ini belum tersedia.';
+        }
 
         pricelistSelect.required = !isCustomRate;
         if (pricelistStar) {
@@ -1104,7 +1122,7 @@
         }
 
         if (document.getElementById('modal_zona_mobil_panjang').checked) {
-            document.getElementById('nominal').value = '300000';
+            document.getElementById('nominal').value = isKgsOrigin ? (kgsLongRate ?? '') : '300000';
             return;
         }
 

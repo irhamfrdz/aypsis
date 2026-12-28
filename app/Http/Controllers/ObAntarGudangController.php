@@ -472,6 +472,19 @@ class ObAntarGudangController extends Controller
             }
         }
 
+        $kgsLongVehiclePrice = null;
+        if ($validated['is_zona_mobil_panjang'] && ($isInputKgs || ($isDepoKgs && ! $isInputZona && ! $isInputSpm && ! $isInputDpe && ! $isInputFortune))) {
+            $rates = MasterPricelistObAntarGudang::where('size_kontainer', '40ft')
+                ->where('status_service', $validated['status_service'])
+                ->where('status_kontainer', $validated['status_service'] === 'service' ? null : $validated['status_kontainer'])
+                ->whereHas('gudangTujuan', fn ($query) => $query->where('nama_gudang', 'like', '%kgs%'))
+                ->get();
+            if ($rates->count() !== 1) {
+                return back()->withInput()->with('error', 'Pricelist 40 ft Depo KGS untuk status ini belum tersedia atau duplikat. Lengkapi pricelist terlebih dahulu.');
+            }
+            $kgsLongVehiclePrice = $rates->first()->biaya;
+        }
+
         try {
             DB::beginTransaction();
 
@@ -519,7 +532,7 @@ class ObAntarGudangController extends Controller
 
             $tagihan->biaya = match (true) {
                 $validated['is_langsung_antar'] => self::FORTUNE_LANGSUNG_ANTAR_BIAYA,
-                $validated['is_zona_mobil_panjang'] => self::ZONA_MOBIL_PANJANG_BIAYA,
+                $validated['is_zona_mobil_panjang'] => $kgsLongVehiclePrice ?? self::ZONA_MOBIL_PANJANG_BIAYA,
                 $validated['is_sekalian_antar'] => $sekalianAntarBiaya,
                 $validated['is_ckls_mobil_panjang'] => self::CKLS_MOBIL_PANJANG_BIAYA_20FT,
                 $validated['is_combo'] => $comboBiaya,
@@ -528,7 +541,9 @@ class ObAntarGudangController extends Controller
 
             if ($comboContainer) {
                 $tagihan->nomor_kontainer_kedua = $comboNumber;
-                $tagihan->biaya = ($validated['is_combo'] ? $comboBiaya : self::ZONA_MOBIL_PANJANG_BIAYA) * 2;
+                $tagihan->biaya = $validated['is_zona_mobil_panjang'] && $kgsLongVehiclePrice !== null
+                    ? $kgsLongVehiclePrice
+                    : ($validated['is_combo'] ? $comboBiaya : self::ZONA_MOBIL_PANJANG_BIAYA) * 2;
             }
             if (! $comboContainer || $itemIndex === 0) {
                 $tagihan->save();

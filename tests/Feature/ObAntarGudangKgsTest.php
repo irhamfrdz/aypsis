@@ -94,7 +94,8 @@ class ObAntarGudangKgsTest extends TestCase
             ['id' => 2, 'nomor_seri_gabungan' => 'AYPU0000002', 'ukuran' => '20', 'gudangs_id' => 1],
         ]);
         DB::table('master_pricelist_ob_antar_gudang')->insert([
-            ['id' => 28, 'size_kontainer' => '20ft', 'status_service' => 'non_service', 'status_kontainer' => 'full', 'gudang_tujuan_id' => 1, 'biaya' => 150000],
+            ['id' => 28, 'size_kontainer' => '20ft', 'status_service' => 'non_service', 'status_kontainer' => 'full', 'gudang_tujuan_id' => 1, 'biaya' => 200000],
+            ['id' => 29, 'size_kontainer' => '40ft', 'status_service' => 'non_service', 'status_kontainer' => 'full', 'gudang_tujuan_id' => 1, 'biaya' => 400000],
             ['id' => 9, 'size_kontainer' => '20ft', 'status_service' => 'non_service', 'status_kontainer' => 'full', 'gudang_tujuan_id' => 2, 'biaya' => 200000],
             ['id' => 4, 'size_kontainer' => '20ft', 'status_service' => 'service', 'status_kontainer' => null, 'gudang_tujuan_id' => null, 'biaya' => 75000],
         ]);
@@ -106,8 +107,9 @@ class ObAntarGudangKgsTest extends TestCase
     public static function tariffCases(): array
     {
         return [
-            'KGS uses its own pricelist, ignoring posted nominal' => [[], 150000, false],
-            'KGS origin mobil panjang' => [['is_zona_mobil_panjang' => 1, 'pricelist_id' => null, 'combo_kontainer' => 'stock:2'], 300000, true],
+            'KGS uses its own pricelist, ignoring posted nominal' => [[], 200000, false],
+            'KGS origin mobil panjang uses 40ft total' => [['is_zona_mobil_panjang' => 1, 'pricelist_id' => null, 'combo_kontainer' => 'stock:2'], 400000, true],
+            'ZONA mobil panjang retained' => [['gudang_id' => 2, 'is_zona_mobil_panjang' => 1, 'pricelist_id' => null, 'combo_kontainer' => 'stock:2'], 300000, true],
             'KGS destination combo without service' => [['gudang_id' => 3, 'gudang_tujuan_id' => 1, 'is_combo' => 1, 'combo_kontainer' => 'stock:2'], 300000, true],
             'KGS sekalian antar follows ZONA' => [['is_sekalian_antar' => 1, 'pricelist_id' => null], 50000, false],
             'ZONA regular tariff retained' => [['gudang_id' => 2, 'pricelist_id' => 9], 200000, false],
@@ -141,6 +143,24 @@ class ObAntarGudangKgsTest extends TestCase
         $this->assertArrayHasKey('error', $response->getSession()->all());
         $this->assertDatabaseCount('tagihan_ob', 0);
         $this->assertDatabaseCount('history_kontainers', 0);
+    }
+
+    public function test_kgs_long_vehicle_reads_the_current_40ft_price(): void
+    {
+        DB::table('master_pricelist_ob_antar_gudang')->where('id', 29)->update(['biaya' => 450000]);
+        $response = $this->store(['is_zona_mobil_panjang' => 1, 'pricelist_id' => null, 'combo_kontainer' => 'stock:2']);
+        $this->assertArrayHasKey('success', $response->getSession()->all());
+        $this->assertDatabaseHas('tagihan_ob', ['biaya' => 450000]);
+    }
+
+    public function test_missing_kgs_40ft_price_does_not_create_a_bill_or_move_containers(): void
+    {
+        DB::table('master_pricelist_ob_antar_gudang')->where('id', 29)->delete();
+        $response = $this->store(['is_zona_mobil_panjang' => 1, 'pricelist_id' => null, 'combo_kontainer' => 'stock:2']);
+        $this->assertArrayHasKey('error', $response->getSession()->all());
+        $this->assertDatabaseCount('tagihan_ob', 0);
+        $this->assertDatabaseCount('history_kontainers', 0);
+        $this->assertDatabaseHas('stock_kontainers', ['id' => 1, 'gudangs_id' => 1]);
     }
 
     private function store(array $overrides)
