@@ -56,6 +56,28 @@ class PelindoRcTest extends TestCase
         ]);
     }
 
+    public function test_lcl_empty_packaging_is_not_treated_as_an_empty_container(): void
+    {
+        foreach (['Keramik, Keramik', 'Lampu Dinding', 'Mak Ludes', 'Makaroni', 'Sambal Saos, Dus kosong @10pcs'] as $goods) {
+            DB::table('manifests')->insert([
+                'nama_kapal' => 'KM. SUMBER ABADI 178', 'no_voyage' => 'SA14JP26',
+                'nomor_kontainer' => 'AYPU0112500', 'size_kontainer' => '20ft',
+                'tipe_kontainer' => 'LCL', 'nama_barang' => $goods,
+            ]);
+        }
+
+        $service = app(PelindoRcService::class);
+        $containers = $service->containers('KM SUMBER ABADI 178', 'SA14JP26', 'Jakarta');
+        $this->assertCount(1, $containers);
+        $this->assertSame('AYPU0112500', $containers[0]['nomor_kontainer']);
+        $this->assertSame('full', $containers[0]['status_kontainer']);
+        $this->assertNull($containers[0]['error']);
+        $fullPrice = DB::table('pricelist_pelindos')->where('ukuran', '20')->where('status_kontainer', 'full')->value('id');
+        $quote = $service->quote('KM SUMBER ABADI 178', 'SA14JP26', ['AYPU0112500'], 'Jakarta', ['AYPU0112500' => [$fullPrice]]);
+        $this->assertCount(1, $quote['lines']);
+        $this->assertSame(765000, $quote['total_cents']);
+    }
+
     public function test_jakarta_lists_all_active_container_activities_and_bills_selected_days(): void
     {
         $ids = [];

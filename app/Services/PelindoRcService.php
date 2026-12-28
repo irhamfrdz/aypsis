@@ -56,7 +56,10 @@ class PelindoRcService
                 continue;
             }
             $size = preg_match('/(?:^|\D)(20|40)(?:\D|$)/', (string) $manifest->size_kontainer, $match) ? $match[1] : null;
-            $status = preg_match('/EMPTY|KOSONG/i', (string) $manifest->nama_barang) ? 'empty' : 'full';
+            // LCL rows describe goods inside a loaded container. A commodity
+            // such as "Dus kosong" does not mean the container itself is empty.
+            $isLcl = strtolower(trim((string) $manifest->tipe_kontainer)) === 'lcl';
+            $status = ! $isLcl && preg_match('/EMPTY|KOSONG/i', (string) $manifest->nama_barang) ? 'empty' : 'full';
             $matches = $prices->filter(fn ($price) => preg_replace('/\D/', '', (string) $price->ukuran) === $size
                 && strtolower($price->status_kontainer) === $status);
             $hasActivities = $activityPrices->contains(fn ($price) => preg_replace('/\D/', '', (string) $price['ukuran']) === $size
