@@ -99,6 +99,7 @@
         <div class="report-title">Rincian Pemakaian Stock Ban dan Barang Lainnya</div>
         <div class="report-period">Dari {{ \Carbon\Carbon::parse($filters['start_date'])->format('d M Y') }} ke {{ \Carbon\Carbon::parse($filters['end_date'])->format('d M Y') }}</div>
     </div>
+    <p>Biaya berdasarkan harga beli stok saat ini. Setiap pemakaian ban dihitung 1 unit. Harga yang belum tercatat ditampilkan sebagai "-" dan tidak masuk total.</p>
     <div class="filter-text">Filter berdasarkan : Tanggal, Aktiva / Kendaraan</div>
     <table class="info-table">
         <tr><td class="label-col">Kategori Pemakai</td><td class="value-col">: Kendaraan</td></tr>
@@ -107,7 +108,7 @@
     <table class="data-table">
         <thead>
             <tr>
-                @foreach(['Tanggal Pakai', 'Bukti Pakai', 'Tipe Ban', 'Kondisi / Siklus', 'Merek', 'Ukuran', 'Nomor Seri', 'Penerima', 'Keterangan'] as $heading)
+                @foreach(['Tanggal Pakai', 'Bukti Pakai', 'Tipe Ban', 'Kondisi / Siklus', 'Merek', 'Ukuran', 'Nomor Seri', 'Penerima', 'Harga Satuan', 'Total Biaya', 'Keterangan'] as $heading)
                     <th>{{ $heading }}</th>
                 @endforeach
             </tr>
@@ -128,12 +129,15 @@
                     <td>{{ $ban->ukuran ?: '-' }}</td>
                     <td>{{ $ban->nomor_seri ?: '-' }}</td>
                     <td>{{ $ban->penerima_name ?: '-' }}</td>
+                    <td class="right">{{ $ban->harga_satuan === null ? '-' : 'Rp ' . number_format($ban->harga_satuan, 0, ',', '.') }}</td>
+                    <td class="right">{{ $ban->total_biaya === null ? '-' : 'Rp ' . number_format($ban->total_biaya, 0, ',', '.') }}</td>
                     <td>{{ $ban->keterangan ?: '-' }}</td>
                 </tr>
             @empty
-                <tr><td colspan="9" class="center" style="padding: 20px;">Tidak ada transaksi pemakaian dalam periode ini.</td></tr>
+                <tr><td colspan="11" class="center" style="padding: 20px;">Tidak ada transaksi pemakaian dalam periode ini.</td></tr>
             @endforelse
-            <tr class="totals-row"><td colspan="9">TOTAL: {{ number_format($items->count(), 0, ',', '.') }} pemakaian ban</td></tr>
+            <tr class="totals-row"><td colspan="11">TOTAL: {{ number_format($items->count(), 0, ',', '.') }} pemakaian ban</td></tr>
+            <tr class="totals-row"><td colspan="9">TOTAL BIAYA BAN</td><td class="right">Rp {{ number_format($items->sum('total_biaya'), 0, ',', '.') }}</td><td></td></tr>
         </tbody>
     </table>
     @include('stock-ban._pemakaian-barang-lainnya', ['otherTotal' => $otherItems->count()])

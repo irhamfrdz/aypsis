@@ -20,11 +20,12 @@
                 <a href="{{ route('stock-ban.pemakaian') }}" class="px-4 py-2 border rounded-lg hover:bg-gray-50">Pilih Aktiva / Periode</a>
             </div>
         </div>
+        <p class="px-6 py-3 text-sm text-gray-600">Biaya berdasarkan harga beli stok saat ini. Setiap pemakaian ban dihitung 1 unit. Harga yang belum tercatat ditampilkan sebagai "-" dan tidak masuk subtotal.</p>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm text-left divide-y divide-gray-200">
                 <thead class="bg-gray-50">
                     <tr>
-                        @foreach(['Tanggal', 'Bukti Pakai', 'Tipe Ban', 'Kondisi / Siklus', 'Merek', 'Ukuran', 'Nomor Seri', 'Penerima', 'Keterangan'] as $heading)
+                        @foreach(['Tanggal', 'Bukti Pakai', 'Tipe Ban', 'Kondisi / Siklus', 'Merek', 'Ukuran', 'Nomor Seri', 'Penerima', 'Harga Satuan', 'Total Biaya', 'Keterangan'] as $heading)
                             <th class="px-4 py-3">{{ $heading }}</th>
                         @endforeach
                     </tr>
@@ -45,12 +46,15 @@
                             <td class="px-4 py-3">{{ $ban->ukuran ?: '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->nomor_seri ?: '-' }}</td>
                             <td class="px-4 py-3">{{ $ban->penerima_name ?: '-' }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap text-right">{{ $ban->harga_satuan === null ? '-' : 'Rp ' . number_format($ban->harga_satuan, 0, ',', '.') }}</td>
+                            <td class="px-4 py-3 whitespace-nowrap text-right">{{ $ban->total_biaya === null ? '-' : 'Rp ' . number_format($ban->total_biaya, 0, ',', '.') }}</td>
                             <td class="px-4 py-3">{{ $ban->keterangan ?: '-' }}</td>
                         </tr>
                     @empty
-                        <tr><td colspan="9" class="px-4 py-10 text-center text-gray-500">Tidak ada pemakaian ban untuk aktiva dan periode yang dipilih.</td></tr>
+                        <tr><td colspan="11" class="px-4 py-10 text-center text-gray-500">Tidak ada pemakaian ban untuk aktiva dan periode yang dipilih.</td></tr>
                     @endforelse
                 </tbody>
+                <tfoot><tr class="font-semibold bg-gray-50"><td colspan="9" class="px-4 py-3">Subtotal biaya ban (halaman ini)</td><td class="px-4 py-3 whitespace-nowrap text-right">Rp {{ number_format($items->sum('total_biaya'), 0, ',', '.') }}</td><td></td></tr></tfoot>
             </table>
         </div>
         <div class="p-4">{{ $items->links() }}</div>

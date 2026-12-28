@@ -48,6 +48,7 @@ class StockBanController extends Controller
 
         if ($request->routeIs('stock-ban.pemakaian.print')) {
             $items = $query->get();
+            $this->prepareBanUsageCosts($items);
             $otherItems = $otherQuery->get();
             $this->prepareOtherUsageItems($otherItems);
 
@@ -55,10 +56,27 @@ class StockBanController extends Controller
         }
 
         $items = $query->paginate(25)->withQueryString();
+        $this->prepareBanUsageCosts($items->getCollection());
         $otherItems = $otherQuery->paginate(25, ['*'], 'other_page')->withQueryString();
         $this->prepareOtherUsageItems($otherItems->getCollection());
 
         return view('stock-ban.hasil-pemakaian', compact('mobil', 'items', 'otherItems', 'filters'));
+    }
+
+    private function prepareBanUsageCosts(\Illuminate\Support\Collection $items): void
+    {
+        $prices = [];
+        foreach (['stock_bans', 'stock_ban_luar_batams'] as $table) {
+            $ids = $items->where('source_type', $table)->pluck('source_id')->unique();
+            $prices[$table] = $ids->isEmpty() ? collect() : DB::table($table)
+                ->whereIn('id', $ids)->pluck('harga_beli', 'id');
+        }
+
+        foreach ($items as $item) {
+            $item->harga_satuan = ($prices[$item->source_type] ?? collect())->get($item->source_id);
+            // Each history row records one tire installation.
+            $item->total_biaya = $item->harga_satuan;
+        }
     }
 
     private function prepareOtherUsageItems(\Illuminate\Support\Collection $items): void
@@ -86,6 +104,8 @@ class StockBanController extends Controller
             $item->nama_barang = $stock?->namaStockBan?->nama ?? $fallbackName;
             $item->ukuran_barang = $stock?->ukuran;
             $item->satuan_barang = $stock?->type;
+            $item->harga_satuan = $stock?->harga_beli;
+            $item->total_biaya = $item->harga_satuan === null ? null : $item->qty * $item->harga_satuan;
         }
     }
 
