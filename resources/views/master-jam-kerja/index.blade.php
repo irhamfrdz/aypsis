@@ -112,7 +112,10 @@
                             <input type="time" id="jam-lembur-pulang" class="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                         </div>
                     </div>
-                    <p class="text-xs text-gray-500">Opsional, isi kedua jam. Jam pulang yang lebih awal dari jam mulai berarti pulang keesokan hari.</p>
+                    <label class="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                        <input type="checkbox" id="lembur-sampai-selesai" class="w-4 h-4 text-blue-600 border-gray-300 rounded"> s/d selesai
+                    </label>
+                    <p class="text-xs text-gray-500">Opsional, isi kedua jam atau centang s/d selesai untuk mengosongkan jam pulang. Jam pulang yang lebih awal dari jam mulai berarti pulang keesokan hari.</p>
                 </div>
 
                 <div class="flex items-center gap-2 py-1">
@@ -191,7 +194,7 @@
                 item.jam_masuk, item.jam_keluar,
                 item.jam_masuk_sabtu, item.jam_keluar_sabtu,
                 item.jam_lembur_mulai, item.jam_lembur_pulang
-            ].map(scheduleTime));
+            ].map(scheduleTime).concat(Number(item.lembur_sampai_selesai ?? 0)));
             if (!groups.has(key)) groups.set(key, []);
             groups.get(key).push(item);
         });
@@ -203,6 +206,15 @@
         element.textContent = value;
         return element.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
     }
+
+    function syncOvertimeEnd() {
+        const untilFinished = document.getElementById('lembur-sampai-selesai').checked;
+        const endInput = document.getElementById('jam-lembur-pulang');
+        endInput.disabled = untilFinished;
+        if (untilFinished) endInput.value = '';
+    }
+
+    document.getElementById('lembur-sampai-selesai').addEventListener('change', syncOvertimeEnd);
 
     async function loadDepartments() {
         const departmentSelect = document.getElementById('departemen');
@@ -287,7 +299,7 @@
                             <span class="text-xs text-gray-500">${items.length} Departemen</span>
                         </div>
                         <p class="mb-3 text-xs text-gray-500"><i class="fa-solid fa-calendar-day text-gray-400"></i> Sabtu: ${scheduleTime(schedule.jam_masuk_sabtu) || '-'} ? ${scheduleTime(schedule.jam_keluar_sabtu) || '-'}</p>
-                        <p class="mb-3 text-xs text-gray-500">Lembur: ${scheduleTime(schedule.jam_lembur_mulai) || '-'} - ${scheduleTime(schedule.jam_lembur_pulang) || '-'}${schedule.jam_lembur_mulai && schedule.jam_lembur_pulang && scheduleTime(schedule.jam_lembur_pulang) < scheduleTime(schedule.jam_lembur_mulai) ? ' (hari berikutnya)' : ''}</p>
+                        <p class="mb-3 text-xs text-gray-500">Lembur: ${scheduleTime(schedule.jam_lembur_mulai) || '-'} - ${Number(schedule.lembur_sampai_selesai) === 1 ? 's/d selesai' : (scheduleTime(schedule.jam_lembur_pulang) || '-')}${!Number(schedule.lembur_sampai_selesai) && schedule.jam_lembur_mulai && schedule.jam_lembur_pulang && scheduleTime(schedule.jam_lembur_pulang) < scheduleTime(schedule.jam_lembur_mulai) ? ' (hari berikutnya)' : ''}</p>
                         <div class="divide-y divide-gray-100 border-t border-gray-100">${departments}</div>
                     </div>`;
             }).join('');
@@ -310,13 +322,14 @@
         const is_active = document.getElementById('is-active').checked ? 1 : 0;
 
         const jam_lembur_mulai = document.getElementById('jam-lembur-mulai').value || null;
-        const jam_lembur_pulang = document.getElementById('jam-lembur-pulang').value || null;
-        if (Boolean(jam_lembur_mulai) !== Boolean(jam_lembur_pulang)) {
-            showToast('', 'Isi jam mulai dan jam pulang lembur sekaligus.', 'rose');
+        const lembur_sampai_selesai = document.getElementById('lembur-sampai-selesai').checked;
+        const jam_lembur_pulang = lembur_sampai_selesai ? null : (document.getElementById('jam-lembur-pulang').value || null);
+        if ((lembur_sampai_selesai && !jam_lembur_mulai) || (!lembur_sampai_selesai && Boolean(jam_lembur_mulai) !== Boolean(jam_lembur_pulang))) {
+            showToast('', 'Isi jam mulai lembur dan pilih jam pulang atau s/d selesai.', 'rose');
             return;
         }
 
-        const payload = { jam_lembur_mulai, jam_lembur_pulang, departemen, jam_masuk, jam_keluar, toleransi_keterlambatan, jam_masuk_sabtu, jam_keluar_sabtu, toleransi_keterlambatan_sabtu, is_active };
+        const payload = { lembur_sampai_selesai, jam_lembur_mulai, jam_lembur_pulang, departemen, jam_masuk, jam_keluar, toleransi_keterlambatan, jam_masuk_sabtu, jam_keluar_sabtu, toleransi_keterlambatan_sabtu, is_active };
         
         try {
             let response;
@@ -351,6 +364,8 @@
 
         document.getElementById('jam-lembur-mulai').value = scheduleTime(item.jam_lembur_mulai);
         document.getElementById('jam-lembur-pulang').value = scheduleTime(item.jam_lembur_pulang);
+        document.getElementById('lembur-sampai-selesai').checked = Number(item.lembur_sampai_selesai) === 1;
+        syncOvertimeEnd();
         document.getElementById('shift-id').value = item.id;
         document.getElementById('departemen').value = item.departemen;
         document.getElementById('jam-masuk').value = item.jam_masuk.substring(0, 5);
@@ -391,6 +406,8 @@
     function resetForm() {
         document.getElementById('jam-lembur-mulai').value = '';
         document.getElementById('jam-lembur-pulang').value = '';
+        document.getElementById('lembur-sampai-selesai').checked = false;
+        syncOvertimeEnd();
         document.getElementById('shift-id').value = '';
         document.getElementById('departemen').value = '';
         document.getElementById('jam-masuk').value = '';
