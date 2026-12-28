@@ -1808,6 +1808,7 @@
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ukuran</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type / Satuan</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Qty Available</th>
+                            <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Harga Beli</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Lokasi</th>
                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tgl Masuk (Latest)</th>
                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Aksi</th>
@@ -1826,6 +1827,7 @@
                                     'ukuran' => $item->ukuran ?? '-',
                                     'type' => $item->type ?? 'pcs',
                                     'qty' => $item->qty,
+                                    'harga_beli' => $item->harga_beli,
                                     'lokasi' => $item->lokasi ?? '-',
                                     'tanggal_masuk' => $item->tanggal_masuk,
                                     'url_use' => url('stock-ban/ban-dalam/'.$item->id.'/use'),
@@ -1844,6 +1846,7 @@
                                     'ukuran' => $item->ukuran ?? '-',
                                     'type' => $item->type ?? 'pcs',
                                     'qty' => $item->qty,
+                                    'harga_beli' => $item->harga_beli,
                                     'lokasi' => $item->lokasi ?? '-',
                                     'tanggal_masuk' => $item->tanggal_masuk,
                                     'url_use' => url('stock-ban/ban-dalam/'.$item->id.'/use'),
@@ -1862,6 +1865,7 @@
                                     'ukuran' => $item->ukuran ?? '-',
                                     'type' => $item->type ?? 'pcs',
                                     'qty' => $item->qty,
+                                    'harga_beli' => $item->harga_beli,
                                     'lokasi' => $item->lokasi ?? '-',
                                     'tanggal_masuk' => $item->tanggal_masuk,
                                     'url_use' => url('stock-ban/ban-dalam/'.$item->id.'/use'),
@@ -1880,6 +1884,7 @@
                                     'ukuran' => $item->ukuran ?? '-',
                                     'type' => $item->type ?? 'pcs',
                                     'qty' => $item->qty,
+                                    'harga_beli' => $item->harga_beli,
                                     'lokasi' => $item->lokasi ?? '-',
                                     'tanggal_masuk' => $item->tanggal_masuk,
                                     'url_use' => url('stock-ban/ban-dalam/'.$item->id.'/use'),
@@ -1898,6 +1903,7 @@
                                     'ukuran' => $item->ukuran ?? '-',
                                     'type' => $item->type ?? 'pcs',
                                     'qty' => $item->qty,
+                                    'harga_beli' => $item->harga_beli,
                                     'lokasi' => $item->lokasi ?? '-',
                                     'tanggal_masuk' => $item->tanggal_masuk,
                                     'url_use' => url('stock-ban/ban-dalam/'.$item->id.'/use'),
@@ -1930,6 +1936,7 @@
                                     'ukuran' => $item->ukuran ?? '-',
                                     'type' => $item->type ?? 'pcs',
                                     'qty' => $item->qty,
+                                    'harga_beli' => $item->harga_beli,
                                     'lokasi' => $item->lokasi ?? '-',
                                     'tanggal_masuk' => $item->tanggal_masuk,
                                     'url_use' => url('stock-ban/ban-dalam/'.$item->id.'/use'),
@@ -1967,6 +1974,9 @@
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-bold">
                                 {{ $item->qty }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-500">
+                                {{ $item->harga_beli === null ? '-' : 'Rp ' . number_format($item->harga_beli, 0, ',', '.') }}
                             </td>
                             <td class="px-6 py-4 text-sm text-gray-500 max-w-[150px] break-words">
                                 {{ $item->lokasi }}
@@ -2006,7 +2016,7 @@
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="8" class="px-6 py-4 text-center text-sm text-gray-500">Tidak ada data barang lainnya</td>
+                            <td colspan="9" class="px-6 py-4 text-center text-sm text-gray-500">Tidak ada data barang lainnya</td>
                         </tr>
                         @endforelse
                     </tbody>
@@ -2036,6 +2046,7 @@
                         </div>
                     </div>
                     <h4 class="font-bold text-gray-900 mb-1">{{ $item->nama }}</h4>
+                    <p class="text-xs text-gray-600 mb-2">Harga Beli: <span class="font-semibold">{{ $item->harga_beli === null ? '-' : 'Rp ' . number_format($item->harga_beli, 0, ',', '.') }}</span></p>
                     <p class="text-xs text-gray-500 mb-3"><i class="fas fa-expand-arrows-alt mr-1"></i> {{ $item->ukuran }} | <i class="fas fa-map-marker-alt mr-1"></i> {{ $item->lokasi }}</p>
                     
                     <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-gray-50">

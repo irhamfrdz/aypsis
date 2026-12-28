@@ -258,7 +258,7 @@ class StockBanController extends Controller
             $request->validate([
                 'nama_stock_ban_id' => 'required|exists:nama_stock_bans,id',
                 'qty' => 'required|integer|min:0',
-                'harga_beli' => 'nullable|numeric|min:0',
+                'harga_beli' => 'required|numeric|min:0.01',
                 'ukuran' => 'nullable|string|max:255',
                 'tanggal_masuk' => 'required|date',
                 'lokasi' => 'nullable|string|max:255',
@@ -292,7 +292,7 @@ class StockBanController extends Controller
             $request->validate([
                 'nama_stock_ban_id' => 'required|exists:nama_stock_bans,id',
                 'qty' => 'required|integer|min:0',
-                'harga_beli' => 'nullable|numeric|min:0',
+                'harga_beli' => 'required|numeric|min:0.01',
                 'ukuran' => 'nullable|string|max:255',
                 'tanggal_masuk' => 'required|date',
                 'lokasi' => 'nullable|string|max:255',
@@ -325,7 +325,7 @@ class StockBanController extends Controller
             $request->validate([
                 'nama_stock_ban_id' => 'required|exists:nama_stock_bans,id',
                 'qty' => 'required|integer|min:0',
-                'harga_beli' => 'nullable|numeric|min:0',
+                'harga_beli' => 'required|numeric|min:0.01',
                 'ukuran' => 'nullable|string|max:255',
                 'tanggal_masuk' => 'required|date',
                 'lokasi' => 'nullable|string|max:255',
@@ -370,7 +370,7 @@ class StockBanController extends Controller
             'ukuran' => 'nullable|string|max:255',
             'kondisi' => 'required|in:afkir,asli,kaleng,kanisir,karung,liter,pail,pcs,rusak',
 
-            'harga_beli' => 'nullable|numeric|min:0',
+            'harga_beli' => 'required|numeric|min:0.01',
             'tempat_beli' => 'nullable|string|max:255',
             'tanggal_masuk' => 'required|date',
             'lokasi' => 'nullable|string|max:255',
@@ -452,7 +452,7 @@ class StockBanController extends Controller
         $request->validate([
             'nama_stock_ban_id' => 'required|exists:nama_stock_bans,id',
             'qty' => 'required|integer|min:0',
-            'harga_beli' => 'nullable|numeric|min:0',
+            'harga_beli' => 'required|numeric|min:0.01',
             'ukuran' => 'nullable|string|max:255',
             'type' => 'nullable|string|max:50',
             'tanggal_masuk' => 'required|date',
@@ -534,7 +534,7 @@ class StockBanController extends Controller
             'ukuran' => 'nullable|string|max:255',
             'kondisi' => 'required|in:afkir,asli,kaleng,kanisir,karung,liter,pail,pcs,rusak',
 
-            'harga_beli' => 'nullable|numeric|min:0',
+            'harga_beli' => 'required|numeric|min:0.01',
             'tempat_beli' => 'nullable|string|max:255',
             'tanggal_masuk' => 'required|date',
             'lokasi' => 'nullable|string|max:255',
