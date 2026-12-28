@@ -5,24 +5,6 @@
 
 @push('styles')
     <style>
-        .custom-scrollbar::-webkit-scrollbar {
-            width: 6px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-            background: #f8fafc;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 3px;
-        }
-        .card-animate {
-            transition: all 0.2s ease-in-out;
-        }
-        .card-animate:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            border-color: #cbd5e1;
-        }
         .working-hours-page { color: #1e293b; }
         .working-hours-page label { font-size: 13px; text-transform: none; letter-spacing: normal; line-height: 1.5; }
         .working-hours-page input:not([type="checkbox"]), .working-hours-page select { min-width: 0; min-height: 44px; font-size: 15px; border-radius: 8px; }
@@ -30,43 +12,39 @@
         .working-hours-page input:disabled { background: #e2e8f0; color: #64748b; cursor: not-allowed; }
         .wh-section { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; background: #f8fafc; }
         .wh-section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: #0f172a; }
-        .wh-schedule-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
-        .wh-time-panel { padding: 14px; border-radius: 10px; border: 1px solid #e2e8f0; background: #f8fafc; }
-        .wh-time-panel h5 { font-size: 13px; font-weight: 700; margin-bottom: 12px; }
-        .wh-time-panel dl { display: grid; gap: 10px; }
-        .wh-time-panel dt { color: #475569; font-size: 12px; }
-        .wh-time-panel dd { color: #0f172a; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; line-height: 1.5; overflow-wrap: anywhere; }
-        .wh-time-panel small { display: block; color: #92400e; font-size: 12px; margin-top: 8px; }
-        .wh-time-panel.wh-overtime { background: #fffbeb; border-color: #fde68a; }
-        .wh-department { padding: 16px 0; gap: 12px; }
-        .wh-department button { min-height: 40px; padding: 8px 10px; font-size: 13px; font-weight: 600; }
-        .wh-tolerance { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 8px; font-size: 13px; color: #475569; }
-        @media (max-width: 640px) {
-            .wh-schedule-grid { grid-template-columns: 1fr; }
-            .wh-time-panel dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .wh-section { padding: 12px; }
-        }
+        .wh-dialog { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 16px; color: #1e293b; }
+        .wh-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+        .wh-dialog-header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px; background: white; border-bottom: 1px solid #e2e8f0; }
+        .wh-table { width: 100%; min-width: 1050px; border-collapse: collapse; font-size: 14px; }
+        .wh-table th { padding: 14px 16px; background: #f8fafc; color: #475569; text-align: left; font-weight: 600; white-space: nowrap; border-bottom: 1px solid #e2e8f0; }
+        .wh-table td { padding: 16px; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
+        .wh-table td[rowspan] { background: #f8fafc; }
+        .wh-table small { display: block; color: #64748b; font-size: 12px; margin-top: 6px; }
+        .wh-table .wh-time { white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums; }
+        .wh-table button { min-height: 40px; padding: 8px; border-radius: 8px; font-weight: 600; }
+        .wh-section { margin-top: 16px; }
+        .wh-section > div + div { margin-top: 12px; }
+        @media (max-width: 640px) { .wh-section { padding: 12px; } }
     </style>
 @endpush
 
 @section('content')
 <div class="working-hours-page">
 <!-- Page Header Card -->
-<div class="bg-white rounded-lg border border-gray-200 p-6 mb-6 shadow-sm">
+<div class="bg-white rounded-lg border border-gray-200 p-6 mb-6 shadow-sm flex flex-wrap items-center justify-between gap-4">
+    <div>
     <h1 class="text-xl font-bold text-gray-900 leading-tight">Kelola Jam Kerja</h1>
     <p class="text-sm text-gray-600 mt-2">Atur jam kerja dan toleransi keterlambatan berdasarkan departemen karyawan.</p>
+    </div>
+    <button type="button" id="add-shift-btn" class="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"><i class="fa-solid fa-plus" aria-hidden="true"></i> Tambah Data</button>
 </div>
 
-<!-- Main Layout Grid -->
-<div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
-    
-    <!-- Form pengaturan -->
-    <div class="xl:col-span-5 flex flex-col gap-6">
-        <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
-            <h3 id="form-title" class="text-sm font-bold text-gray-800 mb-4 pb-2 border-b border-gray-100 flex items-center gap-2">
-                <span class="text-blue-600"><i class="fa-solid fa-plus-minus"></i></span> Tambah Jam Kerja Departemen
-            </h3>
-            
+<dialog id="shift-dialog" class="wh-dialog" aria-labelledby="form-title">
+    <div class="wh-dialog-header">
+        <h3 id="form-title" class="text-base font-bold text-gray-900">Tambah Jam Kerja Departemen</h3>
+        <button type="button" id="close-shift-btn" aria-label="Tutup form" class="rounded-lg px-3 py-2 text-gray-600 hover:bg-gray-100"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="p-5">
             <form id="shift-form" class="space-y-5">
                 <input type="hidden" id="shift-id" value="">
                 
@@ -153,7 +131,7 @@
                 </div>
 
                 <div class="flex gap-2 pt-1">
-                    <button type="button" id="cancel-edit-btn" class="hidden flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 rounded-md text-sm transition">
+                    <button type="button" id="cancel-edit-btn" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium py-2 rounded-md text-sm transition">
                         Batal
                     </button>
                     <button type="submit" class="flex-[2] bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-md text-sm transition shadow-sm">
@@ -161,11 +139,10 @@
                     </button>
                 </div>
             </form>
-        </div>
     </div>
+</dialog>
 
-    <!-- Right Panel: List Card (7 Cols) -->
-    <div class="xl:col-span-7 flex flex-col gap-4 bg-white rounded-lg border border-gray-200 p-5 shadow-sm h-fit min-h-[350px]">
+<div class="flex flex-col gap-4 bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
         <div class="flex flex-wrap gap-3 justify-between items-center mb-2 pb-2 border-b border-gray-100">
             <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2">
                 <span class="text-blue-600"><i class="fa-solid fa-list"></i></span> Kelompok Jam Kerja
@@ -175,16 +152,18 @@
 
         <p class="text-sm text-gray-600">Departemen dengan jadwal yang sama ditampilkan dalam satu kelompok. Toleransi dan status tersedia pada masing-masing departemen.</p>
 
-        <!-- List Container -->
-        <div id="shifts-list" class="space-y-5 flex-1">
-            <!-- Skeletons -->
-            <div class="p-4 border border-gray-100 rounded-lg animate-pulse bg-gray-50 flex justify-between items-center">
-                <div class="space-y-2 w-1/3">
-                    <div class="h-4 bg-gray-200 rounded"></div>
-                    <div class="h-3 bg-gray-200 rounded w-2/3"></div>
-                </div>
-                <div class="h-8 bg-gray-200 rounded w-16"></div>
-            </div>
+        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Tabel jam kerja">
+            <table class="wh-table">
+                <caption class="sr-only">Daftar jam kerja per kelompok jadwal dan departemen</caption>
+                <thead><tr>
+                    <th scope="col">No.</th><th scope="col">Hari biasa<br><span class="font-normal">Masuk - Pulang</span></th>
+                    <th scope="col">Hari Sabtu<br><span class="font-normal">Masuk - Pulang</span></th>
+                    <th scope="col">Lembur<br><span class="font-normal">Mulai - Pulang</span></th>
+                    <th scope="col">Departemen</th><th scope="col">Toleransi<br><span class="font-normal">Hari biasa / Sabtu</span></th>
+                    <th scope="col">Status</th><th scope="col">Aksi</th>
+                </tr></thead>
+                <tbody id="shifts-list"><tr><td colspan="8" class="text-center text-gray-500" role="status">Memuat data jam kerja...</td></tr></tbody>
+            </table>
         </div>
 
         <!-- Empty State -->
@@ -195,8 +174,6 @@
             <h4 class="text-xs font-bold text-gray-800">Belum ada pengaturan departemen</h4>
             <p class="text-[11px] text-gray-500 mt-1">Tambahkan departemen beserta jam kerja dan toleransi keterlambatannya.</p>
         </div>
-    </div>
-
 </div>
 
 <!-- Toast Notification -->
@@ -238,15 +215,20 @@
         return element.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
     }
 
-    function renderTimePanel(title, startLabel, start, endLabel, end, untilFinished = false, overtime = false) {
+    function renderTimeRange(start, end, untilFinished = false) {
+        if (!start && !end && !untilFinished) return '<span class="text-gray-500">Belum diatur</span>';
         const nextDay = !untilFinished && start && end && scheduleTime(end) < scheduleTime(start);
-        return `<section class="wh-time-panel ${overtime ? 'wh-overtime' : ''}">
-            <h5>${title}</h5>
-            <dl><div><dt>${startLabel}</dt><dd>${scheduleTime(start) || 'Belum diatur'}</dd></div>
-                <div><dt>${endLabel}</dt><dd>${untilFinished ? 's/d selesai' : (scheduleTime(end) || 'Belum diatur')}</dd></div></dl>
-            ${nextDay ? '<small>Pulang hari berikutnya</small>' : ''}
-        </section>`;
+        return `<span class="wh-time">${scheduleTime(start) || '-'} - ${untilFinished ? 's/d selesai' : (scheduleTime(end) || '-')}</span>${nextDay ? '<small>Pulang hari berikutnya</small>' : ''}`;
     }
+
+    const shiftDialog = document.getElementById('shift-dialog');
+    document.getElementById('add-shift-btn').addEventListener('click', () => {
+        resetForm();
+        shiftDialog.showModal();
+        document.getElementById('departemen').focus();
+    });
+    document.getElementById('close-shift-btn').addEventListener('click', () => shiftDialog.close());
+    shiftDialog.addEventListener('close', resetForm);
 
     function syncOvertimeEnd() {
         const untilFinished = document.getElementById('lembur-sampai-selesai').checked;
@@ -300,7 +282,7 @@
             
             shiftsData = await response.json();
             const groups = groupShifts(shiftsData);
-            countBadge.innerText = `${groups.length} Jadwal ? ${shiftsData.length} Departemen`;
+            countBadge.innerText = `${groups.length} Jadwal / ${shiftsData.length} Departemen`;
 
             if (shiftsData.length === 0) {
                 container.innerHTML = '';
@@ -312,42 +294,24 @@
             
             container.innerHTML = groups.map((items, groupIndex) => {
                 const schedule = items[0];
-                const departments = items.map(item => {
+                return items.map((item, itemIndex) => {
                     const active = Number(item.is_active) === 1;
-                    return `
-                        <div class="wh-department flex flex-wrap items-center justify-between" id="shift-card-${Number(item.id)}">
-                            <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <h4 class="text-sm font-bold text-gray-900 break-words">${escapeHtml(item.departemen)}</h4>
-                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-50 text-gray-600 border border-gray-200'}">${active ? 'AKTIF' : 'NON-AKTIF'}</span>
-                                </div>
-                                <div class="wh-tolerance"><span>Toleransi hari biasa: <strong>${Number(item.toleransi_keterlambatan ?? 0)} menit</strong></span><span>Sabtu: <strong>${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</strong></span></div>
-                            </div>
-                            <div class="flex gap-2">
-                                <button onclick="editShift(${Number(item.id)})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition" title="Edit departemen" aria-label="Edit ${escapeHtml(item.departemen)}">
-                                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit
-                                </button>
-                                <button onclick="deleteShift(${Number(item.id)})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition" title="Hapus departemen" aria-label="Hapus ${escapeHtml(item.departemen)}">
-                                    <i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus
-                                </button>
-                            </div>
-                        </div>`;
+                    const sharedCells = itemIndex === 0 ? `
+                        <td rowspan="${items.length}">${groupIndex + 1}</td>
+                        <td rowspan="${items.length}">${renderTimeRange(schedule.jam_masuk, schedule.jam_keluar)}</td>
+                        <td rowspan="${items.length}">${renderTimeRange(schedule.jam_masuk_sabtu, schedule.jam_keluar_sabtu)}</td>
+                        <td rowspan="${items.length}">${renderTimeRange(schedule.jam_lembur_mulai, schedule.jam_lembur_pulang, Number(schedule.lembur_sampai_selesai) === 1)}</td>` : '';
+                    return `<tr id="shift-card-${Number(item.id)}">
+                        ${sharedCells}
+                        <td class="font-semibold text-gray-900">${escapeHtml(item.departemen)}</td>
+                        <td>${Number(item.toleransi_keterlambatan ?? 0)} / ${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</td>
+                        <td><span class="inline-block rounded-full px-2 py-1 text-xs font-semibold ${active ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-600'}">${active ? 'Aktif' : 'Nonaktif'}</span></td>
+                        <td><div class="flex gap-2">
+                            <button type="button" onclick="editShift(${Number(item.id)})" class="text-blue-600 hover:bg-blue-50" aria-label="Edit ${escapeHtml(item.departemen)}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Edit</button>
+                            <button type="button" onclick="deleteShift(${Number(item.id)})" class="text-rose-600 hover:bg-rose-50" aria-label="Hapus ${escapeHtml(item.departemen)}"><i class="fa-solid fa-trash" aria-hidden="true"></i> Hapus</button>
+                        </div></td>
+                    </tr>`;
                 }).join('');
-
-                return `
-                    <div class="p-4 border border-gray-200 rounded-lg card-animate bg-white">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                            <h4 class="text-base font-bold text-gray-900">Jadwal ${groupIndex + 1}</h4>
-                            <span class="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">${items.length} Departemen</span>
-                        </div>
-                        <div class="wh-schedule-grid">
-                            ${renderTimePanel('Hari biasa', 'Masuk', schedule.jam_masuk, 'Pulang', schedule.jam_keluar)}
-                            ${renderTimePanel('Hari Sabtu', 'Masuk', schedule.jam_masuk_sabtu, 'Pulang', schedule.jam_keluar_sabtu)}
-                            ${renderTimePanel('Lembur', 'Mulai', schedule.jam_lembur_mulai, 'Pulang', schedule.jam_lembur_pulang, Number(schedule.lembur_sampai_selesai) === 1, true)}
-                        </div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">Departemen yang menggunakan jadwal ini</p>
-                        <div class="divide-y divide-gray-100 border-t border-gray-100">${departments}</div>
-                    </div>`;
             }).join('');
         } catch (err) {
             showToast('❌', 'Gagal memuat pengaturan jam kerja departemen.', 'rose');
@@ -397,6 +361,7 @@
             if (!response.ok) throw new Error(resData.message || resData.error || 'Gagal menyimpan pengaturan jam kerja.');
 
             showToast('✅', id ? 'Pengaturan departemen berhasil diperbarui.' : 'Pengaturan departemen berhasil ditambahkan.', 'emerald');
+            shiftDialog.close();
             resetForm();
             loadShifts();
         } catch (err) {
@@ -424,7 +389,8 @@
 
         // Update Form Title
         document.getElementById('form-title').innerHTML = `<span class="text-blue-600"><i class="fa-solid fa-pen-to-square"></i></span> Edit Jam Kerja Departemen`;
-        document.getElementById('cancel-edit-btn').classList.remove('hidden');
+        shiftDialog.showModal();
+        document.getElementById('departemen').focus();
     }
 
     async function deleteShift(id) {
@@ -447,7 +413,7 @@
         }
     }
 
-    document.getElementById('cancel-edit-btn').addEventListener('click', resetForm);
+    document.getElementById('cancel-edit-btn').addEventListener('click', () => shiftDialog.close());
 
     function resetForm() {
         document.getElementById('jam-lembur-mulai').value = '';
@@ -466,7 +432,7 @@
 
         // Reset Form Title
         document.getElementById('form-title').innerHTML = `<span class="text-blue-600"><i class="fa-solid fa-plus-minus"></i></span> Tambah Jam Kerja Departemen`;
-        document.getElementById('cancel-edit-btn').classList.add('hidden');
+
     }
 
     function showToast(icon, message, color) {
