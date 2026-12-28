@@ -34,12 +34,19 @@ class StockBanController extends Controller
             'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
         ]);
         $mobil = Mobil::findOrFail($filters['unit']);
-        $items = \App\Models\StockBanUsageHistory::query()
+        $query = \App\Models\StockBanUsageHistory::query()
             ->where('mobil_id', $mobil->id)
             ->whereDate('tanggal_digunakan', '>=', $filters['start_date'])
             ->whereDate('tanggal_digunakan', '<=', $filters['end_date'])
-            ->orderByDesc('tanggal_digunakan')->orderByDesc('id')
-            ->paginate(25)->withQueryString();
+            ->orderByDesc('tanggal_digunakan')->orderByDesc('id');
+
+        if ($request->routeIs('stock-ban.pemakaian.print')) {
+            $items = $query->get();
+
+            return view('stock-ban.pemakaian-print', compact('mobil', 'items', 'filters'));
+        }
+
+        $items = $query->paginate(25)->withQueryString();
 
         return view('stock-ban.hasil-pemakaian', compact('mobil', 'items', 'filters'));
     }

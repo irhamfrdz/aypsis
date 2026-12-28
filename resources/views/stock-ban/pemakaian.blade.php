@@ -36,6 +36,7 @@
                     </div>
                     <div class="flex justify-end gap-2">
                         <a href="{{ route('stock-ban.index') }}" class="px-4 py-2 border rounded-lg">Kembali</a>
+                        <button type="submit" formaction="{{ route('stock-ban.pemakaian.print') }}" formtarget="_blank" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"><i class="fas fa-print mr-1"></i> Print</button>
                         <button type="submit" class="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700">Tampilkan Pemakaian</button>
                     </div>
                 </form>

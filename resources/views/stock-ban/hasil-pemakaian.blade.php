@@ -15,7 +15,10 @@
                 </p>
                 <p class="text-sm text-gray-600 mt-1">Total: {{ number_format($items->total()) }} pemakaian ban</p>
             </div>
-            <a href="{{ route('stock-ban.pemakaian') }}" class="px-4 py-2 border rounded-lg hover:bg-gray-50">Pilih Aktiva / Periode</a>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('stock-ban.pemakaian.print', $filters) }}" target="_blank" rel="noopener" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"><i class="fas fa-print mr-1"></i> Print</a>
+                <a href="{{ route('stock-ban.pemakaian') }}" class="px-4 py-2 border rounded-lg hover:bg-gray-50">Pilih Aktiva / Periode</a>
+            </div>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm text-left divide-y divide-gray-200">
