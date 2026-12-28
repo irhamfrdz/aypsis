@@ -122,7 +122,7 @@
     <div class="lg:col-span-7 flex flex-col gap-4 bg-white rounded-lg border border-gray-200 p-5 shadow-sm h-fit min-h-[350px]">
         <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-100">
             <h3 class="text-sm font-bold text-gray-800 flex items-center gap-2">
-                <span class="text-blue-600"><i class="fa-solid fa-list"></i></span> Jam Kerja per Departemen
+                <span class="text-blue-600"><i class="fa-solid fa-list"></i></span> Kelompok Jam Kerja
             </h3>
             <span id="shift-count-badge" class="bg-blue-50 text-blue-700 text-xs px-2.5 py-0.5 rounded-full border border-blue-200 font-semibold">0 Departemen</span>
         </div>
@@ -165,6 +165,29 @@
     const API_BASE_URL = "{{ url('') }}";
     let shiftsData = [];
 
+    function scheduleTime(value) {
+        return value ? String(value).substring(0, 5) : '';
+    }
+
+    function groupShifts(items) {
+        const groups = new Map();
+        items.forEach(item => {
+            const key = JSON.stringify([
+                item.jam_masuk, item.jam_keluar,
+                item.jam_masuk_sabtu, item.jam_keluar_sabtu
+            ].map(scheduleTime));
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(item);
+        });
+        return [...groups.values()];
+    }
+
+    function escapeHtml(value) {
+        const element = document.createElement('span');
+        element.textContent = value;
+        return element.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+    }
+
     async function loadDepartments() {
         const departmentSelect = document.getElementById('departemen');
 
@@ -206,7 +229,8 @@
             if (!response.ok) throw new Error('Gagal mengambil data.');
             
             shiftsData = await response.json();
-            countBadge.innerText = `${shiftsData.length} Departemen`;
+            const groups = groupShifts(shiftsData);
+            countBadge.innerText = `${groups.length} Jadwal ? ${shiftsData.length} Departemen`;
 
             if (shiftsData.length === 0) {
                 container.innerHTML = '';
@@ -216,44 +240,39 @@
 
             emptyState.classList.add('hidden');
             
-            container.innerHTML = shiftsData.map(item => {
-                const statusBadge = item.is_active === 1
-                    ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">AKTIF</span>`
-                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-gray-50 text-gray-600 border border-gray-200">NON-AKTIF</span>`;
+            container.innerHTML = groups.map(items => {
+                const schedule = items[0];
+                const departments = items.map(item => {
+                    const active = Number(item.is_active) === 1;
+                    return `
+                        <div class="flex flex-wrap items-center justify-between gap-2 py-3" id="shift-card-${Number(item.id)}">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h4 class="text-sm font-bold text-gray-900 break-words">${escapeHtml(item.departemen)}</h4>
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-50 text-gray-600 border border-gray-200'}">${active ? 'AKTIF' : 'NON-AKTIF'}</span>
+                                </div>
+                                <p class="mt-1 text-xs text-gray-500">Toleransi hari biasa: ${Number(item.toleransi_keterlambatan ?? 0)} menit ? Sabtu: ${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</p>
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="editShift(${Number(item.id)})" class="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition" title="Edit departemen" aria-label="Edit ${escapeHtml(item.departemen)}">
+                                    <i class="fa-solid fa-pen-to-square"></i>
+                                </button>
+                                <button onclick="deleteShift(${Number(item.id)})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-md transition" title="Hapus departemen" aria-label="Hapus ${escapeHtml(item.departemen)}">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>`;
+                }).join('');
 
                 return `
-                    <div class="p-4 border border-gray-200 rounded-lg flex items-center justify-between card-animate bg-white" id="shift-card-${item.id}">
-                        <div>
-                            <div class="flex items-center gap-2 mb-1.5">
-                            <h4 class="text-sm font-bold text-gray-900 leading-snug">${item.departemen}</h4>
-                                ${statusBadge}
-                            </div>
-                            <div class="flex items-center gap-4 text-xs text-gray-500">
-                                <span class="flex items-center gap-1">
-                                    <i class="fa-solid fa-clock text-gray-400"></i> ${item.jam_masuk.substring(0, 5)} - ${item.jam_keluar.substring(0, 5)}
-                                </span>
-                                <span class="flex items-center gap-1">
-                                    <i class="fa-solid fa-hourglass-half text-gray-400"></i> Toleransi: ${item.toleransi_keterlambatan} menit
-                                </span>
-                            </div>
-                            <div class="mt-2 text-xs text-gray-500">
-                                <i class="fa-solid fa-calendar-day text-gray-400"></i>
-                                Sabtu: ${item.jam_masuk_sabtu ? item.jam_masuk_sabtu.substring(0, 5) : '-'} - ${item.jam_keluar_sabtu ? item.jam_keluar_sabtu.substring(0, 5) : '-'}
-                                · Toleransi ${item.toleransi_keterlambatan_sabtu ?? 0} menit
-                            </div>
+                    <div class="p-4 border border-gray-200 rounded-lg card-animate bg-white">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                            <h4 class="text-sm font-bold text-gray-900">Hari biasa: ${scheduleTime(schedule.jam_masuk) || '-'} ? ${scheduleTime(schedule.jam_keluar) || '-'}</h4>
+                            <span class="text-xs text-gray-500">${items.length} Departemen</span>
                         </div>
-
-                        <!-- Actions -->
-                        <div class="flex gap-2">
-                            <button onclick="editShift(${item.id})" class="p-1.5 text-blue-600 hover:bg-blue-50 border border-transparent rounded-md transition" title="Edit">
-                                <i class="fa-solid fa-pen-to-square"></i>
-                            </button>
-                            <button onclick="deleteShift(${item.id})" class="p-1.5 text-rose-600 hover:bg-rose-50 border border-transparent rounded-md transition" title="Hapus">
-                                <i class="fa-solid fa-trash"></i>
-                            </button>
-                        </div>
-                    </div>
-                `;
+                        <p class="mb-3 text-xs text-gray-500"><i class="fa-solid fa-calendar-day text-gray-400"></i> Sabtu: ${scheduleTime(schedule.jam_masuk_sabtu) || '-'} ? ${scheduleTime(schedule.jam_keluar_sabtu) || '-'}</p>
+                        <div class="divide-y divide-gray-100 border-t border-gray-100">${departments}</div>
+                    </div>`;
             }).join('');
         } catch (err) {
             showToast('❌', 'Gagal memuat pengaturan jam kerja departemen.', 'rose');
