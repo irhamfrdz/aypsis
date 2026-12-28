@@ -100,6 +100,21 @@
                     </div>
                 </div>
 
+                <div class="rounded-md border border-blue-100 bg-blue-50/50 p-3 space-y-3">
+                    <p class="text-xs font-bold text-gray-700">Jam Lembur</p>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="jam-lembur-mulai" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Jam Mulai Lembur</label>
+                            <input type="time" id="jam-lembur-mulai" class="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label for="jam-lembur-pulang" class="block text-xs font-semibold text-gray-700 uppercase tracking-wider mb-1">Jam Pulang Lembur</label>
+                            <input type="time" id="jam-lembur-pulang" class="w-full bg-white border border-gray-300 rounded-md px-3 py-2 text-sm text-gray-800 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-500">Opsional, isi kedua jam. Jam pulang yang lebih awal dari jam mulai berarti pulang keesokan hari.</p>
+                </div>
+
                 <div class="flex items-center gap-2 py-1">
                     <input type="checkbox" id="is-active" checked value="1"
                         class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
@@ -174,7 +189,8 @@
         items.forEach(item => {
             const key = JSON.stringify([
                 item.jam_masuk, item.jam_keluar,
-                item.jam_masuk_sabtu, item.jam_keluar_sabtu
+                item.jam_masuk_sabtu, item.jam_keluar_sabtu,
+                item.jam_lembur_mulai, item.jam_lembur_pulang
             ].map(scheduleTime));
             if (!groups.has(key)) groups.set(key, []);
             groups.get(key).push(item);
@@ -271,6 +287,7 @@
                             <span class="text-xs text-gray-500">${items.length} Departemen</span>
                         </div>
                         <p class="mb-3 text-xs text-gray-500"><i class="fa-solid fa-calendar-day text-gray-400"></i> Sabtu: ${scheduleTime(schedule.jam_masuk_sabtu) || '-'} ? ${scheduleTime(schedule.jam_keluar_sabtu) || '-'}</p>
+                        <p class="mb-3 text-xs text-gray-500">Lembur: ${scheduleTime(schedule.jam_lembur_mulai) || '-'} - ${scheduleTime(schedule.jam_lembur_pulang) || '-'}${schedule.jam_lembur_mulai && schedule.jam_lembur_pulang && scheduleTime(schedule.jam_lembur_pulang) < scheduleTime(schedule.jam_lembur_mulai) ? ' (hari berikutnya)' : ''}</p>
                         <div class="divide-y divide-gray-100 border-t border-gray-100">${departments}</div>
                     </div>`;
             }).join('');
@@ -292,7 +309,14 @@
         const toleransi_keterlambatan = document.getElementById('toleransi').value;
         const is_active = document.getElementById('is-active').checked ? 1 : 0;
 
-        const payload = { departemen, jam_masuk, jam_keluar, toleransi_keterlambatan, jam_masuk_sabtu, jam_keluar_sabtu, toleransi_keterlambatan_sabtu, is_active };
+        const jam_lembur_mulai = document.getElementById('jam-lembur-mulai').value || null;
+        const jam_lembur_pulang = document.getElementById('jam-lembur-pulang').value || null;
+        if (Boolean(jam_lembur_mulai) !== Boolean(jam_lembur_pulang)) {
+            showToast('', 'Isi jam mulai dan jam pulang lembur sekaligus.', 'rose');
+            return;
+        }
+
+        const payload = { jam_lembur_mulai, jam_lembur_pulang, departemen, jam_masuk, jam_keluar, toleransi_keterlambatan, jam_masuk_sabtu, jam_keluar_sabtu, toleransi_keterlambatan_sabtu, is_active };
         
         try {
             let response;
@@ -311,7 +335,7 @@
             }
             
             const resData = await response.json();
-            if (!response.ok) throw new Error(resData.error || 'Gagal menyimpan pengaturan jam kerja.');
+            if (!response.ok) throw new Error(resData.message || resData.error || 'Gagal menyimpan pengaturan jam kerja.');
 
             showToast('✅', id ? 'Pengaturan departemen berhasil diperbarui.' : 'Pengaturan departemen berhasil ditambahkan.', 'emerald');
             resetForm();
@@ -325,6 +349,8 @@
         const item = shiftsData.find(s => s.id === id);
         if (!item) return;
 
+        document.getElementById('jam-lembur-mulai').value = scheduleTime(item.jam_lembur_mulai);
+        document.getElementById('jam-lembur-pulang').value = scheduleTime(item.jam_lembur_pulang);
         document.getElementById('shift-id').value = item.id;
         document.getElementById('departemen').value = item.departemen;
         document.getElementById('jam-masuk').value = item.jam_masuk.substring(0, 5);
@@ -350,7 +376,7 @@
             });
             const resData = await response.json();
             
-            if (!response.ok) throw new Error(resData.error || 'Gagal menghapus pengaturan departemen.');
+            if (!response.ok) throw new Error(resData.message || resData.error || 'Gagal menghapus pengaturan departemen.');
 
             showToast('✖', 'Pengaturan departemen berhasil dihapus.', 'rose');
             loadShifts();
@@ -363,6 +389,8 @@
     document.getElementById('cancel-edit-btn').addEventListener('click', resetForm);
 
     function resetForm() {
+        document.getElementById('jam-lembur-mulai').value = '';
+        document.getElementById('jam-lembur-pulang').value = '';
         document.getElementById('shift-id').value = '';
         document.getElementById('departemen').value = '';
         document.getElementById('jam-masuk').value = '';
