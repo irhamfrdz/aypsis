@@ -474,6 +474,16 @@ Route::middleware([
             return view('master-lokasi-absensi.index');
         })->name('lokasi-absensi.index')->middleware('can:master-lokasi-absensi-view');
 
+        Route::prefix('perencanaan-lembur')->name('perencanaan-lembur.')
+            ->controller(\App\Http\Controllers\MasterPerencanaanLemburController::class)->group(function () {
+                Route::get('/', 'index')->name('index')->middleware('can:master-perencanaan-lembur-view');
+                Route::get('/create', 'create')->name('create')->middleware('can:master-perencanaan-lembur-create');
+                Route::post('/', 'store')->name('store')->middleware('can:master-perencanaan-lembur-create');
+                Route::get('/{perencanaanLembur}/edit', 'edit')->name('edit')->middleware('can:master-perencanaan-lembur-update');
+                Route::put('/{perencanaanLembur}', 'update')->name('update')->middleware('can:master-perencanaan-lembur-update');
+                Route::delete('/{perencanaanLembur}', 'destroy')->name('destroy')->middleware('can:master-perencanaan-lembur-delete');
+            });
+
         // Jam Kerja (Shift)
         Route::get('jam-kerja', function () {
             return view('master-jam-kerja.index');

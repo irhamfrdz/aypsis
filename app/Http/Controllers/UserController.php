@@ -350,6 +350,14 @@ class UserController extends Controller
         $matrixPermissions = [];
 
         foreach ($permissionNames as $permissionName) {
+            if (str_starts_with($permissionName, 'master-perencanaan-lembur-')) {
+                $action = substr($permissionName, strlen('master-perencanaan-lembur-'));
+                if (in_array($action, ['view', 'create', 'update', 'delete'], true)) {
+                    $matrixPermissions['master-perencanaan-lembur'][$action] = true;
+                }
+                continue;
+            }
+
             if (in_array($permissionName, ['rekap-premi-abk-view', 'rekap-premi-abk-create'], true)) {
                 $matrixPermissions['rekap-premi-abk'][substr($permissionName, strlen('rekap-premi-abk-'))] = true;
 
@@ -1955,6 +1963,18 @@ class UserController extends Controller
         $permissionIds = [];
 
         foreach ($matrixPermissions as $module => $actions) {
+            if ($module === 'master-perencanaan-lembur') {
+                foreach (['view', 'create', 'update', 'delete'] as $action) {
+                    if (is_array($actions) && in_array($actions[$action] ?? null, ['1', 1, true], true)) {
+                        $permissionId = Permission::where('name', $module.'-'.$action)->value('id');
+                        if ($permissionId) {
+                            $permissionIds[] = $permissionId;
+                        }
+                    }
+                }
+                continue;
+            }
+
             // Skip if no actions are selected for this module
             if (! is_array($actions)) {
                 continue;

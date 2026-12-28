@@ -22,6 +22,17 @@
 
 return [
     'modules' => [
+        'master-perencanaan-lembur' => [
+            'name' => 'Master Perencanaan Lembur',
+            'description' => 'Pengelolaan rencana lembur karyawan',
+            'required' => true,
+            'sub_modules' => [
+                'master-perencanaan-lembur-view' => 'Lihat Perencanaan Lembur',
+                'master-perencanaan-lembur-create' => 'Tambah Perencanaan Lembur',
+                'master-perencanaan-lembur-update' => 'Ubah Perencanaan Lembur',
+                'master-perencanaan-lembur-delete' => 'Hapus Perencanaan Lembur',
+            ],
+        ],
         'rekap-premi-abk' => [
             'name' => 'REKAP PREMI ABK',
             'description' => 'Akses laporan rekap premi Anak Buah Kapal',

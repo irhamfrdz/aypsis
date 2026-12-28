@@ -205,8 +205,8 @@
 
                         {{-- Master Karyawan Sub-Dropdown --}}
                             @php
-                                $isUserRoute = Request::routeIs('master.user.*') || Request::routeIs('master.karyawan.*') || Request::routeIs('master.jam-kerja.*') || Request::routeIs('karyawan-tidak-tetap.*') || Request::routeIs('master-group-bp-jamsostek.*') || Request::routeIs('master.divisi.*') || Request::routeIs('master.departemen.*') || Request::routeIs('master.pekerjaan.*') || Request::routeIs('master.pajak.*') || Request::routeIs('master.tunjangan.*') || Request::routeIs('admin.user-approval.*') || Request::routeIs('master-bank-*') || Request::routeIs('master.permission.*') || Request::routeIs('master.karyawan.approval.*') || Request::routeIs('master.pelamar-karyawan.*') || Request::routeIs('master-rumus-bpjs.*') || Request::routeIs('master.type-gaji-karyawan.*');
-                                $hasUserPermissions = $user && ($user->can('master-user-view') || $user->can('master-karyawan-view') || $user->can('master-jam-kerja-view') || $user->can('karyawan-tidak-tetap-view') || $user->can('master-divisi-view') || $user->can('master-pekerjaan-view') || $user->can('master-pajak-view') || $user->can('master-tunjangan') || $user->can('master-bank-view') || $user->can('master-permission-view') || $user->can('master-type-gaji-karyawan-view'));
+                                $isUserRoute = Request::routeIs('master.user.*') || Request::routeIs('master.karyawan.*') || Request::routeIs('master.jam-kerja.*') || Request::routeIs('master.perencanaan-lembur.*') || Request::routeIs('karyawan-tidak-tetap.*') || Request::routeIs('master-group-bp-jamsostek.*') || Request::routeIs('master.divisi.*') || Request::routeIs('master.departemen.*') || Request::routeIs('master.pekerjaan.*') || Request::routeIs('master.pajak.*') || Request::routeIs('master.tunjangan.*') || Request::routeIs('admin.user-approval.*') || Request::routeIs('master-bank-*') || Request::routeIs('master.permission.*') || Request::routeIs('master.karyawan.approval.*') || Request::routeIs('master.pelamar-karyawan.*') || Request::routeIs('master-rumus-bpjs.*') || Request::routeIs('master.type-gaji-karyawan.*');
+                                $hasUserPermissions = $user && ($user->can('master-user-view') || $user->can('master-karyawan-view') || $user->can('master-jam-kerja-view') || $user->can('master-perencanaan-lembur-view') || $user->can('karyawan-tidak-tetap-view') || $user->can('master-divisi-view') || $user->can('master-pekerjaan-view') || $user->can('master-pajak-view') || $user->can('master-tunjangan') || $user->can('master-bank-view') || $user->can('master-permission-view') || $user->can('master-type-gaji-karyawan-view'));
                                 $hasUserApprovalAccess = $isAdmin ||
                                     auth()->user()->can('master-user') ||
                                     auth()->user()->can('user-approval') ||
@@ -229,6 +229,11 @@
                                 </svg>
                             </button>
                             <div id="master-karyawan-content" class="dropdown-content ml-4 mt-2 space-y-1" @if($isUserRoute) style="display: block;" @endif>
+                                @can('master-perencanaan-lembur-view')
+                                    <a href="{{ route('master.perencanaan-lembur.index') }}" class="flex items-center py-1.5 px-3 mx-1 rounded-md text-xs hover:bg-blue-50 hover:text-blue-700 transition-all duration-200 {{ Request::routeIs('master.perencanaan-lembur.*') ? 'bg-blue-50 text-blue-700 font-medium shadow-sm' : 'text-gray-600' }}">
+                                        <span class="text-xs">Master Perencanaan Lembur</span>
+                                    </a>
+                                @endcan
                                 @if($user && $user->can('master-jam-kerja-view'))
                                     <a href="{{ route('master.jam-kerja.index') }}" class="flex items-center py-1.5 px-3 mx-1 rounded-md text-xs hover:bg-blue-50 hover:text-blue-700 transition-all duration-200 {{ Request::routeIs('master.jam-kerja.*') ? 'bg-blue-50 text-blue-700 font-medium shadow-sm' : 'text-gray-600' }}">
                                         <span class="text-xs">Jam Kerja (Shift)</span>

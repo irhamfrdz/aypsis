@@ -1003,6 +1003,23 @@
                                 <td class="empty-cell"></td>
                             </tr>
 
+                            {{-- Master Perencanaan Lembur --}}
+                            <tr class="submodule-row" data-parent="master">
+                                <td class="submodule">
+                                    <div class="flex items-center">
+                                        <span class="text-sm mr-2">└─</span>
+                                        <span>Master Perencanaan Lembur</span>
+                                    </div>
+                                </td>
+                                <td><input type="checkbox" name="permissions[master-perencanaan-lembur][view]" value="1" class="permission-checkbox"></td>
+                                <td><input type="checkbox" name="permissions[master-perencanaan-lembur][create]" value="1" class="permission-checkbox"></td>
+                                <td><input type="checkbox" name="permissions[master-perencanaan-lembur][update]" value="1" class="permission-checkbox"></td>
+                                <td><input type="checkbox" name="permissions[master-perencanaan-lembur][delete]" value="1" class="permission-checkbox"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                                <td class="empty-cell"></td>
+                            </tr>
+
                              {{-- Master Gudang Ban --}}
                             <tr class="submodule-row" data-parent="master">
                                 <td class="submodule">
