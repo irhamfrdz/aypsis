@@ -133,6 +133,15 @@
                     <p class="text-xs text-gray-500">Isi jam mulai dan jam pulang, atau pilih s/d selesai. Jika melewati tengah malam, jam pulang berlaku pada hari berikutnya.</p>
                 </div>
 
+                <div class="wh-section">
+                    <label for="absen-masuk-lebih-awal" class="block text-sm font-semibold text-gray-700 mb-2">Boleh Absen Masuk Lebih Awal</label>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="absen-masuk-lebih-awal" min="0" max="1439" step="1" value="60" required aria-describedby="early-checkin-help" class="w-full border border-gray-300 px-3 py-2">
+                        <span class="text-sm text-gray-600">menit</span>
+                    </div>
+                    <p id="early-checkin-help" class="mt-2 text-xs text-gray-600">Berlaku untuk hari biasa dan Sabtu. Contoh: 60 menit sebelum jadwal masuk 09.00 berarti mulai 08.00.</p>
+                </div>
+
                 <div class="flex items-center gap-2 py-1">
                     <input type="checkbox" id="is-active" checked value="1"
                         class="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500 cursor-pointer">
@@ -212,6 +221,14 @@
         const element = document.createElement('span');
         element.textContent = value;
         return element.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+    }
+
+    function earlyCheckinTime(time, minutes) {
+        if (!time) return 'Belum diatur';
+        const [hours, mins] = scheduleTime(time).split(':').map(Number);
+        const total = hours * 60 + mins - Number(minutes);
+        const clock = (total + 1440) % 1440;
+        return `${String(Math.floor(clock / 60)).padStart(2, '0')}:${String(clock % 60).padStart(2, '0')}${total < 0 ? ' (hari sebelumnya)' : ''}`;
     }
 
     function renderTimePanel(title, startLabel, start, endLabel, end, untilFinished = false, overtime = false) {
@@ -306,6 +323,8 @@
                                     <h4 class="text-sm font-bold text-gray-900 break-words">${escapeHtml(item.departemen)}</h4>
                                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-gray-50 text-gray-600 border border-gray-200'}">${active ? 'AKTIF' : 'NON-AKTIF'}</span>
                                 </div>
+                                <p class="mt-2 text-sm text-gray-600">Masuk lebih awal: <strong>${Number(item.absen_masuk_lebih_awal_menit ?? 60)} menit</strong><br>
+                                    Batas awal hari biasa: <strong>${earlyCheckinTime(item.jam_masuk, item.absen_masuk_lebih_awal_menit ?? 60)}</strong> / Sabtu: <strong>${earlyCheckinTime(item.jam_masuk_sabtu, item.absen_masuk_lebih_awal_menit ?? 60)}</strong></p>
                                 <div class="wh-tolerance"><span>Toleransi hari biasa: <strong>${Number(item.toleransi_keterlambatan ?? 0)} menit</strong></span><span>Sabtu: <strong>${Number(item.toleransi_keterlambatan_sabtu ?? 0)} menit</strong></span></div>
                             </div>
                             <div class="flex gap-2">
@@ -360,7 +379,8 @@
             return;
         }
 
-        const payload = { lembur_sampai_selesai, jam_lembur_mulai, jam_lembur_pulang, departemen, jam_masuk, jam_keluar, toleransi_keterlambatan, jam_masuk_sabtu, jam_keluar_sabtu, toleransi_keterlambatan_sabtu, is_active };
+        const absen_masuk_lebih_awal_menit = Number(document.getElementById('absen-masuk-lebih-awal').value);
+        const payload = { absen_masuk_lebih_awal_menit, lembur_sampai_selesai, jam_lembur_mulai, jam_lembur_pulang, departemen, jam_masuk, jam_keluar, toleransi_keterlambatan, jam_masuk_sabtu, jam_keluar_sabtu, toleransi_keterlambatan_sabtu, is_active };
         
         try {
             let response;
@@ -398,6 +418,7 @@
         document.getElementById('jam-lembur-pulang').value = scheduleTime(item.jam_lembur_pulang);
         document.getElementById('lembur-sampai-selesai').checked = Number(item.lembur_sampai_selesai) === 1;
         syncOvertimeEnd();
+        document.getElementById('absen-masuk-lebih-awal').value = item.absen_masuk_lebih_awal_menit ?? 60;
         document.getElementById('shift-id').value = item.id;
         document.getElementById('departemen').value = item.departemen;
         document.getElementById('jam-masuk').value = item.jam_masuk.substring(0, 5);
@@ -441,6 +462,7 @@
         document.getElementById('jam-lembur-pulang').value = '';
         document.getElementById('lembur-sampai-selesai').checked = false;
         syncOvertimeEnd();
+        document.getElementById('absen-masuk-lebih-awal').value = 60;
         document.getElementById('shift-id').value = '';
         document.getElementById('departemen').value = '';
         document.getElementById('jam-masuk').value = '';
