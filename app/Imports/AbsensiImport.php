@@ -41,6 +41,7 @@ class AbsensiImport implements ToCollection
             ->toArray();
         $existingLogs += AbsensiDeletionGuard::deletedTimestampKeys();
 
+        $pending = [];
         foreach ($rows as $index => $row) {
             // Lewati baris kosong
             if ($row->filter()->isEmpty()) {
@@ -100,7 +101,6 @@ class AbsensiImport implements ToCollection
             if ($nik && $waktu) {
                 // Tentukan type default jika tidak ditemukan
                 $type = $typeStr ?: 'Masuk';
-                $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $waktu, $type, $this->employees[$nik] ?? null);
 
                 $waktu = \App\Helpers\AttendanceTime::normalize($waktu, $type)->format('Y-m-d H:i:s');
 
@@ -109,17 +109,22 @@ class AbsensiImport implements ToCollection
                     continue; // Skip duplikat log persis
                 }
 
-                Absensi::create([
+                $pending[] = [
                     'nik' => $nik,
                     'waktu' => $waktu,
                     'tipe' => $type,
                     'karyawan_id' => $this->employees[$nik] ?? null,
                     'keterangan' => 'Import File Excel',
-                ]);
+                ];
 
                 $existingLogs[$key] = true;
-                $this->importedCount++;
+
             }
+        }
+        usort($pending, fn ($a, $b) => strcmp($a['waktu'], $b['waktu']));
+        foreach ($pending as $attributes) {
+            Absensi::create($attributes);
+            $this->importedCount++;
         }
     }
 }

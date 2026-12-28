@@ -23,6 +23,9 @@ class Absensi extends Model
      * @var array<int, string>
      */
     protected $fillable = [
+        'tipe_asal',
+        'waktu_asal',
+        'session_review_reason',
         'karyawan_id',
         'nik',
         'waktu',
@@ -109,8 +112,41 @@ class Absensi extends Model
     /**
      * Booted function to trigger notifications on created event.
      */
+    public static function sessionMetadataAvailable(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('absensis', 'session_review_reason');
+    }
+
+    public static function checkoutTimeSql(): string
+    {
+        $checkout = "LOWER(REPLACE(tipe, '_', ' ')) IN ('pulang', 'keluar', 'check out', 'out')";
+        $fallback = "MAX(CASE WHEN $checkout THEN waktu ELSE NULL END)";
+        if (! \Illuminate\Support\Facades\Schema::hasColumn('absensis', 'device')) {
+            return $fallback;
+        }
+
+        return "COALESCE(MAX(CASE WHEN $checkout AND (device IS NULL OR device != 'Persetujuan Izin') THEN waktu ELSE NULL END), $fallback)";
+    }
+
     protected static function booted()
     {
+        static::creating(function ($absensi) {
+            if (! static::sessionMetadataAvailable()) {
+                return;
+            }
+            $absensi->tipe_asal ??= $absensi->tipe;
+            $absensi->waktu_asal ??= $absensi->waktu;
+            // Manual corrections and approved permissions already carry an explicit work date.
+            if ($absensi->tanggal_kerja_manual || $absensi->status === 'Manual' || in_array($absensi->device, ['Manual Approval', 'Persetujuan Izin'], true)) {
+                return;
+            }
+            $decision = app(\App\Services\AttendanceSessionService::class)->classify(
+                (string) $absensi->nik, $absensi->waktu->format('Y-m-d H:i:s'),
+                (string) $absensi->tipe_asal, $absensi->karyawan_id
+            );
+            $absensi->fill($decision);
+        });
+
         static::saving(function ($absensi) {
             if ($absensi->waktu !== null && ($absensi->isDirty('waktu') || $absensi->isDirty('tipe'))) {
                 $absensi->waktu = \App\Helpers\AttendanceTime::normalize($absensi->waktu, (string) $absensi->tipe);
@@ -118,6 +154,9 @@ class Absensi extends Model
         });
 
         static::created(function ($absensi) {
+            if (static::sessionMetadataAvailable()) {
+                app(\App\Services\AttendanceSessionService::class)->reconcileFollowing($absensi);
+            }
             // Kirim notifikasi hanya ke user 'adit' dan 'kiky'
             $users = \App\Models\User::whereIn('username', ['adit', 'kiky'])->get();
 

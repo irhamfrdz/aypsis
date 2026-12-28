@@ -105,6 +105,12 @@
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                             {{ $log->status ?: '-' }}
+                            @if($log->tipe_asal)
+                                <div class="text-xs text-gray-500 mt-1">Jenis asal: {{ $log->tipe_asal }} / Waktu asal: {{ $log->waktu_asal }}</div>
+                            @endif
+                            @if($log->session_review_reason)
+                                <div class="text-xs text-amber-700 mt-1">Perlu diperiksa: {{ $log->session_review_reason }}</div>
+                            @endif
                             @if($log->keterangan)
                                 <div class="text-xs text-gray-400 mt-1">{{ $log->keterangan }}</div>
                             @endif

@@ -84,6 +84,9 @@ class SyncAttendanceLocal extends Command
                     $service = new ZkTecoService($mesin->ip_address, $mesin->port);
                     if ($service->connect()) {
                         $logs = $service->getAttendance();
+                        if (is_array($logs)) {
+                            usort($logs, fn ($a, $b) => strcmp($a['timestamp'], $b['timestamp']));
+                        }
                         $service->disconnect();
 
                         if (! empty($logs)) {
@@ -99,9 +102,9 @@ class SyncAttendanceLocal extends Command
                                 }
                                 $logTime = $logTimeObj->format('Y-m-d H:i:s');
 
-                                $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $logTime, $type);
                                 $key = AbsensiDeletionGuard::key($nik, $logTime, $type);
-                                if (isset($existingLogs[$key])) {
+                                if (isset($existingLogs[$key]) || Absensi::where('nik', $nik)->where('waktu', $logTime)->exists()
+                            || AbsensiDeletionGuard::isDeleted($nik, $logTime, $type)) {
                                     continue;
                                 }
 
@@ -166,7 +169,7 @@ class SyncAttendanceLocal extends Command
                     $query = "SELECT c.USERID, u.Badgenumber, c.CHECKTIME, c.CHECKTYPE, c.SENSORID, c.sn 
                               FROM CHECKINOUT c 
                               INNER JOIN USERINFO u ON c.USERID = u.USERID
-                              WHERE c.CHECKTIME >= DateAdd('d', -60, Now())";
+                              WHERE c.CHECKTIME >= DateAdd('d', -60, Now()) ORDER BY c.CHECKTIME ASC";
                     $stmt = $conn->query($query);
                     $mdbLogs = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
@@ -205,9 +208,9 @@ class SyncAttendanceLocal extends Command
 
                         $logTime = $logTimeObj->format('Y-m-d H:i:s');
 
-                        $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $logTime, $type);
                         $key = AbsensiDeletionGuard::key($nik, $logTime, $type);
-                        if (isset($existingLogs[$key])) {
+                        if (isset($existingLogs[$key]) || Absensi::where('nik', $nik)->where('waktu', $logTime)->exists()
+                            || AbsensiDeletionGuard::isDeleted($nik, $logTime, $type)) {
                             continue;
                         }
 

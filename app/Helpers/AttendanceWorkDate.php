@@ -21,7 +21,7 @@ class AttendanceWorkDate
         $employee = "(s.nik = $table.nik OR (s.karyawan_id IS NOT NULL AND s.karyawan_id = $table.karyawan_id))";
 
         return "CASE
-            WHEN $type IN ($ends) AND $table.tanggal_kerja_manual IS NOT NULL THEN $table.tanggal_kerja_manual
+            WHEN $table.tanggal_kerja_manual IS NOT NULL THEN $table.tanggal_kerja_manual
             WHEN $type IN ($starts) THEN DATE($table.waktu)
             WHEN $type IN ($ends) THEN COALESCE((
                 SELECT DATE(s.waktu) FROM absensis s

@@ -36,23 +36,16 @@ class ApiAttendanceController extends Controller
 
         $karyawan = $user->karyawan;
         $waktuAbsensi = Carbon::now('Asia/Jakarta');
-        $tipe = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve(
+        $decision = app(\App\Services\AttendanceSessionService::class)->classify(
             $karyawan->nik ?? '', $waktuAbsensi->toDateTimeString(), $request->tipe, $karyawan->id
         );
-        $workDate = $waktuAbsensi->copy()->subHours(6)->toDateString();
-        if ($tipe === 'lembur_masuk') {
-            $workDate = $waktuAbsensi->toDateString();
-        } elseif ($tipe === 'lembur_pulang') {
-            $start = Absensi::where('karyawan_id', $karyawan->id)
-                ->whereRaw("LOWER(REPLACE(tipe, '_', ' ')) IN ('lembur masuk', 'mulai lembur', 'lembur')")
-                ->whereBetween('waktu', [$waktuAbsensi->copy()->subDay(), $waktuAbsensi])
-                ->orderByDesc('waktu')->first();
-            $workDate = $start ? Carbon::parse($start->waktu)->toDateString() : $waktuAbsensi->toDateString();
-        }
+        $tipe = $decision['tipe'];
+        $workDate = $decision['tanggal_kerja_manual'];
 
         // Deduplicate by attendance type and work session, including overnight overtime.
         $existing = Absensi::where('karyawan_id', $karyawan->id)
             ->whereRaw("LOWER(REPLACE(tipe, '_', ' ')) = ?", [strtolower(str_replace('_', ' ', $tipe))])
+            ->where(fn ($query) => $query->whereNull('device')->orWhere('device', '!=', 'Persetujuan Izin'))
             ->workDates($workDate)
             ->first();
 
@@ -173,6 +166,8 @@ class ApiAttendanceController extends Controller
             'nik' => $karyawan->nik,
             'waktu' => $waktuAbsensi,
             'tipe' => $tipe,
+            'tanggal_kerja_manual' => $workDate,
+            ...(Absensi::sessionMetadataAvailable() ? ['tipe_asal' => $request->tipe, 'session_review_reason' => $decision['session_review_reason']] : []),
             'latitude' => $request->latitude,
             'longitude' => $request->longitude,
             'keterangan' => $request->keterangan,
@@ -182,6 +177,7 @@ class ApiAttendanceController extends Controller
             'status' => $statusAbsensi,
         ]);
 
+        $tipe = $absensi->tipe;
         $message = ($statusAbsensi === 'PERSETUJUAN' && $nearestLoc)
             ? "Absensi {$tipe} tercatat di luar radius lokasi wajib ({$nearestLoc->nama_lokasi}) dan memerlukan persetujuan."
             : "Absensi {$tipe} berhasil dicatat.";
@@ -212,19 +208,23 @@ class ApiAttendanceController extends Controller
 
         $today = Carbon::today('Asia/Jakarta');
 
-        $query = Absensi::whereDate('waktu', $today);
+        $query = Absensi::query()->workDates($today);
         if ($karyawan_id) {
             $query->where('karyawan_id', $karyawan_id);
         } else {
             $query->where('nik', \App\Helpers\AttendanceNik::resolve($nik));
         }
 
-        $records = $query->get();
+        $records = $query->get()->each(function ($record) {
+            $record->tipe = \App\Helpers\AttendanceEventType::normalize($record->tipe) ?? $record->tipe;
+        });
 
         // Match the casing used in normalized store method
         $result = [
             'checkIn' => $records->where('tipe', 'Masuk')->first(),
             'checkOut' => $records->where('tipe', 'Pulang')->first(),
+            'lemburMasuk' => $records->where('tipe', 'lembur_masuk')->first(),
+            'lemburPulang' => $records->where('tipe', 'lembur_pulang')->first(),
             'istirahatKeluar' => $records->where('tipe', 'istirahat_keluar')->first(),
             'istirahatMasuk' => $records->where('tipe', 'istirahat_masuk')->first(),
         ];

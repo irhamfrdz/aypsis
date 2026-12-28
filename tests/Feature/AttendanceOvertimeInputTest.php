@@ -208,6 +208,7 @@ class AttendanceOvertimeInputTest extends TestCase
 
     public function test_api_accepts_overnight_overtime_and_deduplicates_the_work_session(): void
     {
+        DB::table('karyawans')->insert(['id' => 1, 'nik' => '1001']);
         DB::table('absensis')->insert([
             ['karyawan_id' => 1, 'nik' => '1001', 'waktu' => '2026-10-22 17:00:00', 'tipe' => 'Pulang'],
             ['karyawan_id' => 1, 'nik' => '1001', 'waktu' => '2026-10-22 18:00:00', 'tipe' => 'lembur_masuk'],

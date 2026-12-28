@@ -276,6 +276,15 @@
                                 </td>
                                 <td class="px-3 py-3 font-semibold text-slate-900">
                                     {{ $karyawanAbsensi ? $karyawanAbsensi->nama_lengkap : 'Karyawan Tidak Terdaftar' }}
+                                    @if(!empty($absensi->session_review_reason))
+                                        <span class="block mt-1 text-xs font-normal text-amber-700" title="{{ $absensi->session_review_reason }}">Perlu diperiksa: {{ $absensi->session_review_reason }}</span>
+                                    @endif
+                                    @if($absensi->waktu_masuk && !$absensi->waktu_pulang)
+                                        <span class="block mt-1 text-xs font-normal text-amber-700">Sesi reguler: belum ada absen pulang</span>
+                                    @endif
+                                    @if($absensi->waktu_lembur_masuk && !$absensi->waktu_lembur_pulang)
+                                        <span class="block mt-1 text-xs font-normal text-amber-700">Sesi lembur: belum ada absen pulang</span>
+                                    @endif
                                 </td>
                                 <td class="px-3 py-3 text-slate-600">
                                     {{ $karyawanAbsensi ? $karyawanAbsensi->pekerjaan : '-' }}

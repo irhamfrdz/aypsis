@@ -62,10 +62,10 @@ class AbsensiSyncController extends Controller
             $nik = AttendanceNik::resolve($log['nik'], $employees);
             $type = $log['tipe'];
             $logTime = Carbon::parse($log['waktu'])->format('Y-m-d H:i:s');
-            $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $logTime, $type, $employees[$nik] ?? null);
 
             $key = AbsensiDeletionGuard::key($nik, $logTime, $type);
-            if (isset($existingLogs[$key])) {
+            if (isset($existingLogs[$key]) || Absensi::where('nik', $nik)->where('waktu', $logTime)->exists()
+                || AbsensiDeletionGuard::isDeleted($nik, $logTime, $type)) {
                 continue; // Skip if already exists
             }
 

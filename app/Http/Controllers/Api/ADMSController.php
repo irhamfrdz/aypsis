@@ -208,6 +208,11 @@ class ADMSController extends Controller
         }
 
         $mesinId = $mesin->id;
+        usort($lines, function ($a, $b) {
+            $left = preg_split('/[\t ]+/', trim($a));
+            $right = preg_split('/[\t ]+/', trim($b));
+            return strcmp(($left[1] ?? '').' '.($left[2] ?? ''), ($right[1] ?? '').' '.($right[2] ?? ''));
+        });
 
         foreach ($lines as $line) {
             $line = trim($line);

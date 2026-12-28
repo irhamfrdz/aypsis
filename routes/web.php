@@ -1130,6 +1130,11 @@ Route::middleware([
 
                     DB::table($table)->where('id', $data['permission_id'])->update($updateData);
 
+                    if ($table === 'permohonan_izins'
+                        && strtolower(str_replace(' ', '_', trim((string) $permission->jenis_izin))) === 'pulang_cepat') {
+                        app(\App\Services\EarlyLeaveAttendanceService::class)->record($permission);
+                    }
+
                     // SYNC KE ABSENSI UNTUK LUPA ABSEN & LEMBUR
                     $karyawan = \App\Models\Karyawan::find($permission->karyawan_id);
                     if ($karyawan && strtoupper($permission->status) !== 'APPROVED' && $permission->status !== 'approved') {

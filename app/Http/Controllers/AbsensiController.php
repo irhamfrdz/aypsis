@@ -247,7 +247,7 @@ class AbsensiController extends Controller
             nik,
             '.Absensi::workDateSql().' as tanggal,
             MIN(CASE WHEN LOWER(tipe) IN ("masuk", "check in") THEN waktu ELSE NULL END) as waktu_masuk,
-            MAX(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN waktu ELSE NULL END) as waktu_pulang,
+            '.Absensi::checkoutTimeSql().' as waktu_pulang,
             MAX(CASE WHEN LOWER(tipe) IN ("istirahat_keluar", "istirahat keluar") THEN waktu ELSE NULL END) as waktu_istirahat_keluar,
             MAX(CASE WHEN LOWER(tipe) IN ("istirahat_masuk", "istirahat masuk") THEN waktu ELSE NULL END) as waktu_istirahat_masuk,
             MIN(CASE WHEN LOWER(tipe) IN ("lembur_masuk", "lembur masuk", "mulai lembur", "lembur") THEN waktu ELSE NULL END) as waktu_lembur_masuk,
@@ -272,6 +272,10 @@ class AbsensiController extends Controller
             MAX(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN verify_mode ELSE NULL END) as verify_mode_pulang
         ')
             ->groupBy('nik', 'tanggal');
+
+        if (Absensi::sessionMetadataAvailable()) {
+            $query->selectRaw('GROUP_CONCAT(DISTINCT session_review_reason) as session_review_reason');
+        }
 
         $this->applyAttendanceTimeFilter($query, $request);
         $absensis = $query->orderBy('tanggal', 'desc')->paginate(25)->withQueryString();
@@ -962,43 +966,48 @@ class AbsensiController extends Controller
 
         if ($request->filled('kehadiran')) {
             $kehadiran = $request->kehadiran;
-            $startObj = $startDate->copy()->setTime(6, 0, 0);
-            $endObj = $endDate->copy()->addDays(1)->setTime(5, 59, 59);
+            $startObj = $startDate->copy()->startOfDay();
+            $endObj = $endDate->copy()->endOfDay();
             $driver = \DB::connection()->getDriverName();
-            $dateExpr = $driver === 'sqlite' ? "date(datetime(waktu, '-6 hours'))" : 'DATE(DATE_SUB(waktu, INTERVAL 6 HOUR))';
+            $dateExpr = Absensi::workDateSql();
 
             if ($kehadiran === 'tidak_absen_masuk') {
                 $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->where('waktu', '>=', $startObj)->where('waktu', '<', $endObj->copy()->startOfDay()->addDays(2))
+                        ->whereRaw('('.$dateExpr.') BETWEEN ? AND ?', [$startObj->toDateString(), $endObj->toDateString()])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) IN ("masuk", "check in") THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_absen_pulang') {
                 $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->where('waktu', '>=', $startObj)->where('waktu', '<', $endObj->copy()->startOfDay()->addDays(2))
+                        ->whereRaw('('.$dateExpr.') BETWEEN ? AND ?', [$startObj->toDateString(), $endObj->toDateString()])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_absen_istirahat') {
                 $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->where('waktu', '>=', $startObj)->where('waktu', '<', $endObj->copy()->startOfDay()->addDays(2))
+                        ->whereRaw('('.$dateExpr.') BETWEEN ? AND ?', [$startObj->toDateString(), $endObj->toDateString()])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) LIKE "%istirahat%" THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_lengkap') {
                 $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->where('waktu', '>=', $startObj)->where('waktu', '<', $endObj->copy()->startOfDay()->addDays(2))
+                        ->whereRaw('('.$dateExpr.') BETWEEN ? AND ?', [$startObj->toDateString(), $endObj->toDateString()])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw('(SUM(CASE WHEN LOWER(tipe) IN ("masuk", "check in") THEN 1 ELSE 0 END) = 0) OR (SUM(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN 1 ELSE 0 END) = 0)');
                 });
             } elseif ($kehadiran === 'terlambat') {
                 $karyawansQuery->whereExists(function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->from('absensis')->whereColumn('absensis.nik', 'karyawans.nik')->select(\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->where('waktu', '>=', $startObj)->where('waktu', '<', $endObj->copy()->startOfDay()->addDays(2))
+                        ->whereRaw('('.$dateExpr.') BETWEEN ? AND ?', [$startObj->toDateString(), $endObj->toDateString()])
                         ->groupBy(\DB::raw($dateExpr))
                         ->havingRaw("SUM(CASE WHEN LOWER(REPLACE(tipe, '_', ' ')) IN ('masuk', 'check in', 'in') THEN 1 ELSE 0 END) > 0");
                 });
@@ -1150,9 +1159,10 @@ class AbsensiController extends Controller
         // fetching with a simple waktu range (+/-1 day buffer for overnight / lembur sessions)
         // and resolving the tanggal_kerja in PHP.
         $fetchStart = $startDate->copy()->subDay()->setTime(6, 0, 0);
-        $fetchEnd = $endDate->copy()->addDay()->setTime(5, 59, 59);
+        $fetchEnd = $endDate->copy()->addDay()->endOfDay();
 
         $rawLogs = Absensi::select('id', 'karyawan_id', 'nik', 'tipe', 'waktu', 'tanggal_kerja_manual')
+            ->addSelect(\Illuminate\Support\Facades\Schema::hasColumn('absensis', 'device') ? 'device' : DB::raw('NULL as device'))
             ->whereBetween('waktu', [$fetchStart, $fetchEnd])
             ->orderBy('karyawan_id')
             ->orderBy('waktu')
@@ -1168,7 +1178,7 @@ class AbsensiController extends Controller
 
         $attendance = $rawLogs->map(function ($r) use ($lemburStarts, $lemburEnds, $lemburStartByEmp) {
             $tipe = strtolower(str_replace('_', ' ', $r->tipe));
-            if (in_array($tipe, $lemburEnds) && $r->tanggal_kerja_manual !== null) {
+            if ($r->tanggal_kerja_manual !== null) {
                 $tanggal_kerja = $r->tanggal_kerja_manual;
             } elseif (in_array($tipe, $lemburStarts)) {
                 $tanggal_kerja = Carbon::parse($r->waktu)->toDateString();
@@ -1207,7 +1217,7 @@ class AbsensiController extends Controller
                             ->where('tanggal_selesai', '>=', $endDate->toDateString());
                     });
             })
-            ->select('id', 'karyawan_id', 'tanggal_mulai', 'tanggal_selesai', \Illuminate\Support\Facades\DB::raw("CONCAT('Cuti ', jenis_cuti) as jenis_izin"), 'keterangan as alasan', DB::raw("'cuti' as sumber"));
+            ->select('id', 'karyawan_id', 'tanggal_mulai', 'tanggal_selesai', \Illuminate\Support\Facades\DB::raw("CONCAT('Cuti ', jenis_cuti) as jenis_izin"), 'keterangan as alasan', DB::raw("'cuti' as sumber"), DB::raw('NULL as waktu'));
 
         $permissions = \Illuminate\Support\Facades\DB::table('permohonan_izins')
             ->where('status', 'APPROVED')
@@ -1219,7 +1229,7 @@ class AbsensiController extends Controller
                             ->where('tanggal_selesai', '>=', $endDate->toDateString());
                     });
             })
-            ->select('id', 'karyawan_id', 'tanggal_mulai', 'tanggal_selesai', 'jenis_izin', 'alasan', DB::raw("'izin' as sumber"))
+            ->select('id', 'karyawan_id', 'tanggal_mulai', 'tanggal_selesai', 'jenis_izin', 'alasan', DB::raw("'izin' as sumber"), \Illuminate\Support\Facades\Schema::hasColumn('permohonan_izins', 'waktu') ? 'waktu' : DB::raw('NULL as waktu'))
             ->union($cutis)
             ->get()
             ->groupBy('karyawan_id');
@@ -1233,7 +1243,7 @@ class AbsensiController extends Controller
         $canDeleteCuti = \Illuminate\Support\Facades\Gate::allows('data-cuti-delete');
         $rekapData = [];
         foreach ($karyawans as $karyawan) {
-            $logs = $attendance->get($karyawan->nik, collect());
+            $logs = $attendance->get($karyawan->nik, collect())->sortBy('waktu');
             $karyawanPermissions = $permissions->get($karyawan->id, collect());
 
             // Group logs by Date to get unique check-in dates
@@ -1321,25 +1331,23 @@ class AbsensiController extends Controller
                     });
 
                     // Normalisasi scan Pulang (mencakup 'Pulang', 'keluar', 'check out', 'out')
-                    $pulangLog = $dayLogs->first(function ($val) {
+                    $pulangLog = $dayLogs->reverse()->first(function ($val) {
                         $t = strtolower(trim(str_replace('_', ' ', $val->tipe ?? '')));
 
                         return in_array($t, ['pulang', 'keluar', 'check out', 'out']);
                     });
+
+                    $actualCheckout = $dayLogs->reverse()->first(function ($log) {
+                        return $log->device !== 'Persetujuan Izin'
+                            && in_array(strtolower(str_replace('_', ' ', $log->tipe)), ['pulang', 'keluar', 'check out', 'out']);
+                    });
+                    $pulangLog = $actualCheckout ?? $pulangLog;
 
                     // Sunday scans remain recorded but do not add to regular attendance.
                     // Overtime and break scans alone must not count as present.
                     if (! $tempDate->isSunday() && ($masukLog || $pulangLog)) {
                         $hadir++;
                         $detail_hadir[] = \Carbon\Carbon::parse($dateStr)->translatedFormat('d M Y');
-                    }
-
-                    // Fallback cerdas: Jika tidak ada log bertipe 'Pulang', tapi ada scan lain di sore hari (>= 12:00) yang berbeda dari scan masuk pagi
-                    if (! $pulangLog && $masukLog && $dayLogs->count() > 1) {
-                        $latestLog = $dayLogs->sortByDesc('waktu')->first();
-                        if ($latestLog && $latestLog->id !== $masukLog->id && Carbon::parse($latestLog->waktu)->hour >= 12) {
-                            $pulangLog = $latestLog;
-                        }
                     }
 
                     // Normalisasi scan Istirahat (Keluar & Masuk)
@@ -1378,12 +1386,7 @@ class AbsensiController extends Controller
                         $jamMasukNormal = $jadwalKerja['start'];
                         $batasToleransi = $jamMasukNormal->copy()->addMinutes($jadwalKerja['grace_minutes']);
 
-                        // Pastikan tidak ada scan pagi sebelum batas toleransi (misalnya scan salah tipe).
-                        $hadMorningScanOnTime = $dayLogs->contains(function ($val) use ($batasToleransi) {
-                            return Carbon::parse($val->waktu)->lte($batasToleransi);
-                        });
-
-                        if ($waktuMasuk->gt($batasToleransi) && ! $hadMorningScanOnTime && $waktuMasuk->hour < 14) {
+                        if (! $jadwalKerja['flexible'] && $waktuMasuk->gt($batasToleransi)) {
                             // Cek apakah penempatan kebal terlambat (Jakarta Pelabuhan, Garasi Jakarta, Jakarta Pelabuhan 1, dll)
                             $isExempt = $karyawan->isExemptFromTerlambat();
 
@@ -1420,15 +1423,14 @@ class AbsensiController extends Controller
                         $jamPulangNormal = $jadwalKerja['end'];
                         // if clock out is next day (e.g. 02:00 AM), it's not early leave.
                         // But if it's the same workday and before the scheduled end time.
-                        if ($waktuPulang->lt($jamPulangNormal) && $waktuPulang->format('Y-m-d') == $dateStr) {
+                        if (! $jadwalKerja['flexible'] && $waktuPulang->lt($jamPulangNormal) && $waktuPulang->format('Y-m-d') == $dateStr) {
                             // Check for approved pulang_cepat permission
-                            $hasEarlyPermission = $karyawanPermissions->contains(function ($perm) use ($dateStr) {
-                                return strtolower($perm->jenis_izin) === 'pulang_cepat' &&
-                                       $dateStr >= $perm->tanggal_mulai && $dateStr <= $perm->tanggal_selesai;
+                            $earlyPermission = $karyawanPermissions->first(function ($perm) use ($dateStr) {
+                                return strtolower(str_replace(' ', '_', $perm->jenis_izin)) === 'pulang_cepat'
+                                    && $dateStr >= $perm->tanggal_mulai && $dateStr <= $perm->tanggal_selesai;
                             });
-
-                            if (! $hasEarlyPermission) {
-                                $menitPulang = (int) round($waktuPulang->diffInMinutes($jamPulangNormal));
+                            $menitPulang = $workingHours->earlyLeaveMinutes($karyawan, $dateStr, $waktuPulang, $earlyPermission->waktu ?? null);
+                            if ($menitPulang > 0) {
                                 $pulangCepatKali++;
                                 $pulangCepatMenit += $menitPulang;
                                 $detail_pulang_cepat[] = \Carbon\Carbon::parse($dateStr)->translatedFormat('d M Y').' ('.$menitPulang.' mnt)';
@@ -1639,21 +1641,29 @@ class AbsensiController extends Controller
             }
         }
 
-        \Illuminate\Support\Facades\DB::table('permohonan_izins')->insert([
-            'karyawan_id' => $karyawan->id,
-            'nik' => $karyawan->nik,
-            'nama' => $karyawan->nama_lengkap,
-            'divisi' => $karyawan->divisi ?? '-',
-            'jenis_izin' => $request->jenis_izin,
-            'tanggal_mulai' => $request->tanggal_mulai,
-            'tanggal_selesai' => $request->tanggal_selesai,
-            'waktu' => $waktu,
-            'alasan' => $request->alasan,
-            'lampiran' => $lampiranPath,
-            'status' => 'APPROVED',
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        DB::transaction(function () use ($request, $karyawan, $waktu, $lampiranPath) {
+            $id = DB::table('permohonan_izins')->insertGetId([
+                'karyawan_id' => $karyawan->id,
+                'nik' => $karyawan->nik,
+                'nama' => $karyawan->nama_lengkap,
+                'divisi' => $karyawan->divisi ?? '-',
+                'jenis_izin' => $request->jenis_izin,
+                'tanggal_mulai' => $request->tanggal_mulai,
+                'tanggal_selesai' => $request->tanggal_selesai,
+                'waktu' => $waktu,
+                'alasan' => $request->alasan,
+                'lampiran' => $lampiranPath,
+                'status' => 'APPROVED',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if (strtolower(str_replace(' ', '_', trim($request->jenis_izin))) === 'pulang_cepat') {
+                app(\App\Services\EarlyLeaveAttendanceService::class)->record(
+                    DB::table('permohonan_izins')->where('id', $id)->first()
+                );
+            }
+        });
 
         return redirect()->back()->with('success', 'Izin karyawan berhasil ditambahkan.');
     }

@@ -50,7 +50,6 @@ class AbsensiDeletionGuard
         return DB::table('absensi_deletion_marks')
             ->where('nik', $nik)
             ->where('waktu', Carbon::parse($time)->format('Y-m-d H:i:s'))
-            ->where('tipe', self::normalizeType($type))
             ->exists();
     }
 }

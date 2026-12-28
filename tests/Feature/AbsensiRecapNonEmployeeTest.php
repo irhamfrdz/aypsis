@@ -71,6 +71,38 @@ class AbsensiRecapNonEmployeeTest extends TestCase
         return (new AbsensiController)->rekap($request)->getData();
     }
 
+    public function test_afternoon_checkin_is_late_and_other_scans_do_not_fake_a_checkout(): void
+    {
+        DB::table('absensis')->insert([
+            ['karyawan_id' => 3, 'nik' => '0003', 'tipe' => 'istirahat_keluar', 'waktu' => '2026-12-18 08:00:00'],
+            ['karyawan_id' => 3, 'nik' => '0003', 'tipe' => 'Masuk', 'waktu' => '2026-12-18 14:00:00'],
+            ['karyawan_id' => 3, 'nik' => '0003', 'tipe' => 'lembur_masuk', 'waktu' => '2026-12-18 19:00:00'],
+        ]);
+        $stats = $this->recap()['rekapData'][3];
+        $this->assertSame(1, $stats['terlambat_kali']);
+        $this->assertSame(300, $stats['terlambat_menit']);
+        $this->assertSame(1, $stats['tidak_absen_pulang_kali']);
+    }
+
+    public function test_early_leave_is_compared_to_approved_time_and_export_uses_same_minutes(): void
+    {
+        Schema::table('permohonan_izins', fn (Blueprint $table) => $table->string('waktu')->nullable());
+        DB::table('permohonan_izins')->insert([
+            'karyawan_id' => 3, 'jenis_izin' => 'pulang_cepat', 'status' => 'APPROVED',
+            'tanggal_mulai' => '2026-12-18', 'tanggal_selesai' => '2026-12-18', 'waktu' => '15:00',
+        ]);
+        DB::table('absensis')->insert([
+            ['karyawan_id' => null, 'nik' => '0003', 'tipe' => 'Masuk', 'waktu' => '2026-12-18 09:00:00'],
+            ['karyawan_id' => null, 'nik' => '0003', 'tipe' => 'Pulang', 'waktu' => '2026-12-18 14:00:00'],
+        ]);
+        $this->assertSame(60, $this->recap()['rekapData'][3]['pulang_cepat_menit']);
+        $export = new \App\Exports\AbsensiRekapExport('2026-12-18', '2026-12-18', search: '0003');
+        $rows = $export->array();
+        $this->assertEquals(60, $rows[5][10]); // Six identity columns, one date, then normal/present/late/early.
+        DB::table('absensis')->where('nik', '0003')->where('tipe', 'Pulang')->update(['waktu' => '2026-12-18 15:00:00']);
+        $this->assertSame(0, $this->recap()['rekapData'][3]['pulang_cepat_menit']);
+    }
+
     public function test_late_filter_paginates_only_matching_employees_and_renders_second_page(): void
     {
         for ($id = 4; $id <= 20; $id++) {

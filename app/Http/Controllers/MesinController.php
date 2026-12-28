@@ -252,7 +252,7 @@ class MesinController extends Controller
                 // Fetch all historical logs with SENSORID and sn
                 $query = 'SELECT c.USERID, u.Badgenumber, c.CHECKTIME, c.CHECKTYPE, c.SENSORID, c.sn 
                           FROM CHECKINOUT c 
-                          INNER JOIN USERINFO u ON c.USERID = u.USERID';
+                          INNER JOIN USERINFO u ON c.USERID = u.USERID ORDER BY c.CHECKTIME ASC';
                 $stmt = $conn->query($query);
                 $mdbLogs = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
@@ -301,10 +301,10 @@ class MesinController extends Controller
                     $nik = AttendanceNik::resolve($log['Badgenumber'], $employees);
                     $type = \App\Helpers\AttendanceEventType::fromMachineCode($log['CHECKTYPE']) ?? 'Pulang';
                     $logTime = \Carbon\Carbon::parse($log['CHECKTIME'])->format('Y-m-d H:i:s');
-                    $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $logTime, $type);
 
                     $key = AbsensiDeletionGuard::key($nik, $logTime, $type);
-                    if (isset($existingLogs[$key])) {
+                    if (isset($existingLogs[$key]) || Absensi::where('nik', $nik)->where('waktu', $logTime)->exists()
+                        || AbsensiDeletionGuard::isDeleted($nik, $logTime, $type)) {
                         continue;
                     }
 
@@ -340,6 +340,9 @@ class MesinController extends Controller
         }
 
         $logs = $service->getAttendance();
+        if (is_array($logs)) {
+            usort($logs, fn ($a, $b) => strcmp($a['timestamp'], $b['timestamp']));
+        }
         $service->disconnect();
 
         if (empty($logs)) {
@@ -358,14 +361,18 @@ class MesinController extends Controller
             // Find employee by NIK
             $karyawan = Karyawan::where('nik', $nik)->first();
 
+            if (Absensi::where('nik', $nik)->where('waktu', $log['timestamp'])->exists()) {
+                continue;
+            }
+
             // Insert or update attendance log
             $absensi = Absensi::updateOrCreate(
                 [
                     'nik' => $nik,
                     'waktu' => $log['timestamp'],
-                    'tipe' => $log['type'],
                 ],
                 [
+                    'tipe' => $log['type'],
                     'karyawan_id' => $karyawan ? $karyawan->id : null,
                     'mesin_id' => $mesin->id,
                     'keterangan' => 'Sinkronisasi mesin '.$mesin->nama_mesin,

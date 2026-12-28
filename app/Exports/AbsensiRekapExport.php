@@ -88,7 +88,7 @@ class AbsensiRekapExport extends StringValueBinder implements FromArray, WithCus
         $startDate = Carbon::parse($this->startDate)->startOfDay();
         $endDate = Carbon::parse($this->endDate)->endOfDay();
 
-        $this->totalDays = $startDate->diffInDays($endDate) + 1;
+        $this->totalDays = (int) $startDate->diffInDays($endDate->copy()->startOfDay()) + 1;
 
         $this->periodText = $startDate->translatedFormat('d M Y').' - '.$endDate->translatedFormat('d M Y');
         if ($startDate->isSameMonth($endDate) && $startDate->isSameYear($endDate)) {
@@ -139,43 +139,43 @@ class AbsensiRekapExport extends StringValueBinder implements FromArray, WithCus
         // Filter kehadiran (Lupa Absen)
         if (! empty($this->kehadiran)) {
             $kehadiran = $this->kehadiran;
-            $startObj = $startDate->copy()->setTime(6, 0, 0);
-            $endObj = $endDate->copy()->addDays(1)->setTime(5, 59, 59);
+            $startObj = $startDate->copy()->startOfDay();
+            $endObj = $endDate->copy()->endOfDay();
             $driver = \Illuminate\Support\Facades\DB::connection()->getDriverName();
-            $dateExpr = $driver === 'sqlite' ? "date(datetime(waktu, '-6 hours'))" : 'DATE(DATE_SUB(waktu, INTERVAL 6 HOUR))';
+            $dateExpr = Absensi::workDateSql();
 
             if ($kehadiran === 'tidak_absen_masuk') {
                 $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->select(\Illuminate\Support\Facades\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->workDates($startObj, $endObj)
                         ->groupBy(\Illuminate\Support\Facades\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) IN ("masuk", "check in") THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_absen_pulang') {
                 $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->select(\Illuminate\Support\Facades\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->workDates($startObj, $endObj)
                         ->groupBy(\Illuminate\Support\Facades\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_absen_istirahat') {
                 $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->select(\Illuminate\Support\Facades\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->workDates($startObj, $endObj)
                         ->groupBy(\Illuminate\Support\Facades\DB::raw($dateExpr))
                         ->havingRaw('SUM(CASE WHEN LOWER(tipe) LIKE "%istirahat%" THEN 1 ELSE 0 END) = 0');
                 });
             } elseif ($kehadiran === 'tidak_lengkap') {
                 $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->select(\Illuminate\Support\Facades\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->workDates($startObj, $endObj)
                         ->groupBy(\Illuminate\Support\Facades\DB::raw($dateExpr))
                         ->havingRaw('(SUM(CASE WHEN LOWER(tipe) IN ("masuk", "check in") THEN 1 ELSE 0 END) = 0) OR (SUM(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN 1 ELSE 0 END) = 0)');
                 });
             } elseif ($kehadiran === 'terlambat') {
                 $karyawansQuery->whereHas('absensi', function ($q) use ($startObj, $endObj, $dateExpr) {
                     $q->select(\Illuminate\Support\Facades\DB::raw($dateExpr))
-                        ->whereBetween('waktu', [$startObj, $endObj])
+                        ->workDates($startObj, $endObj)
                         ->groupBy(\Illuminate\Support\Facades\DB::raw($dateExpr))
                         ->havingRaw("SUM(CASE WHEN LOWER(REPLACE(tipe, '_', ' ')) IN ('masuk', 'check in', 'in') THEN 1 ELSE 0 END) > 0");
                 });
@@ -184,21 +184,16 @@ class AbsensiRekapExport extends StringValueBinder implements FromArray, WithCus
 
         $karyawans = $karyawansQuery->orderBy('nama_lengkap')->get();
 
-        $allLogs = Absensi::whereBetween('waktu', [
-            $startDate->copy()->setTime(6, 0, 0),
-            $endDate->copy()->addDays(1)->setTime(5, 59, 59),
-        ])
+        $allLogs = Absensi::workDates($startDate, $endDate)
             ->selectRaw('
-                karyawan_id,
-                DATE(DATE_SUB(waktu, INTERVAL 6 HOUR)) as tanggal,
-                MIN(CASE WHEN LOWER(tipe) = "masuk" THEN waktu ELSE NULL END) as waktu_masuk,
-                MAX(CASE WHEN LOWER(tipe) IN ("pulang", "keluar") THEN waktu ELSE NULL END) as waktu_pulang,
-                MIN(CASE WHEN LOWER(tipe) = "lembur_masuk" THEN waktu ELSE NULL END) as waktu_lembur_masuk,
-                MAX(CASE WHEN LOWER(tipe) = "lembur_pulang" THEN waktu ELSE NULL END) as waktu_lembur_pulang
+                nik,
+                '.Absensi::workDateSql().' as tanggal,
+                MIN(CASE WHEN LOWER(tipe) IN ("masuk", "check in", "in") THEN waktu ELSE NULL END) as waktu_masuk,
+                '.Absensi::checkoutTimeSql().' as waktu_pulang,
+                MIN(CASE WHEN LOWER(REPLACE(tipe, "_", " ")) IN ("lembur masuk", "mulai lembur", "lembur") THEN waktu ELSE NULL END) as waktu_lembur_masuk,
+                MAX(CASE WHEN LOWER(REPLACE(tipe, "_", " ")) IN ("lembur pulang", "selesai lembur", "lembur keluar") THEN waktu ELSE NULL END) as waktu_lembur_pulang
             ')
-            ->groupBy('karyawan_id', \Illuminate\Support\Facades\DB::raw('DATE(DATE_SUB(waktu, INTERVAL 6 HOUR))'))
-            ->get()
-            ->groupBy('karyawan_id');
+            ->groupBy('nik', 'tanggal')->get()->groupBy('nik');
 
         // Fetch all approved permissions/leaves
         $cutis = \Illuminate\Support\Facades\DB::table('cutis')
@@ -211,7 +206,7 @@ class AbsensiRekapExport extends StringValueBinder implements FromArray, WithCus
                             ->where('tanggal_selesai', '>=', $endDate->toDateString());
                     });
             })
-            ->select('karyawan_id', 'tanggal_mulai', 'tanggal_selesai', \Illuminate\Support\Facades\DB::raw("CONCAT('Cuti ', jenis_cuti) as jenis_izin"));
+            ->select('karyawan_id', 'tanggal_mulai', 'tanggal_selesai', \Illuminate\Support\Facades\DB::raw("CONCAT('Cuti ', jenis_cuti) as jenis_izin"), \Illuminate\Support\Facades\DB::raw('NULL as waktu'));
 
         $permissions = \Illuminate\Support\Facades\DB::table('permohonan_izins')
             ->where('status', 'APPROVED')
@@ -223,7 +218,7 @@ class AbsensiRekapExport extends StringValueBinder implements FromArray, WithCus
                             ->where('tanggal_selesai', '>=', $endDate->toDateString());
                     });
             })
-            ->select('karyawan_id', 'tanggal_mulai', 'tanggal_selesai', 'jenis_izin')
+            ->select('karyawan_id', 'tanggal_mulai', 'tanggal_selesai', 'jenis_izin', \Illuminate\Support\Facades\Schema::hasColumn('permohonan_izins', 'waktu') ? 'waktu' : \Illuminate\Support\Facades\DB::raw('NULL as waktu'))
             ->union($cutis)
             ->get()
             ->groupBy('karyawan_id');
@@ -268,7 +263,7 @@ class AbsensiRekapExport extends StringValueBinder implements FromArray, WithCus
         }
 
         foreach ($karyawans as $karyawan) {
-            $logs = $allLogs->get($karyawan->id, collect());
+            $logs = $allLogs->get($karyawan->nik, collect());
             $logsByDay = $logs->keyBy('tanggal');
 
             $karyawanPermissions = $permissions->get($karyawan->id, collect());
@@ -348,19 +343,16 @@ class AbsensiRekapExport extends StringValueBinder implements FromArray, WithCus
                         }
                     }
 
-                    if ($outTimeStr !== '-' && $outTimeStr < $jadwalKerja['end']->format('H:i')) {
-                        $diff = strtotime($jadwalKerja['end']->format('H:i:s')) - strtotime($outTimeStr.':00');
-                        if ($diff > 0) {
-                            // Check for approved pulang_cepat permission
-                            $hasEarlyPermission = $karyawanPermissions->contains(function ($perm) use ($dateString) {
-                                return strtolower($perm->jenis_izin) === 'pulang_cepat' &&
-                                       $dateString >= $perm->tanggal_mulai && $dateString <= $perm->tanggal_selesai;
-                            });
-
-                            if (! $hasEarlyPermission) {
-                                $totalEarlyMinutes += round($diff / 60);
-                                $earlyDates[] = $dateString;
-                            }
+                    if ($outTimeStr !== '-') {
+                        $earlyPermission = $karyawanPermissions->first(function ($perm) use ($dateString) {
+                            return strtolower(str_replace(' ', '_', $perm->jenis_izin)) === 'pulang_cepat'
+                                && $dateString >= $perm->tanggal_mulai && $dateString <= $perm->tanggal_selesai;
+                        });
+                        $earlyMinutes = $workingHours->earlyLeaveMinutes($karyawan, $dateString,
+                            \Carbon\Carbon::parse($log->waktu_pulang), $earlyPermission->waktu ?? null);
+                        if ($earlyMinutes > 0) {
+                            $totalEarlyMinutes += $earlyMinutes;
+                            $earlyDates[] = $dateString;
                         }
                     }
 

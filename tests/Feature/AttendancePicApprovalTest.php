@@ -30,6 +30,10 @@ class AttendancePicApprovalTest extends TestCase
             $table->integer('karyawan_id')->nullable();
             $table->string('nik')->nullable();
             $table->string('status');
+            $table->string('tipe')->nullable();
+            $table->date('tanggal_kerja_manual')->nullable();
+            $table->string('device')->nullable();
+            $table->text('keterangan')->nullable();
             $table->dateTime('waktu');
             $table->timestamps();
         });
@@ -89,6 +93,61 @@ class AttendancePicApprovalTest extends TestCase
             $table->integer('sisa_cuti');
             $table->timestamps();
         });
+    }
+
+    private function earlyLeavePermission(?string $time = '15:00'): void
+    {
+        $this->createPermissionSchema();
+        DB::table('permohonan_izins')->where('id', 3)->update([
+            'jenis_izin' => 'pulang_cepat', 'waktu' => $time,
+        ]);
+        $this->loginAsPic(1);
+    }
+
+    public function test_early_leave_approval_creates_checkout_at_requested_time_only_once(): void
+    {
+        $this->earlyLeavePermission();
+        \App\Models\Absensi::withoutEvents(function () {
+            $this->postJson('/master/api/admin/permissions/approve', ['permission_id' => 3])->assertOk();
+            $this->postJson('/master/api/admin/permissions/approve', ['permission_id' => 3])->assertConflict();
+        });
+        $this->assertDatabaseHas('absensis', [
+            'nik' => 'EMP1', 'waktu' => '2026-11-30 15:00:00', 'tipe' => 'Pulang',
+            'status' => 'HADIR', 'device' => 'Persetujuan Izin', 'tanggal_kerja_manual' => '2026-11-30',
+        ]);
+        $this->assertSame(1, DB::table('absensis')->where('tipe', 'Pulang')->count());
+    }
+
+    public function test_early_leave_approval_preserves_existing_actual_checkout(): void
+    {
+        $this->earlyLeavePermission();
+        DB::table('absensis')->insert(['nik' => 'EMP1', 'karyawan_id' => 3,
+            'tipe' => 'Pulang', 'status' => 'HADIR', 'waktu' => '2026-11-30 15:20:00']);
+        $this->postJson('/master/api/admin/permissions/approve', ['permission_id' => 3])->assertOk();
+        $this->assertSame(1, DB::table('absensis')->where('tipe', 'Pulang')->count());
+        $this->assertDatabaseHas('absensis', ['tipe' => 'Pulang', 'waktu' => '2026-11-30 15:20:00']);
+    }
+
+    public function test_early_leave_without_valid_time_does_not_approve_or_create_checkout(): void
+    {
+        $this->earlyLeavePermission(null);
+        $this->postJson('/master/api/admin/permissions/approve', ['permission_id' => 3])
+            ->assertUnprocessable()->assertJsonValidationErrors('waktu');
+        $this->assertDatabaseHas('permohonan_izins', ['id' => 3, 'status' => 'PENDING']);
+        $this->assertSame(0, DB::table('absensis')->where('tipe', 'Pulang')->count());
+    }
+
+    public function test_early_leave_resolves_employee_by_nik_and_covers_each_permission_date(): void
+    {
+        $this->earlyLeavePermission('15:30');
+        DB::table('permohonan_izins')->where('id', 3)->update([
+            'karyawan_id' => null, 'tanggal_selesai' => '2026-12-01',
+        ]);
+        \App\Models\Absensi::withoutEvents(function () {
+            $this->postJson('/master/api/admin/permissions/approve', ['permission_id' => 3])->assertOk();
+        });
+        $this->assertSame(2, DB::table('absensis')->where('tipe', 'Pulang')->count());
+        $this->assertDatabaseHas('absensis', ['karyawan_id' => 3, 'waktu' => '2026-12-01 15:30:00', 'tipe' => 'Pulang']);
     }
 
     public function test_permission_inbox_and_history_follow_the_same_pic(): void

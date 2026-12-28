@@ -83,6 +83,12 @@ class AbsensiImportController extends Controller
             ->pluck('id', 'nik')
             ->toArray();
 
+        usort($lines, function ($a, $b) {
+            $left = preg_split('/[\t,]+| {2,}/', trim($a));
+            $right = preg_split('/[\t,]+| {2,}/', trim($b));
+            return strcmp($left[1] ?? '', $right[1] ?? '');
+        });
+
         foreach ($lines as $line) {
             $line = trim($line);
             if (empty($line)) {
@@ -114,7 +120,6 @@ class AbsensiImportController extends Controller
                 $state = isset($parts[2]) ? trim($parts[2]) : '0';
 
                 $type = \App\Helpers\AttendanceEventType::fromMachineCode($state) ?? 'Pulang';
-                $type = app(\App\Services\OvertimeCheckoutClassifier::class)->resolve($nik, $waktu, $type);
 
                 $verifyMethodRaw = isset($parts[3]) ? (int) trim($parts[3]) : null;
                 $verifyMode = null;

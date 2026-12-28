@@ -8,11 +8,11 @@ use PHPUnit\Framework\TestCase;
 
 class AttendanceTimeTest extends TestCase
 {
-    public function test_check_in_within_grace_period_is_saved_at_nine(): void
+    public function test_check_in_within_grace_period_preserves_actual_time(): void
     {
         foreach (['09:01:00', '09:02:30', '09:03:00', '09:03:59'] as $time) {
             foreach (['Masuk', 'masuk', 'check in'] as $type) {
-                $this->assertSame('2026-11-24 09:00:00', AttendanceTime::normalize('2026-11-24 '.$time, $type)->format('Y-m-d H:i:s'));
+                $this->assertSame('2026-11-24 '.$time, AttendanceTime::normalize('2026-11-24 '.$time, $type)->format('Y-m-d H:i:s'));
             }
         }
     }
@@ -35,7 +35,7 @@ class AttendanceTimeTest extends TestCase
     {
         $original = Carbon::parse('2026-11-24 09:02:30', 'Asia/Jakarta');
         $result = AttendanceTime::normalize($original, 'Masuk');
-        $this->assertSame('2026-11-24 09:00:00 +07:00', $result->format('Y-m-d H:i:s P'));
+        $this->assertSame('2026-11-24 09:02:30 +07:00', $result->format('Y-m-d H:i:s P'));
         $this->assertSame('09:02:30', $original->format('H:i:s'));
     }
 }

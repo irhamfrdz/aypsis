@@ -8,28 +8,13 @@ use PHPUnit\Framework\TestCase;
 
 class AdmsAttendanceClassifierTest extends TestCase
 {
-    public function test_punches_are_classified_by_local_time_without_any_previous_attendance(): void
+    public function test_source_selection_is_preserved_at_every_hour(): void
     {
         $classifier = new AdmsAttendanceClassifier;
-        foreach ([
-            '00:00:00' => 'lembur_pulang',
-            '04:00:00' => 'lembur_pulang',
-            '05:00:00' => 'lembur_pulang',
-            '05:59:59' => 'lembur_pulang',
-            '06:00:00' => 'Masuk',
-            '09:00:00' => 'Masuk',
-            '11:59:59' => 'Masuk',
-            '12:00:00' => 'Pulang',
-            '16:00:00' => 'Pulang',
-            '17:59:59' => 'Pulang',
-            '18:00:00' => 'lembur_masuk',
-            '23:59:59' => 'lembur_masuk',
-        ] as $clock => $expected) {
-            $time = Carbon::parse('2026-12-17 '.$clock, 'Asia/Jakarta');
-            foreach ([0, 1] as $state) {
-                $this->assertSame($expected, $classifier->resolve('1653', $time, $state), $clock);
-                $this->assertSame($expected, $classifier->resolve('other', $time, $state));
-            }
+        foreach (['05:00', '07:00', '09:50', '14:00', '18:00', '19:00', '23:00'] as $clock) {
+            $at = Carbon::parse('2026-12-17 '.$clock, 'Asia/Jakarta');
+            $this->assertSame('Masuk', $classifier->resolve('1653', $at, 0));
+            $this->assertSame('Pulang', $classifier->resolve('1653', $at, 1));
         }
     }
 
@@ -44,7 +29,7 @@ class AdmsAttendanceClassifierTest extends TestCase
     public function test_timezone_conversion_does_not_change_the_original_scan_time(): void
     {
         $time = Carbon::parse('2026-12-17 21:00:00', 'UTC');
-        $this->assertSame('lembur_pulang', (new AdmsAttendanceClassifier)->resolve('1653', $time, 0));
+        $this->assertSame('Masuk', (new AdmsAttendanceClassifier)->resolve('1653', $time, 0));
         $this->assertSame('2026-12-17 21:00:00 UTC', $time->format('Y-m-d H:i:s e'));
     }
 }
