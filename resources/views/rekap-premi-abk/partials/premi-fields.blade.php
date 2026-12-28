@@ -12,7 +12,7 @@
                 <select id="premi-{{ $index }}-karyawan_id" data-field="karyawan_id" name="premis[{{ $index }}][karyawan_id]" required class="w-full rounded-lg border-slate-300 text-sm">
                     <option value="">-- Pilih ABK --</option>
                     @foreach($abks as $abk)
-                        <option value="{{ $abk->id }}" data-nik="{{ $abk->nik }}" data-pekerjaan="{{ $abk->pekerjaan }}" @selected(($premi['karyawan_id'] ?? '') == $abk->id)>{{ $abk->nik }} - {{ $abk->nama_lengkap }}</option>
+                        <option value="{{ $abk->id }}" data-nik="{{ $abk->nik }}" data-nama="{{ $abk->nama_lengkap }}" data-pekerjaan="{{ $abk->pekerjaan }}" @selected(($premi['karyawan_id'] ?? '') == $abk->id)>{{ $abk->nik }} - {{ $abk->nama_lengkap }}</option>
                     @endforeach
                 </select>
                 @if($abks->isEmpty())<p class="mt-1 text-sm text-amber-700">Belum ada karyawan ABK aktif. Lengkapi data karyawan terlebih dahulu.</p>@endif

@@ -28,6 +28,7 @@
             <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
+    @include('rekap-premi-abk.partials.clipboard-import')
     <form method="POST" action="{{ route('rekap-premi-abk.store') }}" id="premi-form">
         @csrf
         @php($premiRows = old('premis', [[]]))
@@ -57,7 +58,8 @@
 @endsection
 
 @push('scripts')
-<script>
+<script type="module">
+import { clipboardHeader, parseClipboard } from @json(asset('js/premi-abk-clipboard.js'));
 (() => {
     const form = document.getElementById('premi-form');
     const list = document.getElementById('premi-list');
@@ -115,19 +117,126 @@
         });
     }
 
+    function appendCard(values = {}) {
+        const html = document.getElementById('premi-template').innerHTML.replaceAll('__INDEX__', String(nextIndex++));
+        list.insertAdjacentHTML('beforeend', html);
+        const card = list.lastElementChild;
+        Object.entries(values).forEach(([key, value]) => {
+            const input = card.querySelector(`[data-field="${key}"]`);
+            if (input) input.value = value;
+        });
+        initCard(card);
+        return card;
+    }
+
+    const pasteInput = document.getElementById('premi-paste-input');
+    const pasteStatus = document.getElementById('clipboard-status');
+    const applyPaste = document.getElementById('apply-premi-paste');
+    const preview = document.getElementById('clipboard-preview');
+    const previewBody = document.getElementById('clipboard-preview-body');
+    const abks = Array.from(list.querySelector('[data-field="karyawan_id"]').options)
+        .filter(option => option.value)
+        .map(option => ({id: option.value, nik: option.dataset.nik, nama: option.dataset.nama}));
+    const defaultDate = document.getElementById('premi-template').content.querySelector('[data-field="tanggal"]').value;
+    const isBlank = card => ['karyawan_id', 'jumlah', 'no_kbj', 'nama_kapal', 'keterangan'].every(key => !card.querySelector(`[data-field="${key}"]`).value.trim())
+        && card.querySelector('[data-field="tanggal"]').value === defaultDate;
+    let parsedRows = [];
+
+    function showPasteStatus(message, error = false) {
+        pasteStatus.textContent = message;
+        pasteStatus.className = 'mt-2 text-sm ' + (error ? 'text-red-700' : 'text-slate-600');
+    }
+
+    function reviewPaste() {
+        parsedRows = [];
+        previewBody.replaceChildren();
+        preview.classList.add('hidden');
+        applyPaste.disabled = true;
+        if (!pasteInput.value.trim()) {
+            showPasteStatus('Pratinjau akan muncul setelah data ditempel.');
+            return;
+        }
+        try {
+            parsedRows = parseClipboard(pasteInput.value, abks);
+            parsedRows.forEach(row => {
+                const tr = document.createElement('tr');
+                const values = [row.number, row.abk ? `${row.abk.nama} (${row.abk.nik})` : row.identity,
+                    row.errors.length ? row.values.jumlah : currency.format(Number(row.values.jumlah)), row.values.tanggal,
+                    row.values.no_kbj, row.values.nama_kapal, row.values.keterangan || '-',
+                    row.errors.length ? row.errors.join(' ') : 'Siap dimasukkan'];
+                values.forEach((value, index) => {
+                    const td = document.createElement('td');
+                    td.className = 'px-3 py-3 align-top ' + (index === 7 ? 'min-w-48 ' + (row.errors.length ? 'text-red-700' : 'text-emerald-700') : 'whitespace-pre-wrap break-words text-slate-700');
+                    td.textContent = String(value);
+                    tr.appendChild(td);
+                });
+                previewBody.appendChild(tr);
+            });
+            preview.classList.remove('hidden');
+            const invalid = parsedRows.filter(row => row.errors.length).length;
+            applyPaste.disabled = invalid > 0;
+            showPasteStatus(invalid ? `${invalid} dari ${parsedRows.length} baris perlu diperbaiki. Perbaiki data di Excel atau kolom tempelan, lalu periksa kembali.` : `${parsedRows.length} premi siap dimasukkan ke formulir.`, invalid > 0);
+        } catch (error) {
+            showPasteStatus(error.message, true);
+        }
+    }
+    pasteInput.addEventListener('input', reviewPaste);
+    document.getElementById('clear-premi-paste').addEventListener('click', () => {
+        pasteInput.value = '';
+        reviewPaste();
+    });
+    document.getElementById('copy-premi-format').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(clipboardHeader);
+            showPasteStatus('Judul kolom disalin. Tempel ke Excel, isi data, lalu salin kembali ke sini.');
+        } catch {
+            const formatText = document.getElementById('premi-format-text');
+            document.getElementById('copy-format-fallback').classList.remove('hidden');
+            formatText.value = clipboardHeader;
+            formatText.focus();
+            formatText.select();
+            showPasteStatus('Salin judul kolom yang ditampilkan dengan Ctrl+C.');
+        }
+    });
+    applyPaste.addEventListener('click', () => {
+        reviewPaste();
+        if (!parsedRows.length || applyPaste.disabled) return;
+        const emptyCards = cards().filter(isBlank);
+        if (cards().length - emptyCards.length + parsedRows.length > 50) {
+            showPasteStatus('Jumlah isian dan data tempelan melebihi 50 premi. Kurangi baris sebelum melanjutkan.', true);
+            return;
+        }
+        // Preserve filled cards; only replace unused blank cards.
+        emptyCards.forEach(card => {
+            const select = card.querySelector('[data-field="karyawan_id"]');
+            if (window.jQuery && jQuery.fn.select2) jQuery(select).select2('destroy');
+            card.remove();
+        });
+        const count = parsedRows.length;
+        parsedRows.forEach(row => appendCard(row.values));
+        updateSummary();
+        pasteInput.value = '';
+        reviewPaste();
+        showPasteStatus(`${count} premi ditambahkan ke formulir. Periksa isian, lalu klik Simpan Semua Premi.`);
+        list.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
+
     cards().forEach(initCard);
     updateSummary();
     addButton.addEventListener('click', () => {
         if (cards().length >= 50) return;
-        const html = document.getElementById('premi-template').innerHTML.replaceAll('__INDEX__', String(nextIndex++));
-        list.insertAdjacentHTML('beforeend', html);
-        const card = list.lastElementChild;
-        initCard(card);
+        const card = appendCard();
         updateSummary();
         card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         card.querySelector('[data-field="karyawan_id"]').focus({ preventScroll: true });
     });
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', event => {
+        if (pasteInput.value.trim()) {
+            event.preventDefault();
+            showPasteStatus('Data tempelan belum dimasukkan. Klik Masukkan ke Formulir atau Bersihkan Tempelan sebelum menyimpan.', true);
+            pasteInput.focus();
+            return;
+        }
         const saveButton = document.getElementById('save-premis');
         saveButton.disabled = true;
         saveButton.textContent = 'Menyimpan...';
