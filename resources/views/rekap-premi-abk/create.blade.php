@@ -22,12 +22,13 @@
 <div class="mx-auto max-w-5xl px-4 py-8">
     <a href="{{ route('rekap-premi-abk.index') }}" class="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-700"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali ke rekap premi</a>
     <h1 class="text-2xl font-bold text-slate-900">Tambah Data Premi ABK</h1>
-    <p class="mt-1 mb-6 text-sm text-slate-600">Isi satu atau beberapa premi sekaligus. Gunakan Tambah Baris Premi untuk menambahkan catatan berikutnya. Kolom bertanda * wajib diisi.</p>
+    <p class="mt-1 mb-6 text-sm text-slate-600">Isi satu atau beberapa premi sekaligus. Gunakan Tambah Baris Premi untuk menambahkan catatan berikutnya. Klik Salin pada premi yang sudah diisi, lalu Tempel pada baris premi tujuan untuk menggunakan isian yang sama. Kolom bertanda * wajib diisi.</p>
     @if($errors->any())
         <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">
             <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
+    <p id="premi-copy-status" role="status" aria-live="polite" class="mb-4 text-sm text-blue-700"></p>
     <form method="POST" action="{{ route('rekap-premi-abk.store') }}" id="premi-form">
         @csrf
         @php($premiRows = old('premis', [[]]))
@@ -62,6 +63,9 @@
     const form = document.getElementById('premi-form');
     const list = document.getElementById('premi-list');
     const addButton = document.getElementById('add-premi');
+    let copiedPremi = null;
+    const copyFields = ['karyawan_id', 'jumlah', 'tanggal', 'no_kbj', 'nama_kapal', 'keterangan'];
+    const copyStatus = document.getElementById('premi-copy-status');
     let nextIndex = Math.max(-1, ...Array.from(list.children, card => Number(card.dataset.index) || 0)) + 1;
     const cards = () => Array.from(list.querySelectorAll('.premi-card'));
     const currency = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' });
@@ -74,6 +78,10 @@
             const remove = card.querySelector('.remove-premi');
             remove.disabled = entries.length === 1;
             remove.setAttribute('aria-label', `Hapus premi ${position + 1}`);
+            card.querySelector('.copy-premi').setAttribute('aria-label', `Salin premi ${position + 1}`);
+            const pasteButton = card.querySelector('.paste-premi');
+            pasteButton.disabled = copiedPremi === null;
+            pasteButton.setAttribute('aria-label', `Tempel ke premi ${position + 1}`);
             // Sum in cents so ordinary rupiah decimals remain exact.
             total += Math.round((Number(card.querySelector('[data-field="jumlah"]').value) || 0) * 100);
         });
@@ -107,6 +115,25 @@
         dateInput.addEventListener('change', updateMasa);
         updateMasa();
         card.querySelector('[data-field="jumlah"]').addEventListener('input', updateSummary);
+        card.querySelector('.copy-premi').addEventListener('click', () => {
+            copiedPremi = Object.fromEntries(copyFields.map(field => [field, card.querySelector(`[data-field="${field}"]`).value]));
+            copyStatus.textContent = `Isian Premi ${card.querySelector('.premi-number').textContent} disalin. Klik Tempel pada baris premi tujuan.`;
+            updateSummary();
+        });
+        card.querySelector('.paste-premi').addEventListener('click', () => {
+            if (copiedPremi === null) return;
+            copyFields.forEach(field => {
+                card.querySelector(`[data-field="${field}"]`).value = copiedPremi[field];
+            });
+            if (window.jQuery && jQuery.fn.select2) {
+                jQuery(abkSelect).trigger('change');
+            } else {
+                abkSelect.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+            updateSummary();
+            copyStatus.textContent = `Isian ditempel ke Premi ${card.querySelector('.premi-number').textContent}. Periksa dan ubah isian jika diperlukan.`;
+        });
         card.querySelector('.remove-premi').addEventListener('click', () => {
             if (cards().length === 1) return;
             if (window.jQuery && jQuery.fn.select2) jQuery(abkSelect).select2('destroy');
