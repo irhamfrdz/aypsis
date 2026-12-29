@@ -1022,6 +1022,13 @@
 
                              {{-- Master Gudang Ban --}}
                             <tr class="submodule-row" data-parent="master">
+                                <td class="submodule">Approval Lembur HRD</td>
+                                <td><input type="checkbox" name="permissions[approval-lembur-hrd][view]" value="1" class="permission-checkbox"></td>
+                                <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
+                                <td><input type="checkbox" name="permissions[approval-lembur-hrd][approve]" value="1" class="permission-checkbox"></td>
+                                <td class="empty-cell"></td><td class="empty-cell"></td>
+                            </tr>
+                            <tr class="submodule-row" data-parent="master">
                                 <td class="submodule">
                                     <div class="flex items-center">
                                         <span class="text-sm mr-2">└─</span>

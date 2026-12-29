@@ -149,8 +149,19 @@ class Absensi extends Model
         });
 
         static::saving(function ($absensi) {
+            $approval = app(\App\Services\OvertimePlanApprovalService::class);
+            if ($approval->available() && (! $absensi->exists || $absensi->isDirty(['nik', 'karyawan_id', 'waktu', 'tipe', 'tanggal_kerja_manual']))) {
+                $absensi->lembur_requires_review = $approval->isOvertime((string) $absensi->tipe);
+            }
             if ($absensi->waktu !== null && ($absensi->isDirty('waktu') || $absensi->isDirty('tipe'))) {
                 $absensi->waktu = \App\Helpers\AttendanceTime::normalize($absensi->waktu, (string) $absensi->tipe);
+            }
+        });
+
+        static::saved(function ($absensi) {
+            if ($absensi->wasRecentlyCreated || $absensi->wasChanged(['nik', 'karyawan_id', 'waktu', 'tipe', 'tanggal_kerja_manual'])) {
+                app(\App\Services\OvertimePlanApprovalService::class)->sync($absensi);
+                app(\App\Services\OvertimePlanApprovalService::class)->syncRelated($absensi);
             }
         });
 

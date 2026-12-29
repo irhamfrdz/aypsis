@@ -610,8 +610,8 @@
 
                 {{-- Kelola Absensi Section --}}
                 @php
-                    $isAbsensiRoute = Request::routeIs('absensi.*') || Request::routeIs('master.lokasi-absensi.*') || Request::routeIs('master.persetujuan-absensi.*') || Request::routeIs('master.persetujuan-absensi-lupa.*') || Request::routeIs('master.persetujuan-absensi-lembur.*');
-                    $hasAbsensiPermissions = $isAdmin || ($user && ($user->can('absensi-view') || $user->can('kelola-absensi-view') || $user->can('master-lokasi-absensi-view') || $user->can('approval-absensi-view') || $user->can('approval-absensi-lupa-view') || $user->can('approval-absensi-lembur-view')));
+                    $isAbsensiRoute = Request::routeIs('master.approval-lembur-hrd.*') || Request::routeIs('absensi.*') || Request::routeIs('master.lokasi-absensi.*') || Request::routeIs('master.persetujuan-absensi.*') || Request::routeIs('master.persetujuan-absensi-lupa.*') || Request::routeIs('master.persetujuan-absensi-lembur.*');
+                    $hasAbsensiPermissions = $isAdmin || ($user && ($user->can('absensi-view') || $user->can('kelola-absensi-view') || $user->can('master-lokasi-absensi-view') || $user->can('approval-absensi-view') || $user->can('approval-absensi-lupa-view') || $user->can('approval-absensi-lembur-view') || $user->can('approval-lembur-hrd-view')));
                 @endphp
 
                 @if($hasAbsensiPermissions)
@@ -636,6 +636,14 @@
                                 <span class="text-xs font-medium">Persetujuan Absensi Lupa</span>
                             </a>
                         @endif
+                        @can('approval-lembur-hrd-view')
+                            <a href="{{ route('master.approval-lembur-hrd.index') }}" class="flex items-center justify-between py-2 px-3 rounded-lg text-xs hover:bg-blue-50 {{ Request::routeIs('master.approval-lembur-hrd.*') ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600' }}">
+                                <span>Approval Lembur HRD</span>
+                                @if(\Illuminate\Support\Facades\Schema::hasTable('approval_lembur_hrds'))
+                                    <span class="rounded-full bg-red-100 px-2 py-1 text-red-700">{{ \App\Models\ApprovalLemburHrd::whereHas('absensi')->where('status', 'pending')->count() }}</span>
+                                @endif
+                            </a>
+                        @endcan
                         @if($user && $user->can('approval-absensi-lembur-view'))
                             <a href="{{ route('master.persetujuan-absensi-lembur.index') }}" class="flex items-center py-2 px-3 rounded-lg text-xs hover:bg-blue-50 hover:text-blue-700 transition-all duration-200 {{ Request::routeIs('master.persetujuan-absensi-lembur.*') ? 'bg-blue-50 text-blue-700 font-medium shadow-sm' : 'text-gray-600 hover:shadow-sm' }}">
                                 <span class="text-xs font-medium">Persetujuan Absen Lembur</span>

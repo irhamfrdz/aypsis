@@ -190,6 +190,7 @@ class AttendanceSessionService
             }
             $decision = $this->classify($log->nik, $log->waktu->format('Y-m-d H:i:s'), $log->tipe_asal, $log->karyawan_id, $this->isMachineScan($log));
             DB::table('absensis')->where('id', $log->id)->update($decision);
+            app(OvertimePlanApprovalService::class)->sync($log->refresh());
         }
     }
 

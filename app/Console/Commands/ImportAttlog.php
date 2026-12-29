@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Helpers\AttendanceEventType;
 use App\Helpers\AttendanceNik;
+use App\Models\Absensi;
 use App\Models\Karyawan;
 use App\Services\AbsensiDeletionGuard;
 use Illuminate\Console\Command;
@@ -40,6 +42,12 @@ class ImportAttlog extends Command
         $this->info("Membaca file {$file}...");
 
         $lines = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        usort($lines, function ($a, $b) {
+            $a = preg_split('/\s+/', trim($a));
+            $b = preg_split('/\s+/', trim($b));
+
+            return strcmp(($a[1] ?? '').' '.($a[2] ?? ''), ($b[1] ?? '').' '.($b[2] ?? ''));
+        });
         $total = count($lines);
         $this->info("Total data ditemukan: {$total} baris.");
 
@@ -88,32 +96,8 @@ class ImportAttlog extends Command
             // Di file attlog.dat USB, biasanya state ada di index ke-4
             $state = isset($parts[4]) ? (int) $parts[4] : 0;
 
-            // Terjemahkan state ke tipe (ini tipe standar, tapi karena mesin CLX agak ngaco,
-            // kita tambahkan logika pintar khusus pagi hari otomatis jadi Masuk)
-            $hour = (int) date('H', strtotime($logTime));
-
-            if ($hour >= 5 && $hour <= 12) {
-                $type = 'Masuk';
-            } elseif ($hour >= 15 && $hour <= 23) {
-                $type = 'Pulang';
-            } else {
-                // Fallback ke state asli jika di luar jam sibuk (lembur/istirahat)
-                if ($state == 0) {
-                    $type = 'Masuk';
-                } elseif ($state == 1) {
-                    $type = 'Pulang';
-                } elseif ($state == 2) {
-                    $type = 'istirahat_keluar';
-                } elseif ($state == 3) {
-                    $type = 'istirahat_masuk';
-                } elseif ($state == 4) {
-                    $type = 'lembur_masuk';
-                } elseif ($state == 5) {
-                    $type = 'lembur_pulang';
-                } else {
-                    $type = 'Pulang';
-                }
-            }
+            // Preserve the machine event; the shared session service handles its work date.
+            $type = AttendanceEventType::fromMachineCode($state) ?? 'Masuk';
 
             $karyawan_id = $karyawans[$nik] ?? null;
 
@@ -138,9 +122,7 @@ class ImportAttlog extends Command
             ];
 
             if (count($chunk) >= $chunkSize) {
-                // insertOrIgnore digunakan agar tidak error jika ada data ganda (menghindari Unique Constraint)
-                DB::table('absensis')->insertOrIgnore($chunk);
-                $inserted += count($chunk);
+                $inserted += $this->persistChunk($chunk);
                 $chunk = [];
             }
 
@@ -149,12 +131,27 @@ class ImportAttlog extends Command
 
         // Insert sisa data yang kurang dari chunkSize
         if (count($chunk) > 0) {
-            DB::table('absensis')->insertOrIgnore($chunk);
-            $inserted += count($chunk);
+            $inserted += $this->persistChunk($chunk);
         }
 
         $bar->finish();
         $this->newLine();
         $this->info("Import Selesai! Berhasil diproses: {$inserted} | Dilewati (format salah): {$skipped}");
+    }
+
+    private function persistChunk(array $rows): int
+    {
+        return DB::transaction(function () use ($rows) {
+            $count = 0;
+            foreach ($rows as $row) {
+                if (Absensi::where('nik', $row['nik'])->where('waktu', $row['waktu'])->exists()) {
+                    continue;
+                }
+                Absensi::create($row);
+                $count++;
+            }
+
+            return $count;
+        });
     }
 }

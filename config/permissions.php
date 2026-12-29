@@ -22,6 +22,15 @@
 
 return [
     'modules' => [
+        'approval-lembur-hrd' => [
+            'name' => 'Approval Lembur HRD',
+            'description' => 'Pemeriksaan absensi lembur di luar perencanaan PIC',
+            'required' => true,
+            'sub_modules' => [
+                'approval-lembur-hrd-view' => 'Lihat Approval Lembur HRD',
+                'approval-lembur-hrd-approve' => 'Setujui / Tolak Lembur HRD',
+            ],
+        ],
         'master-perencanaan-lembur' => [
             'name' => 'Master Perencanaan Lembur',
             'description' => 'Pengelolaan rencana lembur karyawan',

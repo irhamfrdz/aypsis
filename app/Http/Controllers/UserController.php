@@ -350,6 +350,13 @@ class UserController extends Controller
         $matrixPermissions = [];
 
         foreach ($permissionNames as $permissionName) {
+            if (str_starts_with($permissionName, 'approval-lembur-hrd-')) {
+                $action = substr($permissionName, strlen('approval-lembur-hrd-'));
+                if (in_array($action, ['view', 'approve'], true)) {
+                    $matrixPermissions['approval-lembur-hrd'][$action] = true;
+                }
+                continue;
+            }
             if (str_starts_with($permissionName, 'master-perencanaan-lembur-')) {
                 $action = substr($permissionName, strlen('master-perencanaan-lembur-'));
                 if (in_array($action, ['view', 'create', 'update', 'delete'], true)) {
@@ -1963,6 +1970,17 @@ class UserController extends Controller
         $permissionIds = [];
 
         foreach ($matrixPermissions as $module => $actions) {
+            if ($module === 'approval-lembur-hrd') {
+                foreach (['view', 'approve'] as $action) {
+                    if (is_array($actions) && in_array($actions[$action] ?? null, ['1', 1, true], true)) {
+                        $permissionId = Permission::where('name', $module.'-'.$action)->value('id');
+                        if ($permissionId) {
+                            $permissionIds[] = $permissionId;
+                        }
+                    }
+                }
+                continue;
+            }
             if ($module === 'master-perencanaan-lembur') {
                 foreach (['view', 'create', 'update', 'delete'] as $action) {
                     if (is_array($actions) && in_array($actions[$action] ?? null, ['1', 1, true], true)) {

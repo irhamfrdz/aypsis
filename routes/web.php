@@ -469,6 +469,11 @@ Route::middleware([
     // ═══════════════════════════════════════════════════════════════════════
 
     Route::prefix('master')->name('master.')->middleware(['auth'])->group(function () {
+        Route::get('approval-lembur-hrd', [\App\Http\Controllers\ApprovalLemburHrdController::class, 'index'])
+            ->name('approval-lembur-hrd.index')->middleware('can:approval-lembur-hrd-view');
+        Route::post('approval-lembur-hrd/{approvalLemburHrd}/decision', [\App\Http\Controllers\ApprovalLemburHrdController::class, 'decide'])
+            ->name('approval-lembur-hrd.decide')->middleware(['can:approval-lembur-hrd-view', 'can:approval-lembur-hrd-approve']);
+
         // Lokasi Absensi
         Route::get('lokasi-absensi', function () {
             return view('master-lokasi-absensi.index');

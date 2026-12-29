@@ -43,8 +43,11 @@ class OvertimeAttendanceService
         $windowEnd = $endDate->copy()->addDays(2)->startOfDay();
         $typeSql = "LOWER(REPLACE(tipe, '_', ' ')) IN ('lembur masuk', 'mulai lembur', 'lembur', 'lembur pulang', 'selesai lembur', 'lembur keluar')";
 
+        $reviewEnabled = config('attendance.require_overtime_plan_approval', false)
+            && app(OvertimePlanApprovalService::class)->available();
         $events = DB::table('absensis')
             ->select('id', 'karyawan_id', 'nik', 'waktu', 'tipe', 'tanggal_kerja_manual')
+            ->when($reviewEnabled, fn ($query) => $query->addSelect('lembur_requires_review'))
             ->where('waktu', '>=', $windowStart)
             ->where('waktu', '<', $windowEnd)
             ->whereRaw($typeSql)
@@ -58,9 +61,19 @@ class OvertimeAttendanceService
             ->orderBy('id')
             ->get();
 
+        $reviews = $reviewEnabled ? DB::table('approval_lembur_hrds')->whereIn('absensi_id', $events->pluck('id'))->get()->keyBy('absensi_id') : collect();
+        foreach ($events as $event) {
+            $review = $reviews->get($event->id);
+            $event->payable = ! $reviewEnabled || ! $event->lembur_requires_review
+                || ($review && in_array($review->status, ['matched', 'approved'], true)
+                    && $review->waktu === $event->waktu && $review->tipe === $event->tipe
+                    && $review->nik === $event->nik && $review->karyawan_id == $event->karyawan_id
+                    && ($event->tanggal_kerja_manual === null || $review->tanggal_kerja === $event->tanggal_kerja_manual));
+        }
+
         // Machine imports may only contain NIK. Resolve a unique employee before
         // building payable sessions, just as we do when selecting the logs.
-        $events = $events->map(function ($event) use ($idsSet, $idsByNik) {
+        $events = $events->map(function ($event) use ($idsByNik) {
             if ($event->karyawan_id === null && count($idsByNik[$event->nik] ?? []) === 1) {
                 $event->karyawan_id = $idsByNik[$event->nik][0];
             }
@@ -75,6 +88,7 @@ class OvertimeAttendanceService
         $lastEnd = [];
         $daily = [];
         $sessions = [];
+        $allowedStarts = [];
 
         // End events at the same timestamp cannot cancel one another's start.
         foreach ($events->groupBy('waktu') as $timestamp => $sameTimeEvents) {
@@ -116,6 +130,7 @@ class OvertimeAttendanceService
                         }
                         if (($daily[$employeeId][$date]->waktu_lembur_masuk ?? null) !== null
                             && $sessionStart !== null && $sessionStart < $event->waktu
+                            && $event->payable && ($allowedStarts[$employeeId][$sessionStart] ?? false)
                             && Carbon::parse($sessionStart)->gte(Carbon::parse($event->waktu)->subDay())) {
                             $sessions[$employeeId][$date][$sessionStart] ??= [
                                 'start' => $sessionStart, 'end' => $event->waktu,
@@ -149,6 +164,11 @@ class OvertimeAttendanceService
             }
 
             foreach ($starts as [$event, $targets]) {
+                if ($event->payable) {
+                    foreach ($targets as $id) {
+                        $allowedStarts[$id][$event->waktu] = true;
+                    }
+                }
                 foreach ($targets as $id) {
                     // Repeated check-ins in an open session keep its earliest start.
                     // A new work date or a check-in coinciding with the previous
@@ -190,6 +210,14 @@ class OvertimeAttendanceService
                     array_values($pairs)
                 ));
             }
+        }
+
+        // A complete eligible pair is required; pending scans cannot contribute hours or meals.
+        if ($reviewEnabled) {
+            foreach ($daily as $employeeId => &$days) {
+                $days = array_filter($days, fn ($day) => ! empty($sessions[$employeeId][$day->tanggal]));
+            }
+            unset($days);
         }
 
         return collect($daily)->map(fn ($days) => collect(array_values($days)));

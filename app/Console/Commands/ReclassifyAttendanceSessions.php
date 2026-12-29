@@ -55,6 +55,7 @@ class ReclassifyAttendanceSessions extends Command
                 $values = $decision + ['tipe_asal' => $log->tipe_asal ?? $log->tipe, 'waktu_asal' => $log->waktu_asal ?? $log->waktu];
                 if ($log->fill($values)->isDirty()) {
                     DB::table('absensis')->where('id', $log->id)->update($values);
+                    app(\App\Services\OvertimePlanApprovalService::class)->sync($log->refresh());
                     $changed++;
                 }
             }
