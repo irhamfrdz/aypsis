@@ -5678,6 +5678,14 @@ Route::middleware([
             ->name('tanda-terima-lcl.sync-penerima-pengirim')
             ->middleware('can:tanda-terima-tanpa-surat-jalan-update');
 
+        Route::get('tanda-terima-lcl/{id}/print', [\App\Http\Controllers\TandaTerimaLclController::class, 'print'])
+            ->name('tanda-terima-lcl.print-form')
+            ->middleware('can:tanda-terima-tanpa-surat-jalan-view');
+
+        Route::get('tanda-terima-tanpa-surat-jalan/{tandaTerimaTanpaSuratJalan}/print', [\App\Http\Controllers\TandaTerimaTanpaSuratJalanController::class, 'print'])
+            ->name('tanda-terima-tanpa-surat-jalan.print')
+            ->middleware('can:tanda-terima-tanpa-surat-jalan-view');
+
         // Download image route for LCL (must be before resource route)
         Route::get('tanda-terima-lcl/{tandaTerimaTanpaSuratJalan}/download-image/{imageIndex}',
             [\App\Http\Controllers\TandaTerimaLclController::class, 'downloadImage'])

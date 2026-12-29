@@ -878,6 +878,13 @@ class TandaTerimaTanpaSuratJalanController extends Controller
     /**
      * Display the specified resource.
      */
+    public function print(TandaTerimaTanpaSuratJalan $tandaTerimaTanpaSuratJalan)
+    {
+        $receipt = $tandaTerimaTanpaSuratJalan->load('dimensiItems');
+
+        return view('tanda-terima-tanpa-surat-jalan.print', ['receipt' => $receipt, 'isLcl' => false]);
+    }
+
     public function show(TandaTerimaTanpaSuratJalan $tandaTerimaTanpaSuratJalan)
     {
         // Load dimensi items relationship

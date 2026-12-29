@@ -402,6 +402,7 @@
                                     <td class="px-2 py-2 whitespace-nowrap text-center">
                                         <div class="flex justify-center gap-1.5">
                                             @if(isset($isLclData) && $isLclData)
+                                                <a href="{{ route('tanda-terima-lcl.print-form', $tandaTerima) }}" target="_blank" rel="noopener" class="text-gray-600 hover:text-gray-900 transition-colors" title="Cetak" aria-label="Cetak tanda terima"><i class="fas fa-print text-xs" aria-hidden="true"></i></a>
                                                 <a href="{{ route('tanda-terima-lcl.show', $tandaTerima) }}" class="text-indigo-600 hover:text-indigo-900 transition-colors" title="Detail"><i class="fas fa-eye text-xs"></i></a>
                                                 @can('tanda-terima-tanpa-surat-jalan-update')
                                                     <a href="{{ route('tanda-terima-lcl.edit', $tandaTerima) }}" class="text-amber-600 hover:text-amber-900 transition-colors" title="Edit"><i class="fas fa-edit text-xs"></i></a>
@@ -415,6 +416,7 @@
                                                     <form action="{{ route('tanda-terima-lcl.destroy', $tandaTerima) }}" method="POST" class="inline" onsubmit="return confirm('Hapus?')">@csrf @method('DELETE')<button type="submit" class="text-red-600 hover:text-red-900" title="Hapus"><i class="fas fa-trash text-xs"></i></button></form>
                                                 @endcan
                                             @else
+                                                <a href="{{ route('tanda-terima-tanpa-surat-jalan.print', $tandaTerima) }}" target="_blank" rel="noopener" class="text-gray-600 hover:text-gray-900 transition-colors" title="Cetak" aria-label="Cetak tanda terima"><i class="fas fa-print text-xs" aria-hidden="true"></i></a>
                                                 <a href="{{ route('tanda-terima-tanpa-surat-jalan.show', $tandaTerima) }}" class="text-indigo-600 hover:text-indigo-900 transition-colors" title="Detail"><i class="fas fa-eye text-xs"></i></a>
                                                 @can('tanda-terima-tanpa-surat-jalan-update')
                                                     <a href="{{ route('tanda-terima-tanpa-surat-jalan.edit', $tandaTerima) }}" class="text-amber-600 hover:text-amber-900 transition-colors" title="Edit"><i class="fas fa-edit text-xs"></i></a>

@@ -283,6 +283,13 @@ class TandaTerimaLclController extends Controller
     /**
      * Display the specified resource.
      */
+    public function print(string $id)
+    {
+        $receipt = TandaTerimaLcl::with(['items' => fn ($query) => $query->orderBy('item_number'), 'tujuanPengiriman'])->findOrFail($id);
+
+        return view('tanda-terima-tanpa-surat-jalan.print', ['receipt' => $receipt, 'isLcl' => true]);
+    }
+
     public function show(string $id)
     {
         $tandaTerima = TandaTerimaLcl::with([

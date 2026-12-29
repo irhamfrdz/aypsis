@@ -13,6 +13,10 @@
                     <p class="text-sm text-gray-600 mt-1">{{ $tandaTerimaTanpaSuratJalan->no_tanda_terima }}</p>
                 </div>
                 <div class="flex gap-3">
+                    <a href="{{ route('tanda-terima-tanpa-surat-jalan.print', $tandaTerimaTanpaSuratJalan) }}" target="_blank" rel="noopener"
+                       class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50">
+                        <i class="fas fa-print mr-2" aria-hidden="true"></i> Cetak
+                    </a>
                     <a href="{{ route('tanda-terima-tanpa-surat-jalan.index') }}"
                        class="inline-flex items-center px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors">
                         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
