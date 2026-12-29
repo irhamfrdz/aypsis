@@ -37,6 +37,16 @@ export function parseDate(value) {
     let year, month, day, match;
     if ((match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) [, year, month, day] = match;
     else if ((match = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/))) [, day, month, year] = match;
+    else if ((match = text.match(/^(\d{1,2})[\s-]+([a-z]+)[\s-]+(\d{2}|\d{4})$/i))) {
+        const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+        const aliases = {mei: 'may', agu: 'aug', ags: 'aug', agustus: 'aug', okt: 'oct', des: 'dec'};
+        const name = match[2].toLowerCase();
+        const monthIndex = months.indexOf(aliases[name] || name);
+        if (monthIndex < 0) return null;
+        day = match[1];
+        month = String(monthIndex + 1);
+        year = match[3].length === 2 ? '20' + match[3] : match[3];
+    }
     else return null;
     const date = new Date(0);
     date.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
@@ -53,7 +63,7 @@ export function parseClipboard(text, abks) {
     const headers = table[0].map(headerKey);
     const find = names => headers.findIndex(value => names.includes(value));
     const columns = {
-        abk: find(['nik', 'nik/nama abk', 'nik / nama abk', 'nama abk', 'abk']),
+        abk: find(['nik', 'nik/nama abk', 'nik / nama abk', 'nama abk', 'nama', 'abk']),
         jumlah: find(['jumlah', 'jumlah rp', 'jumlah premi', 'jumlah premi rp']),
         tanggal: find(['tanggal', 'tanggal premi']),
         no_kbj: find(['no kbj', 'nomor kbj']),
@@ -71,9 +81,16 @@ export function parseClipboard(text, abks) {
     if (!table.length) throw new Error('Judul kolom sudah ada. Tambahkan baris data premi di bawahnya.');
     if (table.length > 50) throw new Error('Maksimal 50 premi dalam sekali tempel.');
     return table.map((cells, index) => {
-        const get = key => (cells[columns[key]] ?? '').trim();
+        // Some payroll sheets include a position and a final numeric marker.
+        // Detect that layout per row, leaving malformed rows visible for review.
+        const rowColumns = {...columns};
+        const extended = !hasHeader && cells.length >= 7 && cells[1].trim() !== ''
+            && parseAmount(cells[1]) === null && parseAmount(cells[2]) !== null;
+        if (extended) Object.assign(rowColumns, {jumlah: 2, tanggal: 3, no_kbj: 4, nama_kapal: 5, keterangan: 6});
+        const get = key => (cells[rowColumns[key]] ?? '').trim();
         const errors = [];
-        if (!hasHeader && (cells.length < 5 || cells.length > 6)) errors.push('Gunakan 5 kolom wajib dan 1 kolom keterangan opsional.');
+        const extraCells = cells.slice(extended ? 7 : 6).map(value => value.trim()).filter(Boolean);
+        if (!hasHeader && (cells.length < 5 || (extended ? extraCells.length > 1 || extraCells.some(value => !/^\d+$/.test(value)) : extraCells.length > 0))) errors.push('Gunakan 5 kolom wajib: NIK/Nama, Jumlah, Tanggal, No. KBJ, Kapal, lalu Keterangan opsional; atau sisipkan Jabatan setelah Nama dengan penanda angka opsional di akhir.');
         const identity = get('abk');
         let matches = abks.filter(abk => normalize(abk.nik) === normalize(identity));
         if (!matches.length) matches = abks.filter(abk => normalize(abk.nama) === normalize(identity));
@@ -82,7 +99,7 @@ export function parseClipboard(text, abks) {
         const jumlah = parseAmount(get('jumlah'));
         const tanggal = parseDate(get('tanggal'));
         if (!jumlah) errors.push('Jumlah harus lebih dari 0, maksimal 13 digit dan 2 desimal.');
-        if (!tanggal) errors.push('Tanggal tidak valid. Gunakan DD/MM/YYYY atau YYYY-MM-DD.');
+        if (!tanggal) errors.push('Tanggal tidak valid. Gunakan DD/MM/YYYY, YYYY-MM-DD, atau 30 Dec 26.');
         if (!get('no_kbj') || get('no_kbj').length > 100) errors.push('Nomor KBJ wajib diisi, maksimal 100 karakter.');
         if (!get('nama_kapal') || get('nama_kapal').length > 255) errors.push('Nama kapal wajib diisi, maksimal 255 karakter.');
         if (get('keterangan').length > 2000) errors.push('Keterangan maksimal 2000 karakter.');

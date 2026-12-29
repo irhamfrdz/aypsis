@@ -5,6 +5,26 @@ import { clipboardHeader, parseAmount, parseDate, parseClipboard } from '../../p
 const abks = [{id: '1', nik: 'A0133', nama: 'Nur Yahya'}, {id: '2', nik: 'A0134', nama: 'Adi Saputra'}];
 const row = 'A0133\tRp 125.000,50\t28/12/2026\tKBJ-001\tKM Jaya\tPremi pelayaran';
 
+test('reads payroll layout with position, short Excel date and trailing marker', () => {
+    const rows = parseClipboard('Nur Yahya\tMUALIM II\t600.000\t30 Dec 26\tEBK25 1200297\tKM. SR17BJ-25 TGL 23 DESEMBER 2025\tPREMI\t\t1', abks);
+    assert.deepEqual(rows[0].errors, []);
+    assert.deepEqual(rows[0].values, {
+        karyawan_id: '1', jumlah: '600000.00', tanggal: '2026-12-30',
+        no_kbj: 'EBK25 1200297', nama_kapal: 'KM. SR17BJ-25 TGL 23 DESEMBER 2025', keterangan: 'PREMI',
+    });
+    assert.equal(parseDate('30 Des 26'), '2026-12-30');
+    assert.equal(parseDate('31 Feb 26'), null);
+    assert.equal(parseDate('30 Unknown 26'), null);
+});
+
+test('accepts trailing empty Excel cells but rejects unexpected extra data', () => {
+    assert.deepEqual(parseClipboard(row + '\t\t', abks)[0].errors, []);
+    assert.ok(parseClipboard(row + '\tunexpected', abks)[0].errors.length);
+    const extended = 'A0133\tMUALIM II\t600.000\t30 Dec 26\tKBJ-1\tKM Jaya\tPREMI';
+    assert.deepEqual(parseClipboard(extended, abks)[0].errors, []);
+    assert.ok(parseClipboard(extended + '\tunexpected', abks)[0].errors.length);
+});
+
 test('parses multiple Excel rows, headers, CRLF and blanks', () => {
     const rows = parseClipboard('\uFEFF' + clipboardHeader + '\r\n' + row + '\r\n\r\n' + row.replace('A0133', 'A0134') + '\r\n', abks);
     assert.equal(rows.length, 2);
