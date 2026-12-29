@@ -140,9 +140,10 @@ class Absensi extends Model
             if ($absensi->tanggal_kerja_manual || $absensi->status === 'Manual' || in_array($absensi->device, ['Manual Approval', 'Persetujuan Izin'], true)) {
                 return;
             }
-            $decision = app(\App\Services\AttendanceSessionService::class)->classify(
+            $sessions = app(\App\Services\AttendanceSessionService::class);
+            $decision = $sessions->classify(
                 (string) $absensi->nik, $absensi->waktu->format('Y-m-d H:i:s'),
-                (string) $absensi->tipe_asal, $absensi->karyawan_id
+                (string) $absensi->tipe_asal, $absensi->karyawan_id, $sessions->isMachineScan($absensi)
             );
             $absensi->fill($decision);
         });

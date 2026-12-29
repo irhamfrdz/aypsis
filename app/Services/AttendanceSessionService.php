@@ -13,11 +13,11 @@ class AttendanceSessionService
 {
     public function __construct(private WorkingHoursService $workingHours) {}
 
-    /** Interpret a scan without modifying its actual timestamp or trusting clock time alone. */
-    public function classify(string $nik, string $time, string $originalType, ?int $employeeId = null): array
+    /** Interpret scans using department schedules, preserving actual timestamps and source metadata. */
+    public function classify(string $nik, string $time, string $originalType, ?int $employeeId = null, bool $machineScan = false): array
     {
         $at = Carbon::parse($time);
-        $type = AttendanceEventType::normalize($originalType) ?? $originalType;
+        $type = $machineScan ? 'Masuk' : (AttendanceEventType::normalize($originalType) ?? $originalType);
         $date = $at->toDateString();
         $employee = $employeeId ? Karyawan::find($employeeId) : null;
         $employee ??= Karyawan::where('nik', $nik)->first();
@@ -30,7 +30,7 @@ class AttendanceSessionService
             $query->where('nik', $nik)->orWhere('karyawan_id', $employee->id);
         })->where('waktu', '>=', $at->copy()->subHours(24))
             ->where('waktu', '<', $at)->orderBy('waktu')->orderBy('id')->get();
-        if ($type === 'Pulang') {
+        if ($machineScan || $type === 'Pulang') {
             // An approved departure is a fallback, not evidence that the actual scan already occurred.
             $logs = $logs->reject(fn ($log) => $log->device === 'Persetujuan Izin');
         }
@@ -38,6 +38,10 @@ class AttendanceSessionService
         $openOvertime = $this->openSession($logs, 'lembur_masuk', ['lembur_pulang', 'Masuk']);
         $regularStart = $this->openSession($logs, 'Masuk', ['Pulang']);
         $todayIn = $logs->first(fn ($log) => $this->type($log) === 'Masuk' && $this->date($log) === $date);
+
+        if ($machineScan) {
+            $type = $this->machineType($at, $employee, $schedule, $logs, $regularStart, $openOvertime, $todayIn);
+        }
 
         // An explicit checkout closes the open overtime, including the next morning.
         if (in_array($type, ['Pulang', 'lembur_pulang'], true) && $openOvertime) {
@@ -106,6 +110,73 @@ class AttendanceSessionService
             $schedule['configured'] ? null : 'Jadwal departemen belum tersedia.');
     }
 
+    /** Machine status codes are evidence only; schedule and prior scans determine the session. */
+    private function machineType(Carbon $at, Karyawan $employee, array $schedule, Collection $logs,
+        ?Absensi $regularStart, ?Absensi $openOvertime, ?Absensi $todayIn): string
+    {
+        if (! $schedule['configured']) {
+            return 'Masuk';
+        }
+
+        $date = $at->toDateString();
+        if ($openOvertime) {
+            $overtimeSchedule = $this->workingHours->scheduleFor($employee, $this->date($openOvertime));
+            // A new workday must not be consumed by an unclosed overtime session.
+            $newWorkday = $this->date($openOvertime) !== $date
+                && $at->gte($schedule['earliest_checkin'])
+                && ($overtimeSchedule['overtime_end']
+                    ? $at->gt($overtimeSchedule['overtime_end'])
+                    : $at->lte($schedule['start']));
+            if (! $newWorkday) {
+                return 'lembur_pulang';
+            }
+        }
+
+        // A night shift can finish on the following calendar date.
+        if ($regularStart && $this->date($regularStart) !== $date) {
+            $previous = $this->workingHours->scheduleFor($employee, $this->date($regularStart));
+            if ($at->gte($previous['start']) && $at->lte($previous['latest_checkout'])) {
+                return 'Pulang';
+            }
+        }
+
+        $atOvertime = $schedule['overtime_start'] && $at->gte($schedule['overtime_start'])
+            && ($schedule['overtime_until_finished'] || ! $schedule['overtime_end'] || $at->lte($schedule['overtime_end']));
+        if ($todayIn && $atOvertime) {
+            // When checkout and overtime windows overlap, close regular work first.
+            if ($regularStart && $this->date($regularStart) === $date && $at->lte($schedule['latest_checkout'])) {
+                return 'Pulang';
+            }
+
+            $last = $logs->last();
+            if ($last && $this->date($last) === $date && $this->type($last) === 'lembur_pulang') {
+                return 'lembur_pulang';
+            }
+
+            return 'lembur_masuk';
+        }
+
+        if ($at->gte($schedule['end'])) {
+            return 'Pulang';
+        }
+
+        // An afternoon scan after an existing check-in is an early checkout,
+        // while a first late scan is still a regular check-in.
+        $midpoint = $schedule['start']->copy()->addSeconds((int) ($schedule['start']->diffInSeconds($schedule['end']) / 2));
+        if ($todayIn && $at->gte($midpoint)) {
+            return 'Pulang';
+        }
+
+        return 'Masuk';
+    }
+
+    public function isMachineScan(Absensi $log): bool
+    {
+        return $log->mesin_id !== null
+            || str_starts_with((string) $log->keterangan, 'ADMS Push')
+            || in_array($log->keterangan, ['Import Manual attlog.dat', 'Import File Log (.dat)'], true);
+    }
+
     /** Reconcile delayed/offline uploads against subsequent scans with preserved source types. */
     public function reconcileFollowing(Absensi $inserted): void
     {
@@ -117,7 +188,7 @@ class AttendanceSessionService
             if ($log->status === 'Manual' || in_array($log->device, ['Manual Approval', 'Persetujuan Izin'], true)) {
                 continue;
             }
-            $decision = $this->classify($log->nik, $log->waktu->format('Y-m-d H:i:s'), $log->tipe_asal, $log->karyawan_id);
+            $decision = $this->classify($log->nik, $log->waktu->format('Y-m-d H:i:s'), $log->tipe_asal, $log->karyawan_id, $this->isMachineScan($log));
             DB::table('absensis')->where('id', $log->id)->update($decision);
         }
     }

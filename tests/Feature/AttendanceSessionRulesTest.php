@@ -295,4 +295,95 @@ class AttendanceSessionRulesTest extends TestCase
             ->assertUnprocessable();
         $this->assertDatabaseHas('jam_kerjas', ['id' => 1, 'jam_masuk' => '09:00', 'jam_keluar' => '17:00']);
     }
+
+    private function machineScan(string $at, string $sourceType = 'Masuk'): Absensi
+    {
+        return Absensi::create(['nik' => '0133', 'karyawan_id' => 1, 'mesin_id' => 1,
+            'waktu' => $at, 'tipe' => $sourceType]);
+    }
+
+    public function test_machine_status_is_ignored_for_morning_and_afternoon_scans(): void
+    {
+        $morning = $this->machineScan('2026-12-28 07:18:02', 'lembur_pulang');
+        $afternoon = $this->machineScan('2026-12-28 17:04:01', 'Masuk');
+        $this->assertSame('Masuk', $morning->tipe);
+        $this->assertSame('lembur_pulang', $morning->tipe_asal);
+        $this->assertSame('Pulang', $afternoon->tipe);
+        $this->assertSame('Masuk', $afternoon->tipe_asal);
+        $this->assertSame('17:04:01', $afternoon->waktu->format('H:i:s'));
+        $this->assertNull($afternoon->session_review_reason);
+    }
+
+    public function test_machine_classification_uses_each_departments_schedule_and_saturday(): void
+    {
+        DB::table('jam_kerjas')->update(['jam_masuk' => '07:00', 'jam_keluar' => '15:00']);
+        $this->machineScan('2026-12-25 07:00', 'Pulang');
+        $this->assertSame('Pulang', $this->machineScan('2026-12-25 15:04', 'lembur_masuk')->tipe);
+        $this->machineScan('2026-12-26 08:00', 'Pulang');
+        $this->assertSame('Pulang', $this->machineScan('2026-12-26 13:04', 'Masuk')->tipe);
+    }
+
+    public function test_machine_overtime_uses_schedule_even_when_all_source_codes_are_checkin(): void
+    {
+        $this->machineScan('2026-12-25 09:00');
+        $this->assertSame('Pulang', $this->machineScan('2026-12-25 17:04')->tipe);
+        $this->assertSame('lembur_masuk', $this->machineScan('2026-12-25 19:00')->tipe);
+        $end = $this->machineScan('2026-12-26 08:00');
+        $this->assertSame('lembur_pulang', $end->tipe);
+        $this->assertSame('2026-12-25', $end->tanggal_kerja_manual);
+        $this->assertSame('Masuk', $this->machineScan('2026-12-26 09:00', 'Pulang')->tipe);
+    }
+
+    public function test_machine_night_shift_closes_on_following_date(): void
+    {
+        DB::table('jam_kerjas')->update(['jam_masuk' => '20:00', 'jam_keluar' => '06:00',
+            'jam_lembur_mulai' => null, 'jam_lembur_pulang' => null]);
+        $this->machineScan('2026-12-23 20:00', 'Pulang');
+        $end = $this->machineScan('2026-12-24 06:04');
+        $this->assertSame('Pulang', $end->tipe);
+        $this->assertSame('2026-12-23', $end->tanggal_kerja_manual);
+    }
+
+    public function test_machine_missing_schedule_is_flagged_without_using_source_status(): void
+    {
+        DB::table('jam_kerjas')->update(['is_active' => false]);
+        $log = $this->machineScan('2026-12-28 17:04', 'Pulang');
+        $this->assertSame('Masuk', $log->tipe);
+        $this->assertStringContainsString('Jadwal departemen', $log->session_review_reason);
+    }
+
+    public function test_machine_first_late_scan_and_duplicate_morning_scan_do_not_become_checkout(): void
+    {
+        $this->assertSame('Masuk', $this->machineScan('2026-12-25 14:00', 'Pulang')->tipe);
+        $this->machineScan('2026-12-28 08:00', 'Pulang');
+        $second = $this->machineScan('2026-12-28 08:01', 'lembur_masuk');
+        $this->assertSame('Masuk', $second->tipe);
+        $this->assertNotNull($second->session_review_reason);
+    }
+
+    public function test_reclassifying_machine_history_repairs_checkout_and_preserves_source(): void
+    {
+        foreach (['07:18:02', '17:04:01'] as $clock) {
+            DB::table('absensis')->insert(['nik' => '0133', 'karyawan_id' => 1, 'mesin_id' => 1,
+                'tipe' => 'Masuk', 'waktu' => '2026-12-28 '.$clock]);
+        }
+        $this->artisan('attendance:reclassify', ['--nik' => '0133'])->assertSuccessful();
+        $this->assertSame(2, Absensi::where('tipe', 'Masuk')->count());
+        $this->artisan('attendance:reclassify', ['--nik' => '0133', '--apply' => true])->assertSuccessful();
+        $end = Absensi::orderByDesc('waktu')->first();
+        $this->assertSame('Pulang', $end->tipe);
+        $this->assertSame('Masuk', $end->tipe_asal);
+        $this->assertSame('2026-12-28 17:04:01', $end->waktu_asal);
+    }
+
+    public function test_delayed_machine_scan_repairs_following_sessions_without_source_status(): void
+    {
+        $this->machineScan('2026-12-25 09:00');
+        $this->machineScan('2026-12-25 17:00');
+        $end = $this->machineScan('2026-12-26 08:00');
+        $start = $this->machineScan('2026-12-25 19:00');
+        app(\App\Services\AttendanceSessionService::class)->reconcileFollowing($start);
+        $this->assertSame('lembur_pulang', $end->fresh()->tipe);
+        $this->assertSame('2026-12-25', $end->fresh()->tanggal_kerja_manual);
+    }
 }

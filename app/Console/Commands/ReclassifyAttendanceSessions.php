@@ -12,7 +12,7 @@ class ReclassifyAttendanceSessions extends Command
 {
     protected $signature = 'attendance:reclassify {--from= : Tanggal awal YYYY-MM-DD} {--to= : Tanggal akhir YYYY-MM-DD} {--nik= : Batasi satu NIK} {--apply : Simpan hasil; tanpa opsi ini hanya pratinjau}';
 
-    protected $description = 'Periksa ulang sesi absen secara kronologis menggunakan jadwal departemen dan jenis asal';
+    protected $description = 'Periksa ulang sesi absen secara kronologis menggunakan jadwal departemen; status mesin hanya sebagai riwayat';
 
     public function handle(AttendanceSessionService $sessions): int
     {
@@ -51,7 +51,7 @@ class ReclassifyAttendanceSessions extends Command
                 if (! $log->tipe_asal && $log->tanggal_kerja_manual) {
                     continue;
                 }
-                $decision = $sessions->classify($log->nik, $log->waktu->format('Y-m-d H:i:s'), $log->tipe_asal ?? $log->tipe, $log->karyawan_id);
+                $decision = $sessions->classify($log->nik, $log->waktu->format('Y-m-d H:i:s'), $log->tipe_asal ?? $log->tipe, $log->karyawan_id, $sessions->isMachineScan($log));
                 $values = $decision + ['tipe_asal' => $log->tipe_asal ?? $log->tipe, 'waktu_asal' => $log->waktu_asal ?? $log->waktu];
                 if ($log->fill($values)->isDirty()) {
                     DB::table('absensis')->where('id', $log->id)->update($values);
