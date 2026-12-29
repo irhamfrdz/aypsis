@@ -21,101 +21,96 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tanda Terima {{ $number }}</title>
     <style>
-        @page { size: 215mm 165mm; margin: 7mm; }
+        @page { size: 215mm 165mm; margin: 0; }
         * { box-sizing: border-box; }
+        :root { --offset-x: 0mm; --offset-y: 0mm; }
         body { margin: 0; color: #000; font: 11px Arial, sans-serif; background: #e5e7eb; }
-        .toolbar { padding: 16px; text-align: center; font: 14px Arial, sans-serif; }
+        .toolbar { padding: 16px; text-align: center; font-size: 14px; }
+        .controls { display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; align-items: center; }
+        input[type=number] { width: 75px; padding: 6px; }
         button { padding: 8px 20px; cursor: pointer; }
-        .sheet { width: 201mm; min-height: 151mm; padding: 0; margin: 0 auto 20px; background: white; }
-        .header { display: grid; grid-template-columns: 32% 30% 38%; gap: 0; }
-        .company { text-align: center; font-family: 'Times New Roman', serif; padding-top: 4mm; }
-        .company strong { font-size: 14px; }
-        h1 { margin: 5mm 0 2mm; font-size: 21px; }
-        .number { font-size: 15px; font-weight: bold; overflow-wrap: anywhere; }
-        .received { padding-left: 5mm; line-height: 1.8; }
-        .line { min-height: 6mm; border-bottom: 1px dotted #777; overflow-wrap: anywhere; }
-        .shipping { margin-top: 2mm; line-height: 1.8; }
-        .shipping span { display: inline-block; width: 43mm; }
-        table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 2mm; }
-        th, td { padding: 2mm; border-left: 1px solid #000; border-right: 1px solid #000; overflow-wrap: anywhere; vertical-align: top; }
-        th { border-top: 2px solid #000; border-bottom: 1px solid #000; font-weight: normal; letter-spacing: 1px; }
-        th:first-child, td:first-child { border-left: 0; }
-        th:last-child, td:last-child { border-right: 0; }
-        .goods { height: 47mm; }
-        .delivery td { height: 13mm; vertical-align: bottom; }
-        tfoot td { border-top: 1px solid #000; border-bottom: 1px solid #000; }
-        .footer { display: flex; justify-content: space-between; padding-top: 3mm; }
-        .notice { width: 59%; font-size: 9px; }
-        .notice strong { display: block; text-align: center; text-decoration: underline; margin-bottom: 1mm; }
-        ol { margin: 0; padding-left: 4mm; }
-        .signature { width: 35%; text-align: center; }
-        .signature-line { margin: 18mm auto 0; width: 40mm; border-bottom: 1px solid #000; }
-        .page-number { text-align: right; font-size: 9px; margin-top: 2mm; }
+        .sheet { position: relative; width: 215mm; height: 165mm; margin: 0 auto 20px; background: #fff; }
+        .data { position: absolute; inset: 0; transform: translate(var(--offset-x), var(--offset-y)); }
+        .field { position: absolute; overflow-wrap: anywhere; white-space: pre-line; line-height: 1.35; }
+        .number { left: 102mm; top: 23mm; width: 32mm; font-size: 10px; display: none; }
+        body.print-number .number { display: block; }
+        .date { left: 157mm; top: 9mm; width: 48mm; }
+        .sender { left: 139mm; top: 22mm; width: 65mm; }
+        .sender-address { left: 139mm; top: 30mm; width: 65mm; font-size: 10px; }
+        .destination { left: 57mm; top: 44mm; width: 76mm; }
+        .items { position: absolute; left: 43mm; top: 59mm; width: 162mm; }
+        .item { display: grid; grid-template-columns: 22mm 83mm 57mm; min-height: 9mm; break-inside: avoid; }
+        .item > div { padding: 0 2mm; overflow-wrap: anywhere; white-space: pre-line; line-height: 1.35; }
+        .recipient { left: 69mm; top: 113mm; width: 76mm; }
+        .recipient-address { left: 69mm; top: 119mm; width: 76mm; font-size: 10px; }
+        .total { left: 45mm; top: 130mm; width: 20mm; }
         @media print {
             body { background: white; }
             .toolbar { display: none; }
             .sheet { margin: 0; break-after: page; }
-            .sheet:last-child { break-after: auto; }
-            tr { break-inside: avoid; }
+            .sheet:last-of-type { break-after: auto; }
         }
     </style>
 </head>
 <body>
     <div class="toolbar">
-        <button type="button" onclick="window.print()">Cetak</button>
-        <p>Kertas setengah folio (215 × 165 mm), skala 100%. Nonaktifkan header dan footer browser.</p>
+        <div class="controls">
+            <button type="button" onclick="window.print()">Cetak pada form</button>
+            <label>Geser kanan (mm) <input id="offset-x" type="number" min="-20" max="20" step="0.5" value="0"></label>
+            <label>Geser bawah (mm) <input id="offset-y" type="number" min="-20" max="20" step="0.5" value="0"></label>
+            <label><input id="print-number" type="checkbox"> Cetak nomor tanda terima</label>
+        </div>
+        <p>Form pre-printed 215 ? 165 mm. Skala 100%, margin tidak ada, header/footer browser dimatikan.</p>
+        <p>Hanya data yang dicetak. Nomor tidak dicetak kecuali dicentang karena form sudah bernomor.</p>
+        <p>Uji pada kertas kosong terlebih dahulu. Nilai negatif menggeser ke kiri/atas. Pengaturan tersimpan di browser ini.</p>
     </div>
     @foreach($pages as $page)
-        <section class="sheet">
-            <div class="header">
-                <div class="company">
-                    Jasa Expedisi &amp; Angkutan<br>
-                    <strong>PT. ALEXINDO YAKINPRIMA</strong><br>
-                    Jl. Pluit Raya No. 8 Blok D No. 12, Jakarta 14440
-                </div>
-                <div><h1>TANDA TERIMA</h1><div class="number">NO. : {{ $number }}</div></div>
-                <div class="received">
-                    Jakarta, {{ $receipt->tanggal_tanda_terima?->format('d-m-Y') }}<br>
-                    Telah terima dari:
-                    <div class="line">{{ $sender }}</div>
-                    <div class="line">{{ $receipt->alamat_pengirim }}</div>
-                </div>
-            </div>
-            <div class="shipping">
-                <div><span>Akan dikirim dengan kapal</span>: ______________________________</div>
-                <div><span>Tgl. Berangkat</span>: ______________________________</div>
-                <div><span>Tujuan</span>: {{ $destination }}</div>
-            </div>
-            <table>
-                <colgroup><col style="width:17%"><col style="width:12%"><col style="width:43%"><col style="width:28%"></colgroup>
-                <thead><tr><th>Merek/Code</th><th>Banyaknya</th><th>NAMA BARANG</th><th>Keterangan</th></tr></thead>
-                <tbody class="goods">
+        <section class="sheet" aria-label="Data tanda terima halaman {{ $loop->iteration }}">
+            <div class="data">
+                <div class="field number">{{ $number }}</div>
+                <div class="field date">{{ $receipt->tanggal_tanda_terima?->format('d-m-Y') }}</div>
+                <div class="field sender">{{ $sender }}</div>
+                <div class="field sender-address">{{ $receipt->alamat_pengirim }}</div>
+                <div class="field destination">{{ $destination }}</div>
+                <div class="items">
                     @foreach($page as $item)
-                        <tr>
-                            <td></td>
-                            <td>{{ $item->jumlah }} {{ $item->satuan }}</td>
-                            <td>{{ $item->nama_barang }}</td>
-                            <td>{{ $isLcl ? $item->keterangan_barang : $receipt->keterangan_barang }}</td>
-                        </tr>
+                        <div class="item">
+                            <div>{{ $item->jumlah }} {{ $item->satuan }}</div>
+                            <div>{{ $item->nama_barang }}</div>
+                            <div>{{ $isLcl ? $item->keterangan_barang : $receipt->keterangan_barang }}</div>
+                        </div>
                     @endforeach
-                </tbody>
-                <tbody><tr class="delivery"><td></td><td></td><td>Dikirim kepada: <strong>{{ $recipient }}</strong><br>{{ $receipt->alamat_penerima }}</td><td></td></tr></tbody>
-                <tfoot><tr><td>Jumlah Colli</td><td>{{ $page->sum('jumlah') }}</td><td></td><td></td></tr></tfoot>
-            </table>
-            <div class="footer">
-                <div class="notice">
-                    <strong>PERHATIAN!</strong>
-                    Hal-hal yang di luar tanggung jawab Ekspedisi:
-                    <ol>
-                        <li>Terjadinya kecelakaan seperti kebakaran, tenggelamnya kapal dan sebagainya yang di luar kemampuan kami.</li>
-                        <li>Terjadinya kekurangan/kerusakan barang karena packingnya tidak baik/kuat.</li>
-                        <li>Terjadinya kekurangan/kerusakan dari isi barang tetapi packingnya dalam keadaan baik.</li>
-                    </ol>
                 </div>
-                <div class="signature">Hormat kami,<div class="signature-line"></div></div>
+                <div class="field recipient">{{ $recipient }}</div>
+                <div class="field recipient-address">{{ $receipt->alamat_penerima }}</div>
+                <div class="field total">{{ $page->sum('jumlah') }}</div>
             </div>
-            @if($pages->count() > 1)<div class="page-number">Halaman {{ $loop->iteration }} / {{ $pages->count() }} · Colli keseluruhan: {{ $items->sum('jumlah') }}</div>@endif
         </section>
     @endforeach
+    <script>
+        const settingsKey = 'aypsis-receipt-preprinted-v1';
+        const offsetX = document.getElementById('offset-x');
+        const offsetY = document.getElementById('offset-y');
+        const printNumber = document.getElementById('print-number');
+        function offset(value) {
+            const number = Number(value);
+            return Number.isFinite(number) ? Math.max(-20, Math.min(20, number)) : 0;
+        }
+        function applySettings() {
+            const settings = { x: offset(offsetX.value), y: offset(offsetY.value), number: printNumber.checked };
+            document.documentElement.style.setProperty('--offset-x', settings.x + 'mm');
+            document.documentElement.style.setProperty('--offset-y', settings.y + 'mm');
+            document.body.classList.toggle('print-number', settings.number);
+            try { localStorage.setItem(settingsKey, JSON.stringify(settings)); } catch (error) {}
+        }
+        try {
+            const settings = JSON.parse(localStorage.getItem(settingsKey) || '{}');
+            offsetX.value = offset(settings.x);
+            offsetY.value = offset(settings.y);
+            printNumber.checked = settings.number === true;
+        } catch (error) {}
+        [offsetX, offsetY, printNumber].forEach(input => input.addEventListener('input', applySettings));
+        applySettings();
+    </script>
 </body>
 </html>
