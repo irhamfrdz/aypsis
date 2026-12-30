@@ -37,7 +37,7 @@
             <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="pekerjaan-heading">
                 <div class="mb-5 flex items-center gap-3">
                     <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600"><i class="fas fa-clipboard-list" aria-hidden="true"></i></span>
-                    <div><h2 id="pekerjaan-heading" class="font-semibold text-slate-900">Data pekerjaan</h2><p class="mt-0.5 text-xs text-slate-500">Pilih tanggal dan jenis pekerjaan OB.</p></div>
+                    <div><h2 id="pekerjaan-heading" class="font-semibold text-slate-900">Data pekerjaan</h2><p class="mt-0.5 text-xs text-slate-500">Pilih tanggal dan jenis barang OB.</p></div>
                 </div>
                 <div class="grid gap-5 sm:grid-cols-2">
                     <div>
@@ -45,20 +45,16 @@
                         <input id="tanggal" name="tanggal" type="date" required value="{{ old('tanggal', $record->tanggal?->format('Y-m-d')) }}" class="{{ $inputClass }} {{ $errors->has('tanggal') ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has('tanggal')) aria-invalid="true" aria-describedby="tanggal-error" @endif>
                         @error('tanggal')<p id="tanggal-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
                     </div>
-                    <fieldset>
-                        <legend class="mb-2 text-sm font-medium text-slate-700">Jenis pekerjaan <span class="text-red-500">*</span></legend>
-                        <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="jenis" class="mb-2 block text-sm font-medium text-slate-700">Jenis Barang <span class="text-red-500">*</span></label>
+                        <select id="jenis" name="jenis" required class="{{ $inputClass }} {{ $errors->has('jenis') ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has('jenis')) aria-invalid="true" aria-describedby="jenis-error" @endif>
+                            <option value="">Pilih jenis barang</option>
                             @foreach(\App\Models\ObPalkaPipa::JENIS as $key => $label)
-                                <label class="relative cursor-pointer">
-                                    <input type="radio" name="jenis" value="{{ $key }}" required @checked(old('jenis', $record->jenis) === $key) class="peer sr-only" @if($errors->has('jenis')) aria-invalid="true" aria-describedby="jenis-error" @endif>
-                                    <span class="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm font-medium text-slate-600 transition-colors hover:border-purple-300 peer-checked:border-purple-600 peer-checked:bg-purple-50 peer-checked:text-purple-800 peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500 peer-focus-visible:ring-offset-2">
-                                        <i class="fas {{ $key === 'palka' ? 'fa-box' : 'fa-grip-lines' }} text-xs" aria-hidden="true"></i> {{ $label }}
-                                    </span>
-                                </label>
+                                <option value="{{ $key }}" @selected(old('jenis', $record->jenis) === $key)>{{ $label }}</option>
                             @endforeach
-                        </div>
+                        </select>
                         @error('jenis')<p id="jenis-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
-                    </fieldset>
+                    </div>
                     <div class="sm:col-span-2">
                         <label for="no_kartu_ob" class="mb-2 block text-sm font-medium text-slate-700">Nomor kartu OB <span class="ml-1 text-xs font-normal text-slate-500">Opsional</span></label>
                         <input id="no_kartu_ob" name="no_kartu_ob" type="text" maxlength="100" value="{{ old('no_kartu_ob', $record->no_kartu_ob) }}" placeholder="Masukkan nomor kartu OB" class="{{ $inputClass }} {{ $errors->has('no_kartu_ob') ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has('no_kartu_ob')) aria-invalid="true" aria-describedby="no-kartu-ob-error" @endif>

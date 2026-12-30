@@ -21,9 +21,9 @@
     <div class="overflow-hidden rounded-lg border bg-white shadow-sm">
         <form method="GET" action="{{ route('ob-palka-pipa.index') }}" class="grid gap-4 border-b bg-gray-50 p-4 md:grid-cols-2 xl:grid-cols-5">
             <div>
-                <label for="jenis" class="mb-1 block text-xs font-medium">Jenis</label>
+                <label for="jenis" class="mb-1 block text-xs font-medium">Jenis Barang</label>
                 <select id="jenis" name="jenis" class="w-full rounded-lg border-gray-300 text-sm">
-                    <option value="">Semua Jenis</option>
+                    <option value="">Semua Jenis Barang</option>
                     @foreach(\App\Models\ObPalkaPipa::JENIS as $key => $label)
                         <option value="{{ $key }}" @selected(request('jenis') === $key)>{{ $label }}</option>
                     @endforeach
@@ -41,7 +41,7 @@
             <table class="w-full text-sm">
                 <thead class="border-b bg-gray-50 text-left text-xs uppercase text-gray-600">
                     <tr>
-                        @foreach(['No.', 'Tanggal', 'Nomor Kartu OB', 'Jenis', 'Supir / Nomor Polisi', 'Asal / Tujuan', 'Jumlah', 'Tarif', 'Total', 'Keterangan', 'Aksi'] as $label)
+                        @foreach(['No.', 'Tanggal', 'Nomor Kartu OB', 'Jenis Barang', 'Supir / Nomor Polisi', 'Asal / Tujuan', 'Jumlah', 'Tarif', 'Total', 'Keterangan', 'Aksi'] as $label)
                             <th class="whitespace-nowrap px-4 py-3">{{ $label }}</th>
                         @endforeach
                     </tr>
