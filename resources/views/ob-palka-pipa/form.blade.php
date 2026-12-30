@@ -7,10 +7,6 @@
     $editing = $record->exists;
     $inputClass = 'block min-h-[46px] w-full rounded-lg border bg-white px-3.5 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-100 transition-colors';
     $groups = [
-        ['title' => 'Kapal & voyage', 'description' => 'Identitas kapal untuk pekerjaan ini.', 'icon' => 'fa-ship', 'fields' => [
-            'nama_kapal' => ['label' => 'Nama kapal', 'placeholder' => 'Contoh: KM Yakin Tangguh', 'max' => 255],
-            'no_voyage' => ['label' => 'Nomor voyage', 'placeholder' => 'Masukkan nomor voyage', 'max' => 100],
-        ]],
         ['title' => 'Pengangkutan', 'description' => 'Lengkapi pengemudi, kendaraan, dan rute pengantaran.', 'icon' => 'fa-truck', 'fields' => [
             'nama_supir' => ['label' => 'Nama supir', 'placeholder' => 'Masukkan nama supir', 'max' => 255],
             'nomor_polisi' => ['label' => 'Nomor polisi', 'placeholder' => 'Contoh: B 1234 ABC', 'max' => 30],

@@ -23,7 +23,7 @@ class ObPalkaPipaController extends Controller
             ->when($filters['tanggal_dari'] ?? null, fn ($q, $date) => $q->whereDate('tanggal', '>=', $date))
             ->when($filters['tanggal_sampai'] ?? null, fn ($q, $date) => $q->whereDate('tanggal', '<=', $date))
             ->when($filters['search'] ?? null, fn ($q, $search) => $q->where(function ($q) use ($search) {
-                foreach (['nama_kapal', 'no_voyage', 'nama_supir', 'nomor_polisi', 'asal', 'tujuan', 'keterangan'] as $column) {
+                foreach (['nama_supir', 'nomor_polisi', 'asal', 'tujuan', 'keterangan'] as $column) {
                     $q->orWhere($column, 'like', '%'.$search.'%');
                 }
             }));
@@ -69,8 +69,6 @@ class ObPalkaPipaController extends Controller
         $data = $request->validate([
             'tanggal' => ['required', 'date'],
             'jenis' => ['required', Rule::in(array_keys(ObPalkaPipa::JENIS))],
-            'nama_kapal' => ['required', 'string', 'max:255'],
-            'no_voyage' => ['required', 'string', 'max:100'],
             'nama_supir' => ['required', 'string', 'max:255'],
             'nomor_polisi' => ['required', 'string', 'max:30'],
             'asal' => ['required', 'string', 'max:255'],
