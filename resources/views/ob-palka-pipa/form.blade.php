@@ -3,70 +3,144 @@
 @section('title', ($record->exists ? 'Ubah' : 'Tambah').' OB Palka/Pipa')
 
 @section('content')
-<div class="mx-auto max-w-5xl p-6">
-    <div class="mb-6 flex items-center justify-between gap-3">
-        <h1 class="text-xl font-semibold text-gray-800">{{ $record->exists ? 'Ubah' : 'Tambah' }} OB Palka/Pipa</h1>
-        <a href="{{ route('ob-palka-pipa.index') }}" class="text-sm text-purple-700 hover:underline">Kembali</a>
+@php
+    $editing = $record->exists;
+    $inputClass = 'block min-h-[46px] w-full rounded-lg border bg-white px-3.5 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-100 transition-colors';
+    $groups = [
+        ['title' => 'Kapal & voyage', 'description' => 'Identitas kapal untuk pekerjaan ini.', 'icon' => 'fa-ship', 'fields' => [
+            'nama_kapal' => ['label' => 'Nama kapal', 'placeholder' => 'Contoh: KM Yakin Tangguh', 'max' => 255],
+            'no_voyage' => ['label' => 'Nomor voyage', 'placeholder' => 'Masukkan nomor voyage', 'max' => 100],
+        ]],
+        ['title' => 'Pengangkutan', 'description' => 'Lengkapi pengemudi, kendaraan, dan rute pengantaran.', 'icon' => 'fa-truck', 'fields' => [
+            'nama_supir' => ['label' => 'Nama supir', 'placeholder' => 'Masukkan nama supir', 'max' => 255],
+            'nomor_polisi' => ['label' => 'Nomor polisi', 'placeholder' => 'Contoh: B 1234 ABC', 'max' => 30],
+            'asal' => ['label' => 'Lokasi asal', 'placeholder' => 'Pelabuhan atau lokasi pengambilan', 'max' => 255],
+            'tujuan' => ['label' => 'Lokasi tujuan', 'placeholder' => 'Gudang atau lokasi pengantaran', 'max' => 255],
+        ]],
+    ];
+@endphp
+<div class="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
+    <a href="{{ route('ob-palka-pipa.index') }}" class="mb-5 inline-flex min-h-[44px] items-center gap-2 rounded-lg text-sm font-medium text-slate-500 hover:text-purple-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500">
+        <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i> Kembali ke daftar OB
+    </a>
+    <div class="mb-7 flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-purple-600">Aktivitas Kapal</p>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{{ $editing ? 'Ubah' : 'Tambah' }} OB Palka/Pipa</h1>
+            <p class="mt-2 text-sm leading-6 text-slate-500">Catat pekerjaan, rute pengangkutan, dan biaya dalam satu form.</p>
+        </div>
+        <p class="pt-2 text-xs text-slate-500"><span class="text-red-500">*</span> Wajib diisi</p>
     </div>
     @if($errors->any())
-        <div class="mb-4 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
-            <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+        <div id="ob-errors" class="mb-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert" tabindex="-1">
+            <p class="mb-1 font-semibold">Periksa kembali data yang Anda isi.</p>
+            <ul class="list-inside list-disc space-y-1">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
-    <form method="POST" action="{{ $record->exists ? route('ob-palka-pipa.update', $record) : route('ob-palka-pipa.store') }}" class="rounded-lg border bg-white p-6 shadow-sm">
+    <form method="POST" action="{{ $editing ? route('ob-palka-pipa.update', $record) : route('ob-palka-pipa.store') }}" class="grid items-start gap-6 lg:grid-cols-3">
         @csrf
-        @if($record->exists) @method('PUT') @endif
-        <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-            <div>
-                <label for="tanggal" class="mb-1 block text-sm font-medium">Tanggal *</label>
-                <input id="tanggal" name="tanggal" type="date" required value="{{ old('tanggal', $record->tanggal?->format('Y-m-d')) }}" class="w-full rounded-lg border-gray-300 text-sm">
-            </div>
-            <div>
-                <label for="jenis" class="mb-1 block text-sm font-medium">Jenis *</label>
-                <select id="jenis" name="jenis" required class="w-full rounded-lg border-gray-300 text-sm">
-                    <option value="">Pilih jenis</option>
-                    @foreach(\App\Models\ObPalkaPipa::JENIS as $key => $label)
-                        <option value="{{ $key }}" @selected(old('jenis', $record->jenis) === $key)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-            @foreach(['nama_kapal' => 'Kapal', 'no_voyage' => 'Voyage', 'nama_supir' => 'Supir', 'nomor_polisi' => 'Nomor Polisi', 'asal' => 'Asal', 'tujuan' => 'Tujuan'] as $field => $label)
-                <div>
-                    <label for="{{ $field }}" class="mb-1 block text-sm font-medium">{{ $label }} *</label>
-                    <input id="{{ $field }}" name="{{ $field }}" required maxlength="{{ $field === 'nomor_polisi' ? 30 : ($field === 'no_voyage' ? 100 : 255) }}" value="{{ old($field, $record->$field) }}" class="w-full rounded-lg border-gray-300 text-sm">
+        @if($editing) @method('PUT') @endif
+        <div class="space-y-5 lg:col-span-2">
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="pekerjaan-heading">
+                <div class="mb-5 flex items-center gap-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-purple-50 text-purple-600"><i class="fas fa-clipboard-list" aria-hidden="true"></i></span>
+                    <div><h2 id="pekerjaan-heading" class="font-semibold text-slate-900">Data pekerjaan</h2><p class="mt-0.5 text-xs text-slate-500">Pilih tanggal dan jenis pekerjaan OB.</p></div>
                 </div>
+                <div class="grid gap-5 sm:grid-cols-2">
+                    <div>
+                        <label for="tanggal" class="mb-2 block text-sm font-medium text-slate-700">Tanggal pekerjaan <span class="text-red-500">*</span></label>
+                        <input id="tanggal" name="tanggal" type="date" required value="{{ old('tanggal', $record->tanggal?->format('Y-m-d')) }}" class="{{ $inputClass }} {{ $errors->has('tanggal') ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has('tanggal')) aria-invalid="true" aria-describedby="tanggal-error" @endif>
+                        @error('tanggal')<p id="tanggal-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
+                    <fieldset>
+                        <legend class="mb-2 text-sm font-medium text-slate-700">Jenis pekerjaan <span class="text-red-500">*</span></legend>
+                        <div class="grid grid-cols-2 gap-3">
+                            @foreach(\App\Models\ObPalkaPipa::JENIS as $key => $label)
+                                <label class="relative cursor-pointer">
+                                    <input type="radio" name="jenis" value="{{ $key }}" required @checked(old('jenis', $record->jenis) === $key) class="peer sr-only" @if($errors->has('jenis')) aria-invalid="true" aria-describedby="jenis-error" @endif>
+                                    <span class="flex min-h-[46px] items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-3 text-sm font-medium text-slate-600 transition-colors hover:border-purple-300 peer-checked:border-purple-600 peer-checked:bg-purple-50 peer-checked:text-purple-800 peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500 peer-focus-visible:ring-offset-2">
+                                        <i class="fas {{ $key === 'palka' ? 'fa-box' : 'fa-grip-lines' }} text-xs" aria-hidden="true"></i> {{ $label }}
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('jenis')<p id="jenis-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                    </fieldset>
+                </div>
+            </section>
+            @foreach($groups as $group)
+                <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" aria-labelledby="group-{{ $loop->index }}">
+                    <div class="mb-5 flex items-center gap-3">
+                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500"><i class="fas {{ $group['icon'] }}" aria-hidden="true"></i></span>
+                        <div><h2 id="group-{{ $loop->index }}" class="font-semibold text-slate-900">{{ $group['title'] }}</h2><p class="mt-0.5 text-xs leading-5 text-slate-500">{{ $group['description'] }}</p></div>
+                    </div>
+                    <div class="grid gap-5 sm:grid-cols-2">
+                        @foreach($group['fields'] as $field => $options)
+                            <div>
+                                <label for="{{ $field }}" class="mb-2 block text-sm font-medium text-slate-700">{{ $options['label'] }} <span class="text-red-500">*</span></label>
+                                <input id="{{ $field }}" name="{{ $field }}" required maxlength="{{ $options['max'] }}" value="{{ old($field, $record->$field) }}" placeholder="{{ $options['placeholder'] }}" class="{{ $inputClass }} {{ $errors->has($field) ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has($field)) aria-invalid="true" aria-describedby="{{ $field }}-error" @endif>
+                                @error($field)<p id="{{ $field }}-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
             @endforeach
-            <div>
-                <label for="jumlah" class="mb-1 block text-sm font-medium">Jumlah *</label>
-                <input id="jumlah" name="jumlah" type="number" required min="0.01" max="9999999999.99" step="0.01" value="{{ old('jumlah', $record->jumlah) }}" class="w-full rounded-lg border-gray-300 text-sm">
-            </div>
-            <div>
-                <label for="tarif" class="mb-1 block text-sm font-medium">Tarif per Unit (Rp) *</label>
-                <input id="tarif" name="tarif" type="number" required min="0" max="9999999999999.99" step="0.01" value="{{ old('tarif', $record->tarif) }}" class="w-full rounded-lg border-gray-300 text-sm">
-            </div>
-            <div class="md:col-span-2">
-                <label for="keterangan" class="mb-1 block text-sm font-medium">Keterangan</label>
-                <textarea id="keterangan" name="keterangan" maxlength="5000" rows="3" class="w-full rounded-lg border-gray-300 text-sm">{{ old('keterangan', $record->keterangan) }}</textarea>
-            </div>
+            <section class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div class="mb-3 flex items-center gap-2"><label for="keterangan" class="text-sm font-semibold text-slate-800">Keterangan</label><span class="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-500">Opsional</span></div>
+                <textarea id="keterangan" name="keterangan" maxlength="5000" rows="3" placeholder="Tambahkan detail pekerjaan atau catatan pengantaran bila diperlukan..." class="{{ $inputClass }} resize-y {{ $errors->has('keterangan') ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has('keterangan')) aria-invalid="true" aria-describedby="keterangan-error" @endif>{{ old('keterangan', $record->keterangan) }}</textarea>
+                @error('keterangan')<p id="keterangan-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+            </section>
         </div>
-        <p class="mt-5 text-right font-semibold">Total: <output id="ob-total" aria-live="polite">Rp 0</output></p>
-        <div class="mt-6 flex justify-end gap-3">
-            <a href="{{ route('ob-palka-pipa.index') }}" class="rounded-lg border px-4 py-2 text-sm">Batal</a>
-            <button type="submit" class="rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700">Simpan</button>
-        </div>
+        <aside class="lg:sticky lg:top-6" aria-labelledby="biaya-heading">
+            <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 p-5 sm:p-6">
+                    <h2 id="biaya-heading" class="font-semibold text-slate-900">Rincian biaya</h2>
+                    <p class="mt-1 text-xs leading-5 text-slate-500">Total dihitung otomatis dari jumlah × tarif per unit.</p>
+                </div>
+                <div class="space-y-5 p-5 sm:p-6">
+                    <div>
+                        <label for="jumlah" class="mb-2 block text-sm font-medium text-slate-700">Jumlah <span class="text-red-500">*</span></label>
+                        <input id="jumlah" name="jumlah" type="number" inputmode="decimal" required min="0.01" max="9999999999.99" step="0.01" value="{{ old('jumlah', $record->jumlah) }}" class="{{ $inputClass }} tabular-nums {{ $errors->has('jumlah') ? 'border-red-400' : 'border-slate-300' }}" aria-describedby="jumlah-help{{ $errors->has('jumlah') ? ' jumlah-error' : '' }}" @if($errors->has('jumlah')) aria-invalid="true" @endif>
+                        <p id="jumlah-help" class="mt-2 text-xs text-slate-500">Bisa menggunakan angka desimal.</p>
+                        @error('jumlah')<p id="jumlah-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="tarif" class="mb-2 block text-sm font-medium text-slate-700">Tarif per unit <span class="text-red-500">*</span></label>
+                        <div class="relative">
+                            <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm font-medium text-slate-400">Rp</span>
+                            <input id="tarif" name="tarif" type="number" inputmode="decimal" required min="0" max="9999999999999.99" step="0.01" value="{{ old('tarif', $record->tarif) }}" placeholder="0" style="padding-left: 2.75rem;" class="{{ $inputClass }} tabular-nums {{ $errors->has('tarif') ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has('tarif')) aria-invalid="true" aria-describedby="tarif-error" @endif>
+                        </div>
+                        @error('tarif')<p id="tarif-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
+                    <div class="rounded-xl border border-purple-100 bg-purple-50 p-4">
+                        <p class="text-xs font-medium text-purple-700">Total biaya</p>
+                        <output id="ob-total" for="jumlah tarif" aria-live="polite" aria-atomic="true" class="mt-2 block break-words text-2xl font-bold tracking-tight text-purple-950 tabular-nums">Rp {{ number_format((float) old('jumlah', $record->jumlah) * (float) old('tarif', $record->tarif), 2, ',', '.') }}</output>
+                        <p id="ob-calculation" class="mt-2 text-xs text-purple-600">Jumlah × tarif per unit</p>
+                    </div>
+                    <button type="submit" class="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-purple-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2"><i class="fas fa-check" aria-hidden="true"></i> {{ $editing ? 'Simpan perubahan' : 'Simpan OB Palka/Pipa' }}</button>
+                    <a href="{{ route('ob-palka-pipa.index') }}" class="flex min-h-[44px] items-center justify-center rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2">Batal</a>
+                </div>
+            </section>
+        </aside>
     </form>
 </div>
 <script>
 (() => {
     const jumlah = document.getElementById('jumlah');
     const tarif = document.getElementById('tarif');
+    const currency = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'});
+    const number = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2});
     const update = () => {
-        const total = Math.round((Number(jumlah.value) || 0) * (Number(tarif.value) || 0) * 100) / 100;
-        document.getElementById('ob-total').textContent = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'}).format(total);
+        const quantity = Number(jumlah.value) || 0;
+        const price = Number(tarif.value) || 0;
+        const total = Math.round(quantity * price * 100) / 100;
+        document.getElementById('ob-total').textContent = currency.format(total);
+        document.getElementById('ob-calculation').textContent = `${number.format(quantity)} × ${currency.format(price)}`;
     };
     jumlah.addEventListener('input', update);
     tarif.addEventListener('input', update);
     update();
+    document.getElementById('ob-errors')?.focus();
 })();
 </script>
 @endsection
