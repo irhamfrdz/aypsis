@@ -13,7 +13,7 @@
                         <i class="fas fa-file-invoice-dollar mr-2"></i>
                         Pembayaran Pranota OB Antar Gudang
                     </h5>
-                    <p class="text-teal-100 text-xs mt-1">Mengelola pembayaran untuk pranota OB antar gudang</p>
+                    <p class="text-teal-100 text-xs mt-1">Mengelola pembayaran pranota OB Antar Gudang dan OB Palka/Pipa.</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('pembayaran-pranota-ob-antar-gudang.create') }}"

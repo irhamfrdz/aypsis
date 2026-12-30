@@ -184,7 +184,7 @@
     <div class="print-container">
         <!-- Header -->
         <div class="header">
-            <h1>Bukti Pembayaran Pranota OB Antar Gudang</h1>
+            <h1>Bukti Pembayaran Pranota OB Antar Gudang / Palka/Pipa</h1>
             <h2>{{ config('app.name', 'PT. Alexindo YakinPrima Shipping') }}</h2>
         </div>
 
@@ -239,10 +239,10 @@
 
         <!-- Daftar Pranota OB Antar Gudang -->
         <div class="content-section">
-            <div class="section-title">Daftar Pranota OB Antar Gudang yang Dibayar</div>
+            <div class="section-title">Daftar Pranota yang Dibayar</div>
 
             @php
-                $pranotas = $pembayaran->pranota_ob_antar_gudangs;
+                $pranotas = $pembayaran->pranota_pembayarans;
             @endphp
             @if($pranotas->count() > 0)
                 <table class="ob-table">
@@ -261,7 +261,7 @@
                                 <td style="text-align: center;">{{ $index + 1 }}</td>
                                 <td><strong>{{ $item->nomor_pranota }}</strong></td>
                                 <td>{{ \Carbon\Carbon::parse($item->tanggal_pranota)->format('d/m/Y') }}</td>
-                                <td style="text-align: center;">{{ $item->items->count() }} kontainer</td>
+                                <td style="text-align: center;">{{ $item->jumlah_item }} {{ $item->satuan_item }}<div>{{ $item->label_sumber }}</div></td>
                                 <td style="text-align: right; font-weight: bold;">
                                     Rp {{ number_format($item->grand_total, 0, ',', '.') }}
                                 </td>

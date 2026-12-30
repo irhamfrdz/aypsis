@@ -25,6 +25,7 @@ class PembayaranPranotaObAntarGudang extends Model
         'keterangan',
         'status',
         'pranota_ob_antar_gudang_ids',
+        'pranota_ob_palka_pipa_ids',
         'akun_coa_id',
         'akun_bank_id',
         'created_by',
@@ -37,6 +38,7 @@ class PembayaranPranotaObAntarGudang extends Model
         'penyesuaian' => 'decimal:2',
         'total_setelah_penyesuaian' => 'decimal:2',
         'pranota_ob_antar_gudang_ids' => 'array',
+        'pranota_ob_palka_pipa_ids' => 'array',
     ];
 
     /**
@@ -57,6 +59,23 @@ class PembayaranPranotaObAntarGudang extends Model
         }
 
         return PranotaObAntarGudang::whereIn('id', $ids)->get();
+    }
+
+    public function getPranotaPembayaransAttribute()
+    {
+        $antarGudang = empty($this->pranota_ob_antar_gudang_ids) ? collect() : PranotaObAntarGudang::whereIn('id', $this->pranota_ob_antar_gudang_ids)->withCount('items')->get()->map(fn ($pranota) => (object) [
+            'id' => $pranota->id, 'sumber' => 'antar_gudang', 'label_sumber' => 'OB Antar Gudang',
+            'nomor_pranota' => $pranota->nomor_pranota, 'tanggal_pranota' => $pranota->tanggal_pranota,
+            'grand_total' => $pranota->grand_total, 'jumlah_item' => $pranota->items_count, 'satuan_item' => 'kontainer',
+        ]);
+        $palkaPipa = empty($this->pranota_ob_palka_pipa_ids) ? collect() : PranotaObPalkaPipa::whereIn('id', $this->pranota_ob_palka_pipa_ids)
+            ->withCount('transactions')->get()->map(fn ($pranota) => (object) [
+                'id' => $pranota->id, 'sumber' => 'palka_pipa', 'label_sumber' => 'OB Palka/Pipa',
+                'nomor_pranota' => $pranota->nomor_pranota, 'tanggal_pranota' => $pranota->tanggal->format('Y-m-d'),
+                'grand_total' => $pranota->total, 'jumlah_item' => $pranota->transactions_count, 'satuan_item' => 'transaksi',
+            ]);
+
+        return collect($antarGudang->all())->concat($palkaPipa)->values();
     }
 
     /**

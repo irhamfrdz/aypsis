@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Coa;
 use App\Models\PembayaranPranotaObAntarGudang;
 use App\Models\PranotaObAntarGudang;
+use App\Models\PranotaObPalkaPipa;
 use App\Services\CoaTransactionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,8 +34,11 @@ class PembayaranPranotaObAntarGudangController extends Controller
     {
         // Get all unpaid Pranota OB Antar Gudang
         $pranotaList = PranotaObAntarGudang::where('status_pembayaran', 'Belum Lunas')
+            ->withCount('items')
             ->orderBy('created_at', 'desc')
             ->get();
+        $pranotaPalkaPipaList = PranotaObPalkaPipa::where('status', 'belum_dibayar')->where('total', '>', 0)
+            ->withCount('transactions')->orderByDesc('created_at')->get();
 
         // Get all COA accounts for Akun Biaya
         $akunBiaya = Coa::orderBy('kode_nomor')->get();
@@ -51,7 +55,7 @@ class PembayaranPranotaObAntarGudangController extends Controller
 
         $nomorPembayaran = PembayaranPranotaObAntarGudang::generateNomorPembayaran();
 
-        return view('pembayaran-pranota-ob-antar-gudang.create', compact('pranotaList', 'akunBank', 'akunBiaya', 'nomorPembayaran'));
+        return view('pembayaran-pranota-ob-antar-gudang.create', compact('pranotaList', 'pranotaPalkaPipaList', 'akunBank', 'akunBiaya', 'nomorPembayaran'));
     }
 
     public function store(Request $request)
@@ -66,8 +70,10 @@ class PembayaranPranotaObAntarGudangController extends Controller
             'akun_items.*.memo' => 'nullable|string|max:2000',
             'akun_bank_id' => 'required|exists:akun_coa,id',
             'tanggal_kas' => 'required|date',
-            'pranota_ids' => 'required|array|min:1',
-            'pranota_ids.*' => 'exists:pranota_ob_antar_gudangs,id',
+            'pranota_ids' => 'nullable|required_without:pranota_palka_pipa_ids|array|min:1|max:200',
+            'pranota_ids.*' => 'required|integer|distinct|exists:pranota_ob_antar_gudangs,id',
+            'pranota_palka_pipa_ids' => 'nullable|required_without:pranota_ids|array|min:1|max:200',
+            'pranota_palka_pipa_ids.*' => 'required|integer|distinct|exists:pranota_ob_palka_pipas,id',
             'penyesuaian' => 'nullable|numeric',
             'alasan_penyesuaian' => 'nullable|string',
             'keterangan' => 'nullable|string',
@@ -76,18 +82,29 @@ class PembayaranPranotaObAntarGudangController extends Controller
         try {
             DB::beginTransaction();
 
-            $pranotaIds = $request->input('pranota_ids');
+            $pranotaIds = $request->input('pranota_ids') ?? [];
+            $palkaPipaIds = $request->input('pranota_palka_pipa_ids') ?? [];
             $penyesuaian = floatval($request->input('penyesuaian', 0));
 
             // Validate all selected pranotas are unpaid
-            $pranotas = PranotaObAntarGudang::whereIn('id', $pranotaIds)->get();
+            $pranotas = empty($pranotaIds) ? collect() : PranotaObAntarGudang::whereIn('id', $pranotaIds)->orderBy('id')->lockForUpdate()->get();
+            $palkaPipas = empty($palkaPipaIds) ? collect() : PranotaObPalkaPipa::whereIn('id', $palkaPipaIds)->orderBy('id')->lockForUpdate()->get();
+            if ($pranotas->count() !== count($pranotaIds) || $palkaPipas->count() !== count($palkaPipaIds)) {
+                throw new \RuntimeException('Sebagian pranota tidak lagi tersedia. Muat ulang halaman.');
+            }
             $totalTagihan = 0;
 
             foreach ($pranotas as $pranota) {
-                if ($pranota->status_pembayaran === 'Lunas') {
+                if ($pranota->status_pembayaran !== 'Belum Lunas' || (float) $pranota->grand_total <= 0) {
                     throw new \Exception("Pranota {$pranota->nomor_pranota} sudah lunas.");
                 }
                 $totalTagihan += floatval($pranota->grand_total);
+            }
+            foreach ($palkaPipas as $pranota) {
+                if ($pranota->status !== 'belum_dibayar' || (float) $pranota->total <= 0) {
+                    throw new \RuntimeException("Pranota {$pranota->nomor_pranota} sudah dibayar atau tidak memenuhi syarat.");
+                }
+                $totalTagihan += (float) $pranota->total;
             }
 
             $totalSetelahPenyesuaian = $totalTagihan + $penyesuaian;
@@ -116,6 +133,7 @@ class PembayaranPranotaObAntarGudangController extends Controller
                 'keterangan' => $request->keterangan,
                 'status' => 'approved',
                 'pranota_ob_antar_gudang_ids' => $pranotaIds,
+                'pranota_ob_palka_pipa_ids' => $palkaPipaIds,
                 'akun_coa_id' => $akunItems->first()['akun_coa_id'],
                 'akun_bank_id' => $request->akun_bank_id,
                 'created_by' => Auth::id(),
@@ -127,9 +145,12 @@ class PembayaranPranotaObAntarGudangController extends Controller
             PranotaObAntarGudang::whereIn('id', $pranotaIds)->update([
                 'status_pembayaran' => 'Lunas',
             ]);
+            if ($palkaPipaIds !== []) {
+                PranotaObPalkaPipa::whereIn('id', $palkaPipaIds)->update(['status' => 'sudah_dibayar']);
+            }
 
             // Double Entry Journaling
-            $journalKeterangan = 'Pembayaran Pranota OB Antar Gudang - '.$request->nomor_pembayaran;
+            $journalKeterangan = 'Pembayaran Pranota OB Antar Gudang / Palka/Pipa - '.$request->nomor_pembayaran;
             if ($request->keterangan) {
                 $journalKeterangan .= ' | '.$request->keterangan;
             }
@@ -168,13 +189,15 @@ class PembayaranPranotaObAntarGudangController extends Controller
         ]);
 
         $pembayaran = PembayaranPranotaObAntarGudang::findOrFail($id);
-        $pranotaIds = collect($pembayaran->pranota_ob_antar_gudang_ids)
+        $request->validate(['sumber_pranota' => ['nullable', 'in:antar_gudang,palka_pipa']]);
+        $isPalkaPipa = $request->input('sumber_pranota') === 'palka_pipa';
+        $pranotaIds = collect($isPalkaPipa ? $pembayaran->pranota_ob_palka_pipa_ids : $pembayaran->pranota_ob_antar_gudang_ids)
             ->map(fn ($pranotaId) => (int) $pranotaId);
 
         abort_unless($pranotaIds->contains((int) $pranotaId), 404);
 
-        $pranota = PranotaObAntarGudang::findOrFail($pranotaId);
-        $pranota->update(['tanggal_pranota' => $validated['tanggal_pranota']]);
+        $pranota = $isPalkaPipa ? PranotaObPalkaPipa::findOrFail($pranotaId) : PranotaObAntarGudang::findOrFail($pranotaId);
+        $pranota->update([$isPalkaPipa ? 'tanggal' : 'tanggal_pranota' => $validated['tanggal_pranota']]);
 
         return redirect()
             ->route('pembayaran-pranota-ob-antar-gudang.show', $pembayaran->id)
@@ -220,7 +243,7 @@ class PembayaranPranotaObAntarGudangController extends Controller
         try {
             DB::beginTransaction();
 
-            $pembayaran = PembayaranPranotaObAntarGudang::findOrFail($id);
+            $pembayaran = PembayaranPranotaObAntarGudang::whereKey($id)->lockForUpdate()->firstOrFail();
             $penyesuaian = floatval($request->input('penyesuaian', 0));
             $totalSetelahPenyesuaian = floatval($pembayaran->total_pembayaran) + $penyesuaian;
             $akunItems = collect($request->input('akun_items'));
@@ -254,7 +277,7 @@ class PembayaranPranotaObAntarGudangController extends Controller
                 throw new \RuntimeException('Gagal menghapus jurnal lama.');
             }
 
-            $journalKeterangan = 'Pembayaran Pranota OB Antar Gudang - '.$pembayaran->nomor_pembayaran.' (Updated)';
+            $journalKeterangan = 'Pembayaran Pranota OB Antar Gudang / Palka/Pipa - '.$pembayaran->nomor_pembayaran.' (Updated)';
             if ($request->keterangan) {
                 $journalKeterangan .= ' | '.$request->keterangan;
             }
@@ -284,8 +307,16 @@ class PembayaranPranotaObAntarGudangController extends Controller
         try {
             DB::beginTransaction();
 
-            $pembayaran = PembayaranPranotaObAntarGudang::findOrFail($id);
+            $pembayaran = PembayaranPranotaObAntarGudang::whereKey($id)->lockForUpdate()->firstOrFail();
             $pranotaIds = $pembayaran->pranota_ob_antar_gudang_ids ?? [];
+            $palkaPipaIds = $pembayaran->pranota_ob_palka_pipa_ids ?? [];
+            if ($pranotaIds !== []) {
+                PranotaObAntarGudang::whereIn('id', $pranotaIds)->orderBy('id')->lockForUpdate()->get();
+            }
+            if ($palkaPipaIds !== []) {
+                PranotaObPalkaPipa::whereIn('id', $palkaPipaIds)->orderBy('id')->lockForUpdate()->get();
+                PranotaObPalkaPipa::whereIn('id', $palkaPipaIds)->update(['status' => 'belum_dibayar']);
+            }
 
             // Restore status of all associated pranotas back to Belum Lunas
             if (! empty($pranotaIds)) {
@@ -295,7 +326,9 @@ class PembayaranPranotaObAntarGudangController extends Controller
             }
 
             // Delete associated COA transactions
-            $this->coaTransactionService->deleteTransactionByReference($pembayaran->nomor_pembayaran);
+            if (! $this->coaTransactionService->deleteTransactionByReference($pembayaran->nomor_pembayaran)) {
+                throw new \RuntimeException('Gagal menghapus jurnal pembayaran.');
+            }
 
             // Delete payment record
             $pembayaran->delete();

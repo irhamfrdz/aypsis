@@ -128,7 +128,7 @@
             {{-- Table Pranota Terkait --}}
             <h3 class="text-sm font-bold text-gray-900 mb-3 flex items-center">
                 <i class="fas fa-file-invoice-dollar text-teal-600 mr-2"></i>
-                Daftar Pranota OB Antar Gudang yang Dibayar
+                Daftar Pranota yang Dibayar
             </h3>
             <div class="overflow-x-auto shadow ring-1 ring-black ring-opacity-5 rounded-lg mb-8">
                 <table class="min-w-full divide-y divide-gray-200">
@@ -142,24 +142,30 @@
                         </tr>
                     </thead>
                     <tbody class="bg-white divide-y divide-gray-200">
-                        @php $pranotas = $pembayaran->pranota_ob_antar_gudangs; @endphp
+                        @php $pranotas = $pembayaran->pranota_pembayarans; @endphp
                         @forelse ($pranotas as $index => $item)
                             <tr class="hover:bg-teal-50/10">
                                 <td class="px-6 py-4 text-xs text-gray-900">{{ $index + 1 }}</td>
                                 <td class="px-6 py-4 text-xs font-semibold font-mono text-gray-950">
+                                    @if($item->sumber === 'antar_gudang')
                                     <a href="{{ route('pranota-ob-antar-gudang.show', $item->id) }}" class="text-teal-600 hover:text-teal-800 underline">
                                         {{ $item->nomor_pranota }}
                                     </a>
+                                    @else
+                                        {{ $item->nomor_pranota }}
+                                    @endif
+                                    <div class="mt-1 text-xs font-normal text-gray-500">{{ $item->label_sumber }}</div>
                                 </td>
                                 <td class="px-6 py-4 text-xs text-gray-900">
                                     @can('pembayaran-pranota-ob-antar-gudang-edit')
                                         <form method="POST" action="{{ route('pembayaran-pranota-ob-antar-gudang.update-tanggal-pranota', ['id' => $pembayaran->id, 'pranotaId' => $item->id]) }}" class="flex min-w-52 items-center gap-2">
                                             @csrf
                                             @method('PATCH')
-                                            <label for="tanggal-pranota-{{ $item->id }}" class="sr-only">Tanggal pranota {{ $item->nomor_pranota }}</label>
+                                            <input type="hidden" name="sumber_pranota" value="{{ $item->sumber }}">
+                                            <label for="tanggal-pranota-{{ $item->sumber }}-{{ $item->id }}" class="sr-only">Tanggal pranota {{ $item->nomor_pranota }}</label>
                                             <input
                                                 type="date"
-                                                id="tanggal-pranota-{{ $item->id }}"
+                                                id="tanggal-pranota-{{ $item->sumber }}-{{ $item->id }}"
                                                 name="tanggal_pranota"
                                                 value="{{ $item->tanggal_pranota ? \Carbon\Carbon::parse($item->tanggal_pranota)->format('Y-m-d') : '' }}"
                                                 required
@@ -173,7 +179,7 @@
                                         {{ \Carbon\Carbon::parse($item->tanggal_pranota)->format('d/m/Y') }}
                                     @endcan
                                 </td>
-                                <td class="px-6 py-4 text-xs text-center text-gray-900 font-bold">{{ $item->items->count() }} kontainer</td>
+                                <td class="px-6 py-4 text-xs text-center text-gray-900 font-bold">{{ $item->jumlah_item }} {{ $item->satuan_item }}</td>
                                 <td class="px-6 py-4 text-xs text-right font-bold text-gray-900">Rp {{ number_format($item->grand_total, 0, ',', '.') }}</td>
                             </tr>
                         @empty

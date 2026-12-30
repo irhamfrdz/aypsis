@@ -35,6 +35,7 @@ class PembayaranPranotaObAntarGudangAkunMemoTest extends TestCase
             $table->timestamps();
         });
         (require database_path('migrations/2026_06_17_134000_create_pembayaran_pranota_ob_antar_gudangs_table.php'))->up();
+        (require database_path('migrations/2026_12_30_170000_add_palka_pipa_source_to_ob_antar_gudang_payments.php'))->up();
         (require database_path('migrations/2026_11_02_000002_create_pembayaran_pranota_ob_antar_gudang_akun_items_table.php'))->up();
 
         DB::table('users')->insert(['id' => 1, 'name' => 'Penguji']);

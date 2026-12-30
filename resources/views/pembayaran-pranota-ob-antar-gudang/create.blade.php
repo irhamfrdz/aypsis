@@ -35,7 +35,7 @@
                         <i class="fas fa-file-invoice-dollar mr-2"></i>
                         Buat Pembayaran Pranota OB Antar Gudang
                     </h5>
-                    <p class="text-teal-100 text-xs mt-1">Buat record pembayaran and jurnal double-entry otomatis</p>
+                    <p class="text-teal-100 text-xs mt-1">Bayar pranota OB Antar Gudang dan OB Palka/Pipa dengan jurnal otomatis.</p>
                 </div>
                 <div>
                     <a href="{{ route('pembayaran-pranota-ob-antar-gudang.index') }}"
@@ -109,7 +109,8 @@
                 <!-- Section Pilih Pranota -->
                 <div class="border border-gray-200 rounded-lg overflow-hidden mb-6">
                     <div class="bg-gray-50 px-4 py-2 border-b border-gray-200">
-                        <h4 class="text-sm font-semibold text-gray-800">Pilih Pranota OB Antar Gudang untuk Dibayar</h4>
+                        <h4 class="text-sm font-semibold text-gray-800">Pilih Pranota untuk Dibayar</h4>
+                        <p class="mt-1 text-xs text-gray-500">Sumber: OB Antar Gudang dan OB Palka/Pipa. Hanya pranota yang belum lunas yang tersedia.</p>
                     </div>
                     <div class="overflow-x-auto max-h-80">
                         <table class="min-w-full divide-y divide-gray-200">
@@ -119,27 +120,40 @@
                                         <input type="checkbox" id="select-all" class="h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500">
                                     </th>
                                     <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">No. Pranota</th>
+                                    <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Sumber</th>
                                     <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Tanggal</th>
                                     <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500 uppercase">Item</th>
                                     <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase">Grand Total</th>
                                 </tr>
                             </thead>
                             <tbody class="bg-white divide-y divide-gray-200">
-                                @forelse ($pranotaList as $pranota)
+                                @foreach ($pranotaList as $pranota)
                                     <tr class="hover:bg-teal-50/20">
                                         <td class="px-4 py-3">
-                                            <input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" class="pranota-checkbox h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500" data-amount="{{ $pranota->grand_total }}">
+                                            <input type="checkbox" name="pranota_ids[]" value="{{ $pranota->id }}" class="pranota-checkbox h-4 w-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500" data-amount="{{ $pranota->grand_total }}" @checked(in_array($pranota->id, (array) old('pranota_ids', []))) aria-label="Bayar pranota {{ $pranota->nomor_pranota }}">
                                         </td>
                                         <td class="px-4 py-3 text-xs font-semibold font-mono text-gray-950">{{ $pranota->nomor_pranota }}</td>
+                                        <td class="px-4 py-3 text-xs text-teal-700">OB Antar Gudang</td>
                                         <td class="px-4 py-3 text-xs text-gray-900">{{ \Carbon\Carbon::parse($pranota->tanggal_pranota)->format('d/m/Y') }}</td>
-                                        <td class="px-4 py-3 text-xs text-center font-bold text-gray-900">{{ $pranota->items->count() }} kontainer</td>
+                                        <td class="px-4 py-3 text-xs text-center font-bold text-gray-900">{{ $pranota->items_count }} kontainer</td>
                                         <td class="px-4 py-3 text-xs text-right font-bold text-gray-900">Rp {{ number_format($pranota->grand_total, 0, ',', '.') }}</td>
                                     </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5" class="px-4 py-8 text-center text-gray-500 text-xs italic">Tidak ada pranota OB Antar Gudang yang belum lunas</td>
+                                @endforeach
+                                @foreach($pranotaPalkaPipaList as $pranota)
+                                    <tr class="hover:bg-purple-50/20">
+                                        <td class="px-4 py-3"><input type="checkbox" name="pranota_palka_pipa_ids[]" value="{{ $pranota->id }}" class="pranota-checkbox h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500" data-amount="{{ $pranota->total }}" @checked(in_array($pranota->id, (array) old('pranota_palka_pipa_ids', []))) aria-label="Bayar pranota {{ $pranota->nomor_pranota }}"></td>
+                                        <td class="px-4 py-3 text-xs font-semibold font-mono text-gray-950">{{ $pranota->nomor_pranota }}</td>
+                                        <td class="px-4 py-3 text-xs font-medium text-purple-700">OB Palka/Pipa</td>
+                                        <td class="px-4 py-3 text-xs text-gray-900">{{ $pranota->tanggal->format('d/m/Y') }}</td>
+                                        <td class="px-4 py-3 text-center text-xs font-bold text-gray-900">{{ $pranota->transactions_count }} transaksi</td>
+                                        <td class="px-4 py-3 text-right text-xs font-bold text-gray-900">Rp {{ number_format((float) $pranota->total, 2, ',', '.') }}</td>
                                     </tr>
-                                @endforelse
+                                @endforeach
+                                @if($pranotaList->isEmpty() && $pranotaPalkaPipaList->isEmpty())
+                                    <tr>
+                                        <td colspan="6" class="px-4 py-8 text-center text-gray-500 text-xs italic">Tidak ada pranota yang belum lunas.</td>
+                                    </tr>
+                                @endif
                             </tbody>
                         </table>
                     </div>
