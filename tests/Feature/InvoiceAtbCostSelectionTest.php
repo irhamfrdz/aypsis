@@ -7,11 +7,57 @@ use App\Models\InvoiceAtb;
 use App\Services\CoaTransactionService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_delivery_terminal_accepts_all_voyage_containers_and_rejects_other_voyages(): void
+    {
+        Schema::create('manifests', function (Blueprint $table) {
+            $table->id(); $table->string('nama_kapal'); $table->string('no_voyage'); $table->string('nomor_kontainer');
+        });
+        try {
+            $containers = array_map(fn ($index) => 'ABCD'.str_pad($index, 7, '0', STR_PAD_LEFT), range(1, 55));
+            DB::table('manifests')->insert(array_map(fn ($container) => [
+                'nama_kapal' => 'TEST', 'no_voyage' => 'V1', 'nomor_kontainer' => $container,
+            ], $containers));
+            DB::table('manifests')->insert(['nama_kapal' => 'TEST', 'no_voyage' => 'V2', 'nomor_kontainer' => 'OTHER1234567']);
+            $controller = new InvoiceAtbController;
+            $options = $controller->buruhContainers(Request::create('/', 'GET', ['nama_kapal' => 'test', 'no_voyage' => 'v1']));
+            $this->assertSame($containers, $options->getData(true));
+            $request = Request::create('/', 'POST', [
+                'jenis_biaya' => 'delivery_terminal', 'nama_kapal' => 'test', 'no_voyage' => 'v1',
+                'tanggal_transaksi' => '2026-12-30',
+                'items' => array_map(fn ($container) => ['nomor_kontainer' => $container, 'harga_satuan' => '25000'], $containers),
+            ]);
+            $method = new \ReflectionMethod($controller, 'validated');
+            $data = $method->invoke($controller, $request);
+            $this->assertCount(55, $data['items']);
+            $this->assertSame('TEST', $data['nama_kapal']);
+            $this->assertSame('V1', $data['no_voyage']);
+            $this->assertSame($containers[0], $data['items'][0]['nomor_kontainer']);
+            $this->assertSame($containers[0], $data['items'][0]['uraian']);
+            $this->assertSame(1, $data['items'][0]['jumlah']);
+            $this->assertSame('Kontainer', $data['items'][0]['satuan']);
+            foreach ([$containers[0], 'OTHER1234567'] as $invalid) {
+                $request->merge(['items' => [
+                    ['nomor_kontainer' => $containers[0], 'harga_satuan' => 100],
+                    ['nomor_kontainer' => $invalid, 'harga_satuan' => 100],
+                ]]);
+                try {
+                    $method->invoke($controller, $request);
+                    $this->fail('Duplicate containers or containers from another voyage must be rejected.');
+                } catch (\Illuminate\Validation\ValidationException $e) {
+                    $this->assertArrayHasKey('items.1.nomor_kontainer', $e->errors());
+                }
+            }
+        } finally {
+            Schema::dropIfExists('manifests');
+        }
+    }
+
     public function test_pranota_total_comes_from_invoices_and_duplicate_submission_is_rejected(): void
     {
         Schema::create('invoice_atbs', function (Blueprint $table) {

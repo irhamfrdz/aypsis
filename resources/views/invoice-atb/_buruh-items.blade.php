@@ -1,6 +1,6 @@
 <div class="mt-7">
     <div class="flex items-center justify-between gap-3">
-        <h2 class="text-lg font-semibold">Rincian Biaya Buruh per Kontainer</h2>
+        <h2 class="text-lg font-semibold">Rincian {{ \App\Models\InvoiceAtb::JENIS_BIAYA[$invoice->jenis_biaya] }} per Kontainer</h2>
         <button type="button" id="buruh-add" disabled class="rounded border border-pink-600 px-3 py-2 text-sm text-pink-700 disabled:opacity-50">Tambah Kontainer</button>
     </div>
     <p class="mt-2 text-xs text-gray-500">Ketik nomor kontainer pada pencarian dropdown untuk memilih kontainer.</p>
@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const add = document.getElementById('buruh-add');
     const status = document.getElementById('buruh-items-status');
     const initial = @json(old('items', $invoice->exists ? $invoice->items->toArray() : []));
+    const isDeliveryTerminal = @json($invoice->jenis_biaya === 'delivery_terminal');
     let options = [], index = 0, requestId = 0;
     const currency = value => new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'}).format(value);
     function destroySearch(root) {
@@ -31,7 +32,8 @@ document.addEventListener('DOMContentLoaded', () => {
             [...select.options].forEach(option => option.disabled = !!option.value && option.value !== select.value && selected.includes(option.value));
         });
         document.getElementById('buruh-total').textContent = currency([...rows.querySelectorAll('input[type="number"]')].reduce((sum, el) => sum + (Number(el.value) || 0), 0));
-        add.disabled = !options.length || rows.children.length >= Math.min(options.length, 50);
+        add.disabled = !options.length || rows.children.length >= (isDeliveryTerminal ? options.length : Math.min(options.length, 50));
+        if (isDeliveryTerminal) document.getElementById('invoice-save').disabled = !options.length || !rows.children.length;
     }
     function addRow(saved = {}) {
         const row = document.createElement('div');
@@ -83,8 +85,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const data = await response.json();
             if (current !== requestId) return;
             options = data;
-            status.textContent = options.length ? `${options.length} kontainer tersedia. Pilih kontainer dan isi biayanya.` : 'Tidak ada kontainer pada voyage ini.';
-            if (saved.length) saved.forEach(addRow); else if (options.length) addRow();
+            status.textContent = options.length ? (isDeliveryTerminal ? `${options.length} kontainer tersedia. Isi biaya per kontainer.` : `${options.length} kontainer tersedia. Pilih kontainer dan isi biayanya.`) : 'Tidak ada kontainer pada voyage ini.';
+            if (saved.length) saved.forEach(addRow);
+            else if (isDeliveryTerminal) options.forEach(nomor_kontainer => addRow({nomor_kontainer}));
+            else if (options.length) addRow();
             update();
         } catch (_) { if (current === requestId) status.textContent = 'Gagal memuat kontainer. Pilih ulang voyage untuk mencoba kembali.'; }
     }

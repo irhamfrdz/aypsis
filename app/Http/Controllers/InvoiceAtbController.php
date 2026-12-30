@@ -46,7 +46,7 @@ class InvoiceAtbController extends Controller
             'invoice' => new InvoiceAtb(['jenis_biaya' => $jenisBiaya]),
             'repairOptions' => $jenisBiaya === 'service_forklift' ? $this->repairOptions() : collect(),
             'karyawanOptions' => $jenisBiaya === 'gaji_karyawan' ? KaryawanTidakTetap::orderBy('nama_lengkap')->get(['id', 'nik', 'nama_lengkap']) : collect(),
-            'buruhVoyages' => in_array($jenisBiaya, ['buruh', 'trucking', 'tally', 'forklift'], true) ? $this->buruhVoyages() : collect(),
+            'buruhVoyages' => in_array($jenisBiaya, ['buruh', 'trucking', 'tally', 'forklift', 'delivery_terminal'], true) ? $this->buruhVoyages() : collect(),
             ...$this->pelindoViewData(new InvoiceAtb(['jenis_biaya' => $jenisBiaya])),
         ]);
     }
@@ -265,6 +265,7 @@ class InvoiceAtbController extends Controller
 
     private function prepareBuruhInvoice(Request $request): void
     {
+        $isDeliveryTerminal = $request->input('jenis_biaya') === 'delivery_terminal';
         $rows = $request->input('items');
         if (is_array($rows)) {
             foreach ($rows as &$row) {
@@ -277,7 +278,7 @@ class InvoiceAtbController extends Controller
         }
         $input = $request->validate([
             'nama_kapal' => 'required|string|max:255', 'no_voyage' => 'required|string|max:255',
-            'items' => 'required|array|min:1|max:50',
+            'items' => $isDeliveryTerminal ? 'required|array|min:1' : 'required|array|min:1|max:50',
             'items.*.nomor_kontainer' => 'required|string|max:255|distinct',
             'items.*.harga_satuan' => 'required|numeric|min:0|max:999999999999.99|decimal:0,2',
         ]);
@@ -288,6 +289,7 @@ class InvoiceAtbController extends Controller
             }
         }
         $request->merge(['items' => array_map(fn ($item) => [
+            ...($isDeliveryTerminal ? ['nomor_kontainer' => $item['nomor_kontainer']] : []),
             'uraian' => $item['nomor_kontainer'], 'jumlah' => 1, 'satuan' => 'Kontainer', 'harga_satuan' => $item['harga_satuan'],
         ], $input['items'])]);
     }
@@ -409,7 +411,7 @@ class InvoiceAtbController extends Controller
         if ($request->input('jenis_biaya') === 'gaji_karyawan') {
             $this->prepareSalaryInvoice($request);
         }
-        if ($request->input('jenis_biaya') === 'buruh') {
+        if (in_array($request->input('jenis_biaya'), ['buruh', 'delivery_terminal'], true)) {
             $this->prepareBuruhInvoice($request);
         }
         if ($request->input('jenis_biaya') === 'pelindo') {
@@ -417,16 +419,16 @@ class InvoiceAtbController extends Controller
         }
         $data = $request->validate([
             'jenis_biaya' => [$request->isMethod('post') ? 'required' : 'nullable', Rule::in(array_keys(InvoiceAtb::JENIS_BIAYA))],
-            'nama_kapal' => ['exclude_unless:jenis_biaya,buruh,trucking,tally,forklift', 'required', 'string', 'max:255'],
-            'no_voyage' => ['exclude_unless:jenis_biaya,buruh,trucking,tally,forklift', 'required', 'string', 'max:255'],
+            'nama_kapal' => ['exclude_unless:jenis_biaya,buruh,trucking,tally,forklift,delivery_terminal', 'required', 'string', 'max:255'],
+            'no_voyage' => ['exclude_unless:jenis_biaya,buruh,trucking,tally,forklift,delivery_terminal', 'required', 'string', 'max:255'],
             'tanggal_transaksi' => ['required', 'date'],
             'penerima' => ['nullable', 'string', 'max:255'],
             'referensi' => ['nullable', 'string', 'max:255'],
             'catatan' => ['nullable', 'string', 'max:2000'],
-            'items' => ['required', 'array', 'min:1', 'max:50'],
+            'items' => $request->input('jenis_biaya') === 'delivery_terminal' ? ['required', 'array', 'min:1'] : ['required', 'array', 'min:1', 'max:50'],
             'items.*.manifest_id' => ['exclude_unless:jenis_biaya,trucking,tally,forklift', 'required', 'integer'],
             'items.*.nomor_bl' => ['exclude_unless:jenis_biaya,trucking,tally,forklift', 'nullable', 'string', 'max:255'],
-            'items.*.nomor_kontainer' => ['exclude_unless:jenis_biaya,trucking,tally,forklift', 'nullable', 'string', 'max:255'],
+            'items.*.nomor_kontainer' => ['exclude_unless:jenis_biaya,trucking,tally,forklift,delivery_terminal', 'nullable', 'string', 'max:255'],
             'items.*.keterangan' => ['exclude_unless:jenis_biaya,forklift', 'nullable', 'string', 'max:2000'],
             'items.*.tanggal_kirim' => ['exclude_unless:jenis_biaya,trucking', 'required', 'date_format:Y-m-d'],
             'items.*.karyawan_tidak_tetap_id' => ['exclude_unless:jenis_biaya,gaji_karyawan', 'required', 'integer', 'distinct', 'exists:karyawan_tidak_tetaps,id'],
