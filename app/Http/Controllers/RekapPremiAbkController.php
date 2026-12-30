@@ -38,6 +38,14 @@ class RekapPremiAbkController extends Controller
             'rekap-premi-abk-'.$rekapPremiAbk->tanggal->format('Y-m-d').'.xlsx');
     }
 
+    public function print(RekapPremiAbk $rekapPremiAbk)
+    {
+        $rekap = $rekapPremiAbk;
+        $premis = $rekap->premis()->orderBy('id')->get();
+
+        return view('rekap-premi-abk.print', compact('rekap', 'premis'));
+    }
+
     public function bpjsPreview(Request $request)
     {
         $data = $request->validate(['karyawan_id' => 'required|integer|exists:karyawans,id',

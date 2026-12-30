@@ -16,6 +16,7 @@ use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\PageSetup;
 
 class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, ShouldAutoSize, WithColumnFormatting, WithCustomValueBinder, WithEvents, WithHeadings, WithMapping, WithStyles
 {
@@ -30,7 +31,7 @@ class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, Shoul
 
     public function headings(): array
     {
-        return ['No.', 'Nomor Rekap', 'Tanggal Rekap', 'Nama ABK', 'NIK', 'Bagian', 'Kapal', 'Nomor KBJ', 'Tanggal Premi', 'Masa (Bulan)', 'Premi Bruto (Rp)', 'Keterangan', 'Status BPJS TK', 'Potongan BPJS TK (Rp)', 'Premi Bersih (Rp)'];
+        return ['No.', 'Nomor Rekap', 'Tanggal Rekap', 'Nama ABK', 'NIK', 'Bagian', 'Kapal', 'Nomor KBJ', 'Tanggal Premi', 'Masa (Bulan)', 'Premi Bruto (Rp)', 'Keterangan', 'Status BPJS TK', 'Potongan BPJS TK (Rp)', 'Premi Bersih (Rp)', 'Sumber Potongan BPJS TK'];
     }
 
     public function map($premi): array
@@ -41,6 +42,7 @@ class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, Shoul
             $premi->no_kbj, $premi->tanggal->format('d/m/Y'), (int) $premi->masa,
             (float) $premi->jumlah, $premi->keterangan ?? '',
             $premi->bpjs_tk_aktif ? 'Aktif' : 'Nonaktif', (float) $premi->potongan_bpjs_tk, $premi->jumlah_bersih,
+            $premi->bpjs_tk_snapshot['label'] ?? $premi->bpjs_tk_snapshot['nomor_pranota'] ?? '',
         ];
     }
 
@@ -64,7 +66,10 @@ class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, Shoul
     public function styles(Worksheet $sheet): array
     {
         $sheet->freezePane('A2');
-        $sheet->setAutoFilter('A1:O'.$sheet->getHighestRow());
+        $sheet->setAutoFilter('A1:P'.$sheet->getHighestRow());
+        $sheet->getPageSetup()->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
+            ->setPaperSize(PageSetup::PAPERSIZE_A4)->setFitToWidth(1)->setFitToHeight(0)
+            ->setRowsToRepeatAtTopByStartAndEnd(1, 1);
 
         return [1 => ['font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '2563EB']]]];
     }

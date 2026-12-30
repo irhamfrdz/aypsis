@@ -392,6 +392,8 @@ class PremiAbkTest extends TestCase
             $this->assertSame('n', $sheet->getCell('K2')->getDataType());
             $this->assertSame('Total Premi', $sheet->getCell('J53')->getValue());
             $this->assertEquals(51012.75, $sheet->getCell('K53')->getCalculatedValue());
+            $this->assertEquals(0, $sheet->getCell('N53')->getCalculatedValue());
+            $this->assertEquals(51012.75, $sheet->getCell('O53')->getCalculatedValue());
             $workbook->disconnectWorksheets();
         } finally {
             unlink($path);
@@ -401,6 +403,9 @@ class PremiAbkTest extends TestCase
         \Maatwebsite\Excel\Facades\Excel::assertDownloaded('rekap-premi-abk-2026-12-30.xlsx');
         $middleware = app('router')->getRoutes()->getByName('rekap-premi-abk.export')->gatherMiddleware();
         $this->assertContains('can:rekap-premi-abk-view', $middleware);
+        $print = $controller->print($rekap);
+        $this->assertCount(51, $print->getData()['premis']);
+        $this->assertStringContainsString('51.012,75', $print->render());
     }
 
     private function seedBpjsTk(): int
@@ -527,6 +532,43 @@ class PremiAbkTest extends TestCase
         $this->assertSame('54000.00', $service->attributes($employee, '2026-12-24', true)['potongan_bpjs_tk']);
         $employee->forceFill(['tanggal_lahir' => '1960-01-01']);
         $this->assertSame('44000.00', $service->attributes($employee, '2026-12-24', true)['potongan_bpjs_tk']);
+    }
+
+    public function test_excel_and_print_use_saved_bpjs_amounts_and_sources(): void
+    {
+        $this->seedBpjsTk();
+        $controller = app(RekapPremiAbkController::class);
+        $controller->store(Request::create('/', 'POST', ['premis' => [
+            array_replace($this->payload(), ['bpjs_tk_aktif' => true]), $this->payload(),
+        ]]));
+        $rekap = RekapPremiAbk::firstOrFail();
+        DB::table('pranota_bpjs_details')->update(['rincian_bpjs' => json_encode(['jht_hutang' => 999999])]);
+        $path = tempnam(sys_get_temp_dir(), 'premi-bpjs-export-');
+        try {
+            file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapPremiAbkExport($rekap), \Maatwebsite\Excel\Excel::XLSX));
+            \PhpOffice\PhpSpreadsheet\Cell\Cell::setValueBinder(new \PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder);
+            $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $workbook->getActiveSheet();
+            $this->assertSame('Aktif', $sheet->getCell('M2')->getValue());
+            $this->assertEquals(50000, $sheet->getCell('N2')->getValue());
+            $this->assertEquals(75000.50, $sheet->getCell('O2')->getValue());
+            $this->assertSame('BPJS-DEC', $sheet->getCell('P2')->getValue());
+            $this->assertSame('Nonaktif', $sheet->getCell('M3')->getValue());
+            $this->assertEquals(0, $sheet->getCell('N3')->getValue());
+            $this->assertEquals(50000, $sheet->getCell('N4')->getCalculatedValue());
+            $this->assertEquals(200001, $sheet->getCell('O4')->getCalculatedValue());
+            $workbook->disconnectWorksheets();
+        } finally {
+            unlink($path);
+        }
+        $html = $controller->print($rekap)->render();
+        $this->assertStringContainsString('50.000,00', $html);
+        $this->assertStringContainsString('200.001,00', $html);
+        $this->assertStringContainsString('BPJS-DEC', $html);
+        $this->assertStringNotContainsString('999.999', $html);
+        $this->assertStringContainsString('window.print()', $html);
+        $middleware = app('router')->getRoutes()->getByName('rekap-premi-abk.print')->gatherMiddleware();
+        $this->assertContains('can:rekap-premi-abk-view', $middleware);
     }
 
     public function test_masa_is_month_number_without_year_or_leading_zero(): void
