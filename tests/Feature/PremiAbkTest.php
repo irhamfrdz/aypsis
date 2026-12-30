@@ -337,7 +337,32 @@ class PremiAbkTest extends TestCase
         foreach (['edit', 'update'] as $route) {
             $middleware = app('router')->getRoutes()->getByName('rekap-premi-abk.'.$route)->gatherMiddleware();
             $this->assertContains('can:rekap-premi-abk-view', $middleware);
-            $this->assertContains('can:rekap-premi-abk-update', $middleware);
+            $this->assertContains('can:rekap-premi-abk-edit-detail', $middleware);
+        }
+    }
+
+    public function test_edit_button_is_visible_to_premi_creators_and_editors_but_not_read_only_users(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $premi = PremiAbk::firstOrFail();
+        \Illuminate\Support\Facades\Gate::define('rekap-premi-abk-create', fn ($user) => $user->username === 'creator');
+        \Illuminate\Support\Facades\Gate::define('rekap-premi-abk-update', fn ($user) => $user->username === 'editor');
+        $url = route('rekap-premi-abk.edit', [$premi->rekap, $premi]);
+        foreach (['creator' => true, 'editor' => true, 'viewer' => false] as $username => $canEdit) {
+            $user = new \App\Models\User(['username' => $username]);
+            $user->id = 1;
+            $this->actingAs($user);
+            $this->assertSame($canEdit, \Illuminate\Support\Facades\Gate::allows('rekap-premi-abk-edit-detail'));
+            $html = \Illuminate\Support\Facades\Blade::render(
+                "@can('rekap-premi-abk-edit-detail')<a href=\"{{ \$url }}\">Edit</a>@endcan",
+                ['url' => $url]
+            );
+            if ($canEdit) {
+                $this->assertStringContainsString($url, $html);
+            } else {
+                $this->assertStringNotContainsString($url, $html);
+            }
         }
     }
 

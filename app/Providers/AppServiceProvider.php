@@ -80,5 +80,9 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Exception $e) {
             // Laporkan error jika perlu, atau abaikan agar tidak mengganggu proses instalasi
         }
+
+        Gate::define('rekap-premi-abk-edit-detail', fn (User $user) => $user->canAny([
+            'rekap-premi-abk-create', 'rekap-premi-abk-update',
+        ]));
     }
 }

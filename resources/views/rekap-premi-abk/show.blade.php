@@ -69,7 +69,7 @@
                         <td class="whitespace-nowrap px-5 py-5 text-right font-bold tabular-nums text-slate-900">Rp {{ number_format($premi->jumlah, 2, ',', '.') }}</td>
                         <td class="min-w-48 max-w-xs whitespace-pre-line break-words px-5 py-5 leading-relaxed text-slate-500">{{ $premi->keterangan ?: '-' }}</td>
                         <td class="whitespace-nowrap px-5 py-5">
-                            @can('rekap-premi-abk-update')
+                            @can('rekap-premi-abk-edit-detail')
                                 <a href="{{ route('rekap-premi-abk.edit', [$rekap, $premi]) }}" aria-label="Edit premi {{ $premi->nama_abk }}" class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"><i class="fas fa-pen-to-square" aria-hidden="true"></i>Edit</a>
                             @else
                                 <span class="text-slate-400">&mdash;</span>
