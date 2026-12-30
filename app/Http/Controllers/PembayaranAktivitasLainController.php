@@ -18,10 +18,17 @@ class PembayaranAktivitasLainController extends Controller
     public function index(Request $request)
     {
         $tipePembayaran = $request->get('tipe_pembayaran', 'semua');
+        $jenisAktivitasOptions = PembayaranAktivitasLain::query()->whereNotNull('jenis_aktivitas')->where('jenis_aktivitas', '!=', '')
+            ->distinct()->pluck('jenis_aktivitas')
+            ->merge(PembayaranInvoiceAktivitasLain::query()->whereNotNull('jenis_aktivitas')->where('jenis_aktivitas', '!=', '')->distinct()->pluck('jenis_aktivitas'))
+            ->unique()->sort()->values();
 
         if ($tipePembayaran === 'invoice') {
             // Only show invoice payments
             $query = PembayaranInvoiceAktivitasLain::with(['creator', 'approver']);
+            if ($request->filled('jenis_aktivitas')) {
+                $query->where('jenis_aktivitas', $request->input('jenis_aktivitas'));
+            }
 
             // Filter by date range
             if ($request->filled('tanggal_dari')) {
@@ -51,6 +58,9 @@ class PembayaranAktivitasLainController extends Controller
         } elseif ($tipePembayaran === 'langsung') {
             // Only show direct payments
             $query = PembayaranAktivitasLain::with(['creator', 'approver']);
+            if ($request->filled('jenis_aktivitas')) {
+                $query->where('jenis_aktivitas', $request->input('jenis_aktivitas'));
+            }
 
             // Filter by date range
             if ($request->filled('tanggal_dari')) {
@@ -80,6 +90,10 @@ class PembayaranAktivitasLainController extends Controller
             // Show both types - merge collections
             $directQuery = PembayaranAktivitasLain::with(['creator', 'approver']);
             $invoiceQuery = PembayaranInvoiceAktivitasLain::with(['creator', 'approver']);
+            if ($request->filled('jenis_aktivitas')) {
+                $directQuery->where('jenis_aktivitas', $request->input('jenis_aktivitas'));
+                $invoiceQuery->where('jenis_aktivitas', $request->input('jenis_aktivitas'));
+            }
 
             // Apply filters to both queries
             if ($request->filled('tanggal_dari')) {
@@ -120,7 +134,7 @@ class PembayaranAktivitasLainController extends Controller
                 return $item;
             });
 
-            $allPayments = $directPayments->merge($invoicePayments)
+            $allPayments = $directPayments->concat($invoicePayments)
                 ->sortByDesc('created_at')
                 ->values();
 
@@ -150,7 +164,9 @@ class PembayaranAktivitasLainController extends Controller
             ->get()
             ->keyBy('id');
 
-        return view('pembayaran-aktivitas-lain.index', compact('pembayarans', 'akunCoas'));
+        $pembayarans->appends($request->query());
+
+        return view('pembayaran-aktivitas-lain.index', compact('pembayarans', 'akunCoas', 'jenisAktivitasOptions'));
     }
 
     public function create(Request $request)
@@ -1239,6 +1255,9 @@ class PembayaranAktivitasLainController extends Controller
     public function printIndex(Request $request)
     {
         $query = PembayaranAktivitasLain::with(['creator', 'approver']);
+        if ($request->filled('jenis_aktivitas')) {
+            $query->where('jenis_aktivitas', $request->input('jenis_aktivitas'));
+        }
 
         if ($request->filled('tanggal_dari')) {
             $query->whereDate('tanggal', '>=', $request->tanggal_dari);

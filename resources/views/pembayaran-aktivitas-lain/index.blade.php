@@ -27,7 +27,16 @@
 
         <!-- Filter Section -->
         <div class="px-6 py-4 bg-gray-50 border-b border-gray-200">
-            <form method="GET" action="{{ route('pembayaran-aktivitas-lain.index') }}" class="grid grid-cols-1 md:grid-cols-5 gap-4">
+            <form method="GET" action="{{ route('pembayaran-aktivitas-lain.index') }}" class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-6 gap-4">
+                <div>
+                    <label for="filter-jenis-aktivitas" class="block text-xs font-medium text-gray-700 mb-1">Jenis Aktivitas</label>
+                    <select id="filter-jenis-aktivitas" name="jenis_aktivitas" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
+                        <option value="">Semua Jenis Aktivitas</option>
+                        @foreach($jenisAktivitasOptions as $jenisAktivitas)
+                            <option value="{{ $jenisAktivitas }}" @selected(request('jenis_aktivitas') === $jenisAktivitas)>{{ $jenisAktivitas }}</option>
+                        @endforeach
+                    </select>
+                </div>
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">Tipe Pembayaran</label>
                     <select name="tipe_pembayaran" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm">
