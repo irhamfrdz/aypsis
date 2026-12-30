@@ -3981,6 +3981,8 @@
                                 <td><input type="checkbox" name="permissions[pranota-rit-kenek][export]" value="1" class="permission-checkbox" @if(isset($userMatrixPermissions['pranota-rit-kenek']['export']) && $userMatrixPermissions['pranota-rit-kenek']['export']) checked @endif></td>
                             </tr>
 
+                            @include('master-user._ob-palka-pipa-permissions')
+
                             {{-- OB --}}
                             <tr class="submodule-row" data-parent="aktivitas">
                                 <td class="submodule">

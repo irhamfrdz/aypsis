@@ -22,6 +22,17 @@
 
 return [
     'modules' => [
+        'ob-palka-pipa' => [
+            'name' => 'OB Palka/Pipa',
+            'description' => 'Pengelolaan operasional OB Palka dan Pipa',
+            'required' => true,
+            'sub_modules' => [
+                'ob-palka-pipa-view' => 'Lihat OB Palka/Pipa',
+                'ob-palka-pipa-create' => 'Tambah OB Palka/Pipa',
+                'ob-palka-pipa-update' => 'Ubah OB Palka/Pipa',
+                'ob-palka-pipa-delete' => 'Hapus OB Palka/Pipa',
+            ],
+        ],
         'approval-lembur-hrd' => [
             'name' => 'Approval Lembur HRD',
             'description' => 'Pemeriksaan absensi lembur di luar perencanaan PIC',

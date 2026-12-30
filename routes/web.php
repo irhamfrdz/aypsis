@@ -8244,6 +8244,21 @@ Route::middleware(['auth',
     Route::resource('berita', \App\Http\Controllers\BeritaController::class)->parameters(['berita' => 'berita']);
 });
 
+Route::middleware([
+    'auth',
+    \App\Http\Middleware\EnsureKaryawanPresent::class,
+    \App\Http\Middleware\EnsureUserApproved::class,
+    \App\Http\Middleware\EnsureCrewChecklistComplete::class,
+])->prefix('ob-palka-pipa')->name('ob-palka-pipa.')->group(function () {
+    $controller = \App\Http\Controllers\ObPalkaPipaController::class;
+    Route::get('/', [$controller, 'index'])->name('index')->middleware('can:ob-palka-pipa-view');
+    Route::get('/create', [$controller, 'create'])->name('create')->middleware('can:ob-palka-pipa-create');
+    Route::post('/', [$controller, 'store'])->name('store')->middleware('can:ob-palka-pipa-create');
+    Route::get('/{obPalkaPipa}/edit', [$controller, 'edit'])->name('edit')->middleware('can:ob-palka-pipa-update');
+    Route::put('/{obPalkaPipa}', [$controller, 'update'])->name('update')->middleware('can:ob-palka-pipa-update');
+    Route::delete('/{obPalkaPipa}', [$controller, 'destroy'])->name('destroy')->middleware('can:ob-palka-pipa-delete');
+});
+
 // Route alias payroll pranota lembur tanpa prefix master
 Route::middleware(['auth'])->group(function () {
     Route::get('/payroll/perhitungan-lembur', [\App\Http\Controllers\PerhitunganLemburController::class, 'index'])->middleware('can:payroll-perhitungan-lembur-view');
