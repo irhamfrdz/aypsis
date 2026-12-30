@@ -1722,8 +1722,11 @@
 
                 {{-- OB Palka/Pipa --}}
                 @can('ob-palka-pipa-view')
-                    <a href="{{ route('ob-palka-pipa.index') }}" target="_blank" class="flex items-center py-1.5 px-3 mx-1 rounded-md text-xs hover:bg-purple-50 hover:text-purple-700 transition-all duration-200 {{ Request::routeIs('ob-palka-pipa.*') ? 'bg-purple-50 text-purple-700 font-medium shadow-sm' : 'text-gray-600' }}">
+                    <a href="{{ route('ob-palka-pipa.index') }}" target="_blank" class="flex items-center py-1.5 px-3 mx-1 rounded-md text-xs hover:bg-purple-50 hover:text-purple-700 transition-all duration-200 {{ Request::routeIs('ob-palka-pipa.*') && !Request::routeIs('ob-palka-pipa.pranota.*') ? 'bg-purple-50 text-purple-700 font-medium shadow-sm' : 'text-gray-600' }}">
                         <span class="text-xs">OB Palka/Pipa</span>
+                    </a>
+                    <a href="{{ route('ob-palka-pipa.pranota.index') }}" target="_blank" class="flex items-center py-1.5 px-3 mx-1 rounded-md text-xs hover:bg-purple-50 hover:text-purple-700 transition-colors {{ Request::routeIs('ob-palka-pipa.pranota.*') ? 'bg-purple-50 text-purple-700 font-medium shadow-sm' : 'text-gray-600' }}">
+                        <span class="text-xs">Pranota OB Palka/Pipa</span>
                     </a>
                 @endcan
 

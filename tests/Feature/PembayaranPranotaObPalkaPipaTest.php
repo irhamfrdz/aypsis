@@ -162,6 +162,7 @@ class PembayaranPranotaObPalkaPipaTest extends TestCase
 
     public function test_create_form_renders_separate_checkboxes_for_both_sources(): void
     {
+        request()->merge(['palka_pipa_id' => 1]);
         $view = app(PembayaranPranotaObAntarGudangController::class)->create();
         $source = str_replace("@extends('layouts.app')", '', file_get_contents(resource_path('views/pembayaran-pranota-ob-antar-gudang/create.blade.php')));
         $html = \Illuminate\Support\Facades\Blade::render($source."\n@yield('content')", [...$view->getData(), 'errors' => new \Illuminate\Support\ViewErrorBag]);
@@ -170,6 +171,7 @@ class PembayaranPranotaObPalkaPipaTest extends TestCase
         $this->assertStringContainsString('POPP-202612-000001', $html);
         $this->assertStringContainsString('AG-001', $html);
         $this->assertStringContainsString('40000.50', $html);
+        $this->assertMatchesRegularExpression('/name="pranota_palka_pipa_ids\[\]"[^>]+checked/s', $html);
     }
 
     public function test_failed_journal_deletion_keeps_payment_and_paid_status(): void

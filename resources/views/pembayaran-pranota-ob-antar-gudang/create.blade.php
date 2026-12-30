@@ -141,7 +141,7 @@
                                 @endforeach
                                 @foreach($pranotaPalkaPipaList as $pranota)
                                     <tr class="hover:bg-purple-50/20">
-                                        <td class="px-4 py-3"><input type="checkbox" name="pranota_palka_pipa_ids[]" value="{{ $pranota->id }}" class="pranota-checkbox h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500" data-amount="{{ $pranota->total }}" @checked(in_array($pranota->id, (array) old('pranota_palka_pipa_ids', []))) aria-label="Bayar pranota {{ $pranota->nomor_pranota }}"></td>
+                                        <td class="px-4 py-3"><input type="checkbox" name="pranota_palka_pipa_ids[]" value="{{ $pranota->id }}" class="pranota-checkbox h-4 w-4 rounded border-gray-300 text-teal-600 focus:ring-teal-500" data-amount="{{ $pranota->total }}" @checked(in_array($pranota->id, (array) old('pranota_palka_pipa_ids', request('palka_pipa_id', [])))) aria-label="Bayar pranota {{ $pranota->nomor_pranota }}"></td>
                                         <td class="px-4 py-3 text-xs font-semibold font-mono text-gray-950">{{ $pranota->nomor_pranota }}</td>
                                         <td class="px-4 py-3 text-xs font-medium text-purple-700">OB Palka/Pipa</td>
                                         <td class="px-4 py-3 text-xs text-gray-900">{{ $pranota->tanggal->format('d/m/Y') }}</td>

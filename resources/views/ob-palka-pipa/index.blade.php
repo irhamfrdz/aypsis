@@ -107,7 +107,7 @@
                             <td class="whitespace-nowrap px-4 py-3">
                                 @if($record->pranota)
                                     <span class="mb-1 inline-flex rounded-md bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700">Sudah masuk pranota</span>
-                                    <div class="text-xs font-semibold text-slate-700">{{ $record->pranota->nomor_pranota }}</div>
+                                    <a href="{{ route('ob-palka-pipa.pranota.show', $record->pranota) }}" class="block text-xs font-semibold text-purple-700 hover:underline">{{ $record->pranota->nomor_pranota }}</a>
                                     <div class="mt-1 text-xs text-gray-500">{{ $record->pranota->tanggal->format('d/m/Y') }}</div>
                                 @else
                                     <span class="inline-flex rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">Belum masuk pranota</span>

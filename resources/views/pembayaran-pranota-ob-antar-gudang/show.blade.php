@@ -152,7 +152,11 @@
                                         {{ $item->nomor_pranota }}
                                     </a>
                                     @else
-                                        {{ $item->nomor_pranota }}
+                                        @can('ob-palka-pipa-view')
+                                            <a href="{{ route('ob-palka-pipa.pranota.show', $item->id) }}" class="text-purple-700 hover:underline">{{ $item->nomor_pranota }}</a>
+                                        @else
+                                            {{ $item->nomor_pranota }}
+                                        @endcan
                                     @endif
                                     <div class="mt-1 text-xs font-normal text-gray-500">{{ $item->label_sumber }}</div>
                                 </td>
