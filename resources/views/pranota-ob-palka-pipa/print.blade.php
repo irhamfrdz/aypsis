@@ -64,18 +64,17 @@
             <tr><td class="label">Nomor Pranota</td><td class="separator">:</td><td><strong>{{ $pranota->nomor_pranota }}</strong></td></tr>
             <tr><td class="label">Tanggal Pranota</td><td class="separator">:</td><td>{{ $pranota->tanggal->format('d/m/Y') }}</td></tr>
             <tr><td class="label">Keperluan</td><td class="separator">:</td><td>Pembayaran OB Palka/Pipa kepada supir</td></tr>
-            <tr><td class="label">Status</td><td class="separator">:</td><td>{{ $pranota->status === 'sudah_dibayar' ? 'Lunas' : 'Belum Dibayar' }}</td></tr>
         </table>
         <table class="items">
-            <thead><tr><th style="width: 8%">No.</th><th>Nama Supir / Penerima</th><th style="width: 18%">Jumlah Rit</th><th style="width: 28%">Jumlah Uang (Rp)</th></tr></thead>
+            <thead><tr><th style="width: 6%">No.</th><th>Nama Supir / Penerima</th><th style="width: 14%">Jumlah Rit</th><th style="width: 22%">Uang per Rit (Rp)</th><th style="width: 24%">Jumlah Uang (Rp)</th></tr></thead>
             <tbody>
                 @forelse($driverSummaries as $driver)
-                    <tr><td class="center">{{ $loop->iteration }}</td><td>{{ $driver['nama_supir'] }}</td><td class="right">{{ number_format((float) $driver['rit'], 2, ',', '.') }}</td><td class="right">{{ number_format((float) $driver['total'], 2, ',', '.') }}</td></tr>
+                    <tr><td class="center">{{ $loop->iteration }}</td><td>{{ $driver['nama_supir'] }}</td><td class="right">{{ number_format((float) $driver['rit'], 0, ',', '.') }}</td><td class="right">{{ number_format((float) $driver['rit'] > 0 ? (float) $driver['total'] / (float) $driver['rit'] : 0, 0, ',', '.') }}</td><td class="right">{{ number_format((float) $driver['total'], 0, ',', '.') }}</td></tr>
                 @empty
-                    <tr><td colspan="4" class="center">Tidak ada transaksi pada pranota ini.</td></tr>
+                    <tr><td colspan="5" class="center">Tidak ada transaksi pada pranota ini.</td></tr>
                 @endforelse
             </tbody>
-            <tfoot><tr><th colspan="2" class="right">TOTAL</th><th class="right">{{ number_format((float) $totalRit, 2, ',', '.') }}</th><th class="right">Rp {{ number_format((float) $totalUang, 2, ',', '.') }}</th></tr></tfoot>
+            <tfoot><tr><th colspan="2" class="right">TOTAL</th><th class="right">{{ number_format((float) $totalRit, 0, ',', '.') }}</th><th></th><th class="right">Rp {{ number_format((float) $totalUang, 0, ',', '.') }}</th></tr></tfoot>
         </table>
         <div class="note"><strong>Keterangan:</strong> Rekap {{ $pranota->transactions->count() }} transaksi OB Palka/Pipa untuk {{ $driverSummaries->count() }} supir. Jumlah rit merupakan penjumlahan kolom Jumlah pada transaksi.</div>
         <table class="signatures"><tr>
