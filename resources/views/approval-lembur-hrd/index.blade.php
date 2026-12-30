@@ -28,14 +28,19 @@
     <div class="overflow-x-auto rounded-xl border bg-white">
         <table class="w-full text-left text-sm">
             <thead class="bg-gray-50"><tr>
-                @foreach(['Karyawan', 'Tanggal Kerja / Absensi Aktual', 'Rencana PIC', 'Hasil Pemeriksaan', 'Keputusan HRD'] as $label)<th class="p-4">{{ $label }}</th>@endforeach
+                @foreach(['Karyawan', 'Tanggal Kerja', 'Jam Absen Lembur', 'Rencana PIC', 'Hasil Pemeriksaan', 'Keputusan HRD'] as $label)<th class="p-4">{{ $label }}</th>@endforeach
             </tr></thead>
             <tbody class="divide-y">
                 @forelse($reviews as $review)
                     @php($employee = $review->karyawan ?? $review->employeeByNik)
                     <tr>
                         <td class="p-4 align-top">{{ $employee?->nama_lengkap ?? 'Karyawan belum terdaftar' }}<div class="text-xs text-gray-500">{{ $review->nik }} · {{ $employee?->departemen }}</div></td>
-                        <td class="p-4 align-top whitespace-nowrap">{{ $review->tanggal_kerja->format('d/m/Y') }}<div>{{ $review->waktu->format('d/m/Y H:i:s') }}</div><div class="text-xs text-gray-500">{{ str_replace('_', ' ', $review->tipe) }}</div></td>
+                        <td class="p-4 align-top whitespace-nowrap">{{ $review->tanggal_kerja->format('d/m/Y') }}</td>
+                        <td class="p-4 align-top whitespace-nowrap">
+                            <div class="text-base font-semibold tabular-nums text-gray-900">{{ $review->waktu->format('H:i:s') }}</div>
+                            <div class="mt-1 text-xs text-gray-500">{{ $review->waktu->format('d/m/Y') }}</div>
+                            <div class="mt-1 text-xs font-medium text-gray-700">{{ ucwords(str_replace('_', ' ', $review->tipe)) }}</div>
+                        </td>
                         <td class="p-4 align-top">
                             @forelse($review->rencana_snapshot ?? [] as $plan)
                                 <div class="mb-2">{{ $plan['pic'] ?? '-' }}<div class="text-xs">{{ $plan['jam_mulai'] ?? '-' }} – {{ $plan['jam_selesai'] ?? 'Sampai selesai' }}</div><div class="text-xs text-gray-500">{{ $plan['keterangan'] ?? '' }}</div></div>
@@ -59,7 +64,7 @@
                             @else Otomatis sesuai perencanaan. @endif
                         </td>
                     </tr>
-                @empty <tr><td colspan="5" class="p-8 text-center text-gray-500">Tidak ada data pada status ini.</td></tr> @endforelse
+                @empty <tr><td colspan="6" class="p-8 text-center text-gray-500">Tidak ada data pada status ini.</td></tr> @endforelse
             </tbody>
         </table>
     </div>
