@@ -51,6 +51,8 @@
         <div class="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-5" aria-live="polite">
             <p class="text-sm text-blue-700">Satu rekap berisi <span id="premi-count">1</span> detail premi akan disimpan</p>
             <p class="mt-1 text-xl font-bold text-blue-900">Total: <span id="premi-total">Rp 0,00</span></p>
+            <p class="mt-2 text-sm text-blue-700">Potongan BPJS TK: <span id="premi-bpjs-total">Rp 0,00</span></p>
+            <p class="mt-1 text-xl font-bold text-blue-900">Total bersih: <span id="premi-net-total">Rp 0,00</span></p>
         </div>
         <div class="flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-slate-200 bg-slate-50 px-6 py-4">
             <a href="{{ route('rekap-premi-abk.index') }}" class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200">Batal</a>
@@ -64,6 +66,7 @@
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/premi-abk-bpjs.js') }}"></script>
 <script type="module">
 (() => {
     const form = document.getElementById('premi-form');
@@ -93,6 +96,9 @@
         });
         document.getElementById('premi-count').textContent = entries.length;
         document.getElementById('premi-total').textContent = currency.format(total / 100);
+        const deduction = entries.reduce((sum, card) => sum + (Number(card.dataset.bpjsCents) || 0), 0);
+        document.getElementById('premi-bpjs-total').textContent = currency.format(deduction / 100);
+        document.getElementById('premi-net-total').textContent = currency.format((total - deduction) / 100);
         addButton.disabled = entries.length >= 50;
     }
 
@@ -123,6 +129,7 @@
         card.querySelector('[data-field="jumlah"]').addEventListener('input', updateSummary);
         card.querySelector('.copy-premi').addEventListener('click', () => {
             copiedPremi = Object.fromEntries(copyFields.map(field => [field, card.querySelector(`[data-field="${field}"]`).value]));
+            copiedPremi.bpjs_tk_aktif = card.querySelector('[data-field="bpjs_tk_aktif"]').checked;
             copyStatus.textContent = `Isian Premi ${card.querySelector('.premi-number').textContent} disalin. Klik Tempel pada baris premi tujuan.`;
             updateSummary();
         });
@@ -137,6 +144,9 @@
                 abkSelect.dispatchEvent(new Event('change', { bubbles: true }));
             }
             dateInput.dispatchEvent(new Event('change', { bubbles: true }));
+            const bpjs = card.querySelector('[data-field="bpjs_tk_aktif"]');
+            bpjs.checked = copiedPremi.bpjs_tk_aktif;
+            bpjs.dispatchEvent(new Event('change'));
             updateSummary();
             copyStatus.textContent = `Isian ditempel ke Premi ${card.querySelector('.premi-number').textContent}. Periksa dan ubah isian jika diperlukan.`;
         });
@@ -146,6 +156,7 @@
             card.remove();
             updateSummary();
         });
+        window.PremiBpjsTk.init(card);
     }
 
     function appendCard() {
@@ -156,6 +167,7 @@
         return card;
     }
 
+    list.addEventListener('premi-bpjs-updated', updateSummary);
     cards().forEach(initCard);
     updateSummary();
     addButton.addEventListener('click', () => {

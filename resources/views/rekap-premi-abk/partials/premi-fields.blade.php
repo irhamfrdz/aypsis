@@ -1,4 +1,4 @@
-<article class="premi-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" data-index="{{ $index }}">
+<article class="premi-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" data-index="{{ $index }}" data-bpjs-url="{{ route('rekap-premi-abk.bpjs-preview') }}" data-premi-id="{{ ($editing ?? false) ? ($premi['id'] ?? '') : '' }}">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4">
         <h2 class="font-bold text-slate-900">{{ ($editing ?? false) ? 'Detail Premi' : 'Premi' }} <span class="premi-number"></span></h2>
         @unless($editing ?? false)
@@ -62,6 +62,20 @@
             <div>
                 <label for="premi-{{ $index }}-masa" class="mb-1 block text-sm font-medium text-slate-700">Masa (bulan)</label>
                 <input id="premi-{{ $index }}-masa" data-field="masa" type="text" readonly placeholder="Otomatis dari tanggal premi" class="w-full rounded-lg border-slate-300 bg-slate-50 text-sm">
+            </div>
+            <div class="rounded-lg border border-blue-200 bg-blue-50 p-4 md:col-span-2">
+                <input type="hidden" name="premis[{{ $index }}][bpjs_tk_aktif]" value="0">
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-800" for="bpjs-{{ $index }}">
+                    <input id="bpjs-{{ $index }}" type="checkbox" data-field="bpjs_tk_aktif" name="premis[{{ $index }}][bpjs_tk_aktif]" value="1" @checked($premi['bpjs_tk_aktif'] ?? false) class="rounded border-slate-300 text-blue-600">Aktifkan potongan BPJS TK
+                </label>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500">Mengikuti tanggungan karyawan pada pranota BPJS terbaru sampai tanggal premi. Potongan berlaku pada setiap detail yang diaktifkan.</p>
+                <p data-bpjs-status role="status" aria-live="polite" class="mt-2 text-xs text-slate-600"></p>
+                @error("premis.$index.bpjs_tk_aktif")<p role="alert" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                <div class="mt-3 grid gap-3 sm:grid-cols-3 text-sm">
+                    <div>Premi bruto<p data-bpjs-bruto class="mt-1 font-semibold">Rp 0,00</p></div>
+                    <div>Potongan BPJS TK<p data-bpjs-potongan class="mt-1 font-semibold">Rp 0,00</p></div>
+                    <div>Premi bersih<p data-bpjs-netto class="mt-1 font-bold text-blue-800">Rp 0,00</p></div>
+                </div>
             </div>
             <div class="md:col-span-2">
                 <label for="premi-{{ $index }}-keterangan" class="mb-1 block text-sm font-medium text-slate-700">Keterangan (opsional)</label>

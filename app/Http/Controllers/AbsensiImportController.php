@@ -117,11 +117,17 @@ class AbsensiImportController extends Controller
                     continue; // Skip invalid date
                 }
 
-                $state = isset($parts[2]) ? trim($parts[2]) : '0';
+                // Standard six-column ATTLOG (including our export):
+                // PIN, datetime, terminal, attendance state, verification method, work code.
+                // Older four-column files use PIN, datetime, state, verification method.
+                $standardAttlog = count($parts) >= 6;
+                $stateIndex = $standardAttlog ? 3 : 2;
+                $verifyIndex = $standardAttlog ? 4 : 3;
+                $state = isset($parts[$stateIndex]) ? trim($parts[$stateIndex]) : '0';
 
                 $type = \App\Helpers\AttendanceEventType::fromMachineCode($state) ?? 'Pulang';
 
-                $verifyMethodRaw = isset($parts[3]) ? (int) trim($parts[3]) : null;
+                $verifyMethodRaw = isset($parts[$verifyIndex]) ? (int) trim($parts[$verifyIndex]) : null;
                 $verifyMode = null;
                 if ($verifyMethodRaw !== null) {
                     if ($verifyMethodRaw === 1) {

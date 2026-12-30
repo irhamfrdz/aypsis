@@ -21,6 +21,7 @@
 </div>
 @endsection
 @push('scripts')
+<script src="{{ asset('js/premi-abk-bpjs.js') }}"></script>
 <script>
 (() => {
     const form = document.getElementById('edit-premi-form');
@@ -38,6 +39,7 @@
     date.addEventListener('change', updateMonth);
     updateEmployee();
     updateMonth();
+    window.PremiBpjsTk.init(form.querySelector('.premi-card'));
 })();
 </script>
 @endpush

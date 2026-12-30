@@ -30,8 +30,10 @@
             <p class="mt-2 text-2xl font-bold text-slate-900">{{ number_format($rekap->premis_count, 0, ',', '.') }} <span class="text-sm font-normal text-slate-500">catatan</span></p>
         </div>
         <div class="rounded-xl border border-blue-200 bg-blue-50 p-5">
-            <p class="text-sm text-blue-700">Total premi dalam rekap</p>
+            <p class="text-sm text-blue-700">Total premi bruto dalam rekap</p>
             <p class="mt-2 text-2xl font-bold text-blue-900">Rp {{ number_format($rekap->premis_sum_jumlah ?? 0, 2, ',', '.') }}</p>
+            <p class="mt-2 text-sm text-blue-700">Potongan BPJS TK: Rp {{ number_format($rekap->premis_sum_potongan_bpjs_tk ?? 0, 2, ',', '.') }}</p>
+            <p class="mt-2 font-bold text-blue-900">Total bersih: Rp {{ number_format(($rekap->premis_sum_jumlah ?? 0) - ($rekap->premis_sum_potongan_bpjs_tk ?? 0), 2, ',', '.') }}</p>
         </div>
     </div>
 
@@ -45,7 +47,7 @@
                 <caption class="sr-only">Detail premi Anak Buah Kapal dalam rekap</caption>
                 <thead class="bg-slate-50">
                     <tr>
-                        @foreach(['No.', 'Penerima / NIK', 'Kapal / No. KBJ', 'Tanggal / Masa', 'Jumlah premi', 'Keterangan', 'Aksi'] as $column)
+                        @foreach(['No.', 'Penerima / NIK', 'Kapal / No. KBJ', 'Tanggal / Masa', 'Jumlah premi', 'BPJS TK', 'Premi bersih', 'Keterangan', 'Aksi'] as $column)
                             <th scope="col" class="whitespace-nowrap px-5 py-3 text-xs font-semibold text-slate-600 {{ $column === 'Jumlah premi' ? 'text-right' : 'text-left' }}">{{ $column }}</th>
                         @endforeach
                     </tr>
@@ -68,6 +70,12 @@
                             <p class="mt-1 text-xs text-slate-500">Masa {{ $premi->tanggal->format('n') }} / {{ $premi->tanggal->format('Y') }}</p>
                         </td>
                         <td class="whitespace-nowrap px-5 py-5 text-right font-bold tabular-nums text-slate-900">Rp {{ number_format($premi->jumlah, 2, ',', '.') }}</td>
+                        <td class="min-w-48 px-5 py-5 text-sm text-slate-600">
+                            <p class="text-xs font-semibold">{{ $premi->bpjs_tk_aktif ? 'Aktif' : 'Nonaktif' }}</p>
+                            <p class="mt-1 whitespace-nowrap">Rp {{ number_format($premi->potongan_bpjs_tk, 2, ',', '.') }}</p>
+                            @if($premi->bpjs_tk_snapshot)<p class="mt-1 text-xs text-slate-500">{{ $premi->bpjs_tk_snapshot['nomor_pranota'] ?? '' }}</p>@endif
+                        </td>
+                        <td class="whitespace-nowrap px-5 py-5 text-right font-bold tabular-nums text-blue-800">Rp {{ number_format($premi->jumlah_bersih, 2, ',', '.') }}</td>
                         <td class="min-w-48 max-w-xs whitespace-pre-line break-words px-5 py-5 leading-relaxed text-slate-500">{{ $premi->keterangan ?: '-' }}</td>
                         <td class="whitespace-nowrap px-5 py-5">
                             @can('rekap-premi-abk-edit-detail')
@@ -79,7 +87,7 @@
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="px-5 py-16 text-center">
+                        <td colspan="9" class="px-5 py-16 text-center">
                             <span class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-500"><i class="fas fa-ship text-xl" aria-hidden="true"></i></span>
                             <p class="font-semibold text-slate-900">Belum ada catatan premi</p>
                             <p class="mt-2 text-sm text-slate-500">Data premi yang disimpan akan muncul di sini.</p>

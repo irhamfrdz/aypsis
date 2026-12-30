@@ -35,7 +35,7 @@
             <table class="min-w-full divide-y divide-slate-200 text-sm">
                 <caption class="sr-only">Daftar rekap premi ABK beserta jumlah detail dan total premi</caption>
                 <thead class="bg-slate-50"><tr>
-                    @foreach(['No.', 'Rekap', 'Tanggal rekap', 'Jumlah detail', 'Total premi', 'Aksi'] as $column)
+                    @foreach(['No.', 'Rekap', 'Tanggal rekap', 'Jumlah detail', 'Premi bruto', 'Potongan BPJS TK', 'Premi bersih', 'Aksi'] as $column)
                         <th scope="col" class="whitespace-nowrap px-5 py-3 text-left text-xs font-semibold text-slate-600">{{ $column }}</th>
                     @endforeach
                 </tr></thead>
@@ -47,6 +47,8 @@
                             <td class="whitespace-nowrap px-5 py-5 text-slate-700">{{ $rekap->tanggal->translatedFormat('d M Y') }}</td>
                             <td class="px-5 py-5"><span class="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">{{ $rekap->premis_count }} detail premi</span></td>
                             <td class="whitespace-nowrap px-5 py-5 font-bold tabular-nums text-slate-900">Rp {{ number_format($rekap->premis_sum_jumlah ?? 0, 2, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-5 py-5 tabular-nums text-slate-600">Rp {{ number_format($rekap->premis_sum_potongan_bpjs_tk ?? 0, 2, ',', '.') }}</td>
+                            <td class="whitespace-nowrap px-5 py-5 font-bold tabular-nums text-blue-800">Rp {{ number_format(($rekap->premis_sum_jumlah ?? 0) - ($rekap->premis_sum_potongan_bpjs_tk ?? 0), 2, ',', '.') }}</td>
                             <td class="whitespace-nowrap px-5 py-5">
                                 <div class="flex items-center gap-2">
                                     <a href="{{ route('rekap-premi-abk.show', $rekap) }}" aria-label="Lihat detail rekap {{ $rekap->id }}" class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"><i class="fas fa-eye" aria-hidden="true"></i>Lihat Detail</a>
@@ -55,7 +57,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="6" class="px-5 py-16 text-center"><p class="font-semibold text-slate-900">Belum ada rekap premi</p><p class="mt-2 text-sm text-slate-500">Buat rekap dan tambahkan satu atau beberapa detail premi ABK.</p></td></tr>
+                        <tr><td colspan="8" class="px-5 py-16 text-center"><p class="font-semibold text-slate-900">Belum ada rekap premi</p><p class="mt-2 text-sm text-slate-500">Buat rekap dan tambahkan satu atau beberapa detail premi ABK.</p></td></tr>
                     @endforelse
                 </tbody>
             </table>

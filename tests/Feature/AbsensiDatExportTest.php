@@ -91,4 +91,50 @@ class AbsensiDatExportTest extends TestCase
         }
     }
 
+    public function test_exported_checkins_and_checkouts_keep_their_types_when_imported(): void
+    {
+        DB::table('karyawans')->where('id', 1)->update(['nik' => '0123']);
+        DB::table('absensis')->where('nik', '00123')->update(['nik' => '0123']);
+        $content = $this->download(['search' => 'Budi'])->getContent();
+        DB::table('absensis')->delete();
+        $this->importDatContent($content);
+
+        $this->assertDatabaseHas('absensis', ['nik' => '0123', 'waktu' => '2026-12-18 08:00:00', 'tipe' => 'Masuk', 'verify_mode' => 'Face']);
+        $this->assertDatabaseHas('absensis', ['nik' => '0123', 'waktu' => '2026-12-18 17:00:00', 'tipe' => 'Pulang', 'verify_mode' => 'Face']);
+        $this->assertDatabaseCount('absensis', 2);
+    }
+
+    public function test_legacy_four_column_import_still_reads_state_and_verification(): void
+    {
+        DB::table('absensis')->delete();
+        $this->importDatContent("123\t2026-12-18 08:00:00\t0\t1\n123\t2026-12-18 17:00:00\t1\t1\n");
+
+        $this->assertDatabaseHas('absensis', ['waktu' => '2026-12-18 08:00:00', 'tipe' => 'Masuk', 'verify_mode' => 'Fingerprint']);
+        $this->assertDatabaseHas('absensis', ['waktu' => '2026-12-18 17:00:00', 'tipe' => 'Pulang', 'verify_mode' => 'Fingerprint']);
+    }
+
+    private function importDatContent(string $content): void
+    {
+        Schema::table('absensis', function (Blueprint $table) {
+            $table->text('keterangan')->nullable();
+            $table->string('verify_mode')->nullable();
+            $table->timestamps();
+        });
+        Schema::create('absensi_deletion_marks', function (Blueprint $table) {
+            $table->string('nik');
+            $table->dateTime('waktu');
+        });
+        $path = tempnam(sys_get_temp_dir(), 'aypsis-dat-roundtrip-');
+        try {
+            file_put_contents($path, $content);
+            $controller = app(\App\Http\Controllers\AbsensiImportController::class);
+            $method = new \ReflectionMethod($controller, 'parseDatFile');
+            // Exercise the file parser independently of notifications and session scheduling.
+            $count = \App\Models\Absensi::withoutEvents(fn () => $method->invoke($controller, $path));
+            $this->assertSame(2, $count);
+        } finally {
+            unlink($path);
+        }
+    }
+
 }

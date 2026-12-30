@@ -43,6 +43,7 @@ class PremiAbkTest extends TestCase
         (require database_path('migrations/2026_12_28_000004_allow_manual_ship_name_on_premi_abks.php'))->up();
         (require database_path('migrations/2026_12_30_000001_create_rekap_premi_abks_table.php'))->up();
         (require database_path('migrations/2026_12_30_000002_add_rekap_premi_abk_update_permission.php'))->up();
+        (require database_path('migrations/2026_12_30_000003_add_bpjs_tk_to_premi_abks.php'))->up();
         DB::table('karyawans')->insert([
             ['id' => 1, 'nik' => 'A0133', 'nama_lengkap' => 'ABK Aktif', 'divisi' => 'ABK', 'tanggal_berhenti' => null],
             ['id' => 2, 'nik' => 'A0134', 'nama_lengkap' => 'Admin', 'divisi' => 'ADMIN', 'tanggal_berhenti' => null],
@@ -400,6 +401,95 @@ class PremiAbkTest extends TestCase
         \Maatwebsite\Excel\Facades\Excel::assertDownloaded('rekap-premi-abk-2026-12-30.xlsx');
         $middleware = app('router')->getRoutes()->getByName('rekap-premi-abk.export')->gatherMiddleware();
         $this->assertContains('can:rekap-premi-abk-view', $middleware);
+    }
+
+    private function seedBpjsTk(): int
+    {
+        Schema::create('pranota_bpjs_headers', function (Blueprint $table) {
+            $table->id();
+            $table->string('nomor_pranota');
+            $table->date('tanggal_pranota');
+            $table->softDeletes();
+        });
+        Schema::create('pranota_bpjs_details', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('pranota_bpjs_header_id');
+            $table->unsignedBigInteger('karyawan_id');
+            $table->string('tipe_karyawan');
+            $table->text('snapshot_bpjs')->nullable();
+            $table->text('rincian_bpjs')->nullable();
+        });
+        DB::table('pranota_bpjs_headers')->insert([
+            ['id' => 1, 'nomor_pranota' => 'BPJS-DEC', 'tanggal_pranota' => '2026-12-01'],
+            ['id' => 2, 'nomor_pranota' => 'BPJS-FUTURE', 'tanggal_pranota' => '2027-01-01'],
+        ]);
+        foreach ([1, 2] as $id) {
+            DB::table('pranota_bpjs_details')->insert([
+                'id' => $id, 'pranota_bpjs_header_id' => $id, 'karyawan_id' => 1,
+                'tipe_karyawan' => \App\Models\Karyawan::class,
+                'snapshot_bpjs' => json_encode(['karyawan' => ['group_bp_jamsostek' => 'PPU', 'tipe_bp_jamsostek' => 'KARY']]),
+                'rincian_bpjs' => json_encode(['jht_hutang' => $id === 1 ? 40000 : 90000, 'jp_hutang' => 10000]),
+            ]);
+        }
+        return 1;
+    }
+
+    public function test_bpjs_tk_can_be_enabled_disabled_and_preserves_saved_deductions(): void
+    {
+        $detailId = $this->seedBpjsTk();
+        $controller = app(RekapPremiAbkController::class);
+        $payload = array_replace($this->payload(), ['bpjs_tk_aktif' => '1', 'potongan_bpjs_tk' => '1']);
+        $controller->store(Request::create('/', 'POST', ['premis' => [$payload, $this->payload()]]));
+        $premi = PremiAbk::firstOrFail();
+        $this->assertTrue($premi->bpjs_tk_aktif);
+        $this->assertSame('50000.00', $premi->potongan_bpjs_tk);
+        $this->assertEquals(75000.50, $premi->jumlah_bersih);
+        $this->assertSame('BPJS-DEC', $premi->bpjs_tk_snapshot['nomor_pranota']);
+        $this->assertFalse(PremiAbk::orderByDesc('id')->first()->bpjs_tk_aktif);
+        $this->assertEquals(50000, $controller->show($premi->rekap)->getData()['rekap']->premis_sum_potongan_bpjs_tk);
+
+        DB::table('pranota_bpjs_details')->where('id', $detailId)->update(['rincian_bpjs' => json_encode(['jht_hutang' => 70000])]);
+        $controller->update(Request::create('/', 'PUT', ['premis' => [$payload]]), $premi->rekap, $premi);
+        $this->assertSame('50000.00', $premi->fresh()->potongan_bpjs_tk);
+        $controller->update(Request::create('/', 'PUT', ['premis' => [array_replace($payload, ['bpjs_tk_aktif' => '0'])]]), $premi->rekap, $premi);
+        $this->assertSame('0.00', $premi->fresh()->potongan_bpjs_tk);
+        $this->assertNull($premi->fresh()->bpjs_tk_snapshot);
+        $controller->update(Request::create('/', 'PUT', ['premis' => [$payload]]), $premi->rekap, $premi);
+        $this->assertSame('70000.00', $premi->fresh()->potongan_bpjs_tk);
+    }
+
+    public function test_missing_bpjs_source_rolls_back_all_premi_and_rekap(): void
+    {
+        $this->seedBpjsTk();
+        DB::table('pranota_bpjs_headers')->update(['deleted_at' => now()]);
+        try {
+            app(RekapPremiAbkController::class)->store(Request::create('/', 'POST', ['premis' => [
+                $this->payload(), array_replace($this->payload(), ['bpjs_tk_aktif' => '1']),
+            ]]));
+            $this->fail('Missing BPJS must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('premis.1.bpjs_tk_aktif', $exception->errors());
+        }
+        $this->assertSame(0, PremiAbk::count());
+        $this->assertSame(0, RekapPremiAbk::count());
+    }
+
+    public function test_bpjs_preview_and_excessive_deductions(): void
+    {
+        $this->seedBpjsTk();
+        $controller = app(RekapPremiAbkController::class);
+        $preview = $controller->bpjsPreview(Request::create('/', 'GET', ['karyawan_id' => 1, 'tanggal' => '2026-12-24']))->getData(true);
+        $this->assertSame('50000.00', $preview['potongan_bpjs_tk']);
+        try {
+            $controller->store(Request::create('/', 'POST', array_replace($this->payload(), ['jumlah' => '10000', 'bpjs_tk_aktif' => true])));
+            $this->fail('Deduction above gross should be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertNotEmpty($exception->errors());
+        }
+        $this->assertSame(0, PremiAbk::count());
+        $columns = (new \App\Exports\RekapPremiAbkExport(new RekapPremiAbk))->headings();
+        $this->assertContains('Potongan BPJS TK (Rp)', $columns);
+        $this->assertContains('Premi Bersih (Rp)', $columns);
     }
 
     public function test_masa_is_month_number_without_year_or_leading_zero(): void

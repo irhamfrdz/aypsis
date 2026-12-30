@@ -30,7 +30,7 @@ class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, Shoul
 
     public function headings(): array
     {
-        return ['No.', 'Nomor Rekap', 'Tanggal Rekap', 'Nama ABK', 'NIK', 'Bagian', 'Kapal', 'Nomor KBJ', 'Tanggal Premi', 'Masa (Bulan)', 'Jumlah Premi (Rp)', 'Keterangan'];
+        return ['No.', 'Nomor Rekap', 'Tanggal Rekap', 'Nama ABK', 'NIK', 'Bagian', 'Kapal', 'Nomor KBJ', 'Tanggal Premi', 'Masa (Bulan)', 'Premi Bruto (Rp)', 'Keterangan', 'Status BPJS TK', 'Potongan BPJS TK (Rp)', 'Premi Bersih (Rp)'];
     }
 
     public function map($premi): array
@@ -40,6 +40,7 @@ class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, Shoul
             $premi->nama_abk, $premi->nik, $premi->bagian, $premi->nama_kapal,
             $premi->no_kbj, $premi->tanggal->format('d/m/Y'), (int) $premi->masa,
             (float) $premi->jumlah, $premi->keterangan ?? '',
+            $premi->bpjs_tk_aktif ? 'Aktif' : 'Nonaktif', (float) $premi->potongan_bpjs_tk, $premi->jumlah_bersih,
         ];
     }
 
@@ -57,13 +58,13 @@ class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, Shoul
 
     public function columnFormats(): array
     {
-        return ['K' => '#,##0.00'];
+        return ['K' => '#,##0.00', 'N' => '#,##0.00', 'O' => '#,##0.00'];
     }
 
     public function styles(Worksheet $sheet): array
     {
         $sheet->freezePane('A2');
-        $sheet->setAutoFilter('A1:L'.$sheet->getHighestRow());
+        $sheet->setAutoFilter('A1:O'.$sheet->getHighestRow());
 
         return [1 => ['font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']], 'fill' => ['fillType' => 'solid', 'startColor' => ['rgb' => '2563EB']]]];
     }
@@ -76,7 +77,10 @@ class RekapPremiAbkExport extends DefaultValueBinder implements FromQuery, Shoul
             $totalRow = $lastDetail + 1;
             $sheet->setCellValue('J'.$totalRow, 'Total Premi');
             $sheet->getCell('K'.$totalRow)->setValueExplicit($lastDetail > 1 ? '=SUM(K2:K'.$lastDetail.')' : '=0', DataType::TYPE_FORMULA);
-            $sheet->getStyle('J'.$totalRow.':K'.$totalRow)->getFont()->setBold(true);
+            foreach (['N', 'O'] as $column) {
+                $sheet->getCell($column.$totalRow)->setValueExplicit($lastDetail > 1 ? '=SUM('.$column.'2:'.$column.$lastDetail.')' : '=0', DataType::TYPE_FORMULA);
+            }
+            $sheet->getStyle('J'.$totalRow.':O'.$totalRow)->getFont()->setBold(true);
         }];
     }
 }
