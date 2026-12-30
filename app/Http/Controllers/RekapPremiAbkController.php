@@ -37,7 +37,7 @@ class RekapPremiAbkController extends Controller
                 ->where(fn ($query) => $query->where('divisi', 'ABK')->orWhere('pekerjaan', 'ABK')))],
             $prefix.'jumlah' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999999.99'],
             $prefix.'tanggal' => ['required', 'date_format:Y-m-d'],
-            $prefix.'no_kbj' => ['required', 'string', 'max:100', 'regex:/\S/u'],
+            $prefix.'no_kbj' => ['nullable', 'string', 'max:100'],
             $prefix.'nama_kapal' => ['required', 'string', 'max:255', 'regex:/\S/u'],
             $prefix.'keterangan' => ['nullable', 'string', 'max:2000'],
         ];
@@ -59,7 +59,7 @@ class RekapPremiAbkController extends Controller
                     'bagian' => $abk->pekerjaan ?? '',
                     'jumlah' => $row['jumlah'],
                     'tanggal' => $row['tanggal'],
-                    'no_kbj' => trim($row['no_kbj']),
+                    'no_kbj' => trim($row['no_kbj'] ?? ''),
                     'nama_kapal' => trim($row['nama_kapal']),
                     'keterangan' => $row['keterangan'] ?? null,
                     'masa' => Carbon::parse($row['tanggal'])->format('n'),

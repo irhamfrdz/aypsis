@@ -100,7 +100,7 @@ export function parseClipboard(text, abks) {
         const tanggal = parseDate(get('tanggal'));
         if (!jumlah) errors.push('Jumlah harus lebih dari 0, maksimal 13 digit dan 2 desimal.');
         if (!tanggal) errors.push('Tanggal tidak valid. Gunakan DD/MM/YYYY, YYYY-MM-DD, atau 30 Dec 26.');
-        if (!get('no_kbj') || get('no_kbj').length > 100) errors.push('Nomor KBJ wajib diisi, maksimal 100 karakter.');
+        if (get('no_kbj').length > 100) errors.push('Nomor KBJ maksimal 100 karakter.');
         if (!get('nama_kapal') || get('nama_kapal').length > 255) errors.push('Nama kapal wajib diisi, maksimal 255 karakter.');
         if (get('keterangan').length > 2000) errors.push('Keterangan maksimal 2000 karakter.');
         return {

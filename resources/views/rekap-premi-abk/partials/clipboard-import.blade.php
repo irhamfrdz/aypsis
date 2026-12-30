@@ -10,7 +10,7 @@
         Urutan kolom: <strong>NIK/Nama ABK &rarr; Jumlah &rarr; Tanggal &rarr; No. KBJ &rarr; Kapal &rarr; Keterangan</strong>.<br>
         Format Excel dengan <strong>Jabatan setelah Nama ABK</strong> juga diterima. Pada format ini, penanda angka di akhir baris boleh disertakan dan tidak disimpan.<br>
         Contoh jumlah: <strong>125000</strong> atau <strong>Rp 125.000,50</strong>. Tanggal: <strong>28/12/2026</strong>, <strong>2026-12-28</strong>, atau <strong>30 Dec 26</strong> (tahun 2026).
-        Keterangan boleh kosong. Gunakan NIK jika terdapat nama ABK yang sama. Maksimal 50 premi termasuk isian yang sudah ada.
+        Nomor KBJ dan Keterangan boleh kosong. Tetap sertakan kolom No. KBJ saat menyalin dari Excel. Gunakan NIK jika terdapat nama ABK yang sama. Maksimal 50 premi termasuk isian yang sudah ada.
     </p>
     <div id="copy-format-fallback" class="mt-3 hidden">
         <label for="premi-format-text" class="mb-1 block text-xs text-slate-600">Salin judul kolom ini dengan Ctrl+C, lalu tempel ke Excel.</label>

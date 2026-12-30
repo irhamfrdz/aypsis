@@ -47,8 +47,8 @@
                 @error("premis.$index.tanggal")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             </div>
             <div>
-                <label for="premi-{{ $index }}-no_kbj" class="mb-1 block text-sm font-medium text-slate-700">Nomor KBJ *</label>
-                <input id="premi-{{ $index }}-no_kbj" data-field="no_kbj" name="premis[{{ $index }}][no_kbj]" value="{{ $premi['no_kbj'] ?? '' }}" placeholder="Contoh: KBJ-001" required maxlength="100" class="w-full rounded-lg border-slate-300 text-sm">
+                <label for="premi-{{ $index }}-no_kbj" class="mb-1 block text-sm font-medium text-slate-700">Nomor KBJ (opsional)</label>
+                <input id="premi-{{ $index }}-no_kbj" data-field="no_kbj" name="premis[{{ $index }}][no_kbj]" value="{{ $premi['no_kbj'] ?? '' }}" placeholder="Contoh: KBJ-001" maxlength="100" class="w-full rounded-lg border-slate-300 text-sm">
                 @error("premis.$index.no_kbj")<p role="alert" class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
             </div>
             <div>

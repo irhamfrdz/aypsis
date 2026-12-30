@@ -88,7 +88,13 @@ test('rejects missing columns, malformed data and oversized paste', () => {
 
 test('reports per-row validation errors without discarding pasted values', () => {
     const rows = parseClipboard('A0133\t-1\t31/02/2026\t\t\t' + 'x'.repeat(2001), abks);
-    assert.equal(rows[0].errors.length, 5);
+    assert.equal(rows[0].errors.length, 4);
     assert.equal(rows[0].values.jumlah, '-1');
     assert.equal(rows[0].values.tanggal, '31/02/2026');
+});
+
+test('accepts an empty optional KBJ number', () => {
+    const rows = parseClipboard('A0133\t100000\t28/12/2026\t\tKM Jaya', abks);
+    assert.deepEqual(rows[0].errors, []);
+    assert.equal(rows[0].values.no_kbj, '');
 });

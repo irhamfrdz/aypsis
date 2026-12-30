@@ -106,9 +106,23 @@ class PremiAbkTest extends TestCase
         $this->assertSame('Kapal Manual Baru', $premi->nama_kapal);
     }
 
+    public function test_nomor_kbj_is_optional_for_single_and_batch_entries(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        foreach (['', null, '   '] as $value) {
+            $controller->store(Request::create('/', 'POST', array_replace($this->payload(), ['no_kbj' => $value])));
+        }
+        $payload = $this->payload();
+        unset($payload['no_kbj']);
+        $controller->store(Request::create('/', 'POST', $payload));
+        $controller->store(Request::create('/', 'POST', ['premis' => [$payload, array_replace($payload, ['no_kbj' => null])]]));
+
+        $this->assertSame(array_fill(0, 6, ''), PremiAbk::orderBy('id')->pluck('no_kbj')->all());
+    }
+
     public function test_invalid_inputs_do_not_create_premi(): void
     {
-        foreach ([['karyawan_id' => 2], ['karyawan_id' => 3], ['nama_kapal' => ''], ['nama_kapal' => '   '], ['nama_kapal' => str_repeat('A', 256)], ['jumlah' => '-1'], ['jumlah' => '0'], ['jumlah' => '12.345'], ['tanggal' => 'invalid'], ['no_kbj' => '']] as $invalid) {
+        foreach ([['karyawan_id' => 2], ['karyawan_id' => 3], ['nama_kapal' => ''], ['nama_kapal' => '   '], ['nama_kapal' => str_repeat('A', 256)], ['jumlah' => '-1'], ['jumlah' => '0'], ['jumlah' => '12.345'], ['tanggal' => 'invalid'], ['no_kbj' => str_repeat('A', 101)]] as $invalid) {
             try {
                 app(RekapPremiAbkController::class)->store(Request::create('/', 'POST', array_replace($this->payload(), $invalid)));
                 $this->fail('Invalid input should be rejected.');
