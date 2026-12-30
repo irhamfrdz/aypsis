@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\ObPalkaPipaController;
 use App\Models\ObPalkaPipa;
+use App\Models\PranotaObPalkaPipa;
 use App\Models\User;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
@@ -54,6 +55,7 @@ class ObPalkaPipaTest extends TestCase
         (require database_path('migrations/2026_12_30_130000_remove_ship_and_voyage_from_ob_palka_pipas_table.php'))->up();
         (require database_path('migrations/2026_12_30_140000_add_supir_id_to_ob_palka_pipas_table.php'))->up();
         (require database_path('migrations/2026_12_30_150000_add_no_kartu_ob_to_ob_palka_pipas_table.php'))->up();
+        (require database_path('migrations/2026_12_30_160000_create_pranota_ob_palka_pipas_table.php'))->up();
     }
 
     private function payload(array $overrides = []): array
@@ -107,6 +109,114 @@ class ObPalkaPipaTest extends TestCase
             }
         }
         $this->assertSame(0, ObPalkaPipa::count());
+    }
+
+    public function test_selected_transactions_create_one_pranota_with_server_total_and_unique_number(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $controller->store(Request::create('/', 'POST', $this->payload(['jumlah' => 3, 'tarif' => '15000.50'])));
+        $ids = ObPalkaPipa::pluck('id')->all();
+        $request = Request::create('/', 'POST', ['ob_ids' => $ids, 'tanggal_pranota' => '2026-12-30', 'total' => 1, 'nomor_pranota' => 'PALSU']);
+        $response = $controller->storePranota($request);
+        $pranota = PranotaObPalkaPipa::sole();
+        $this->assertSame('95001.50', $pranota->total);
+        $this->assertSame('2026-12-30', $pranota->tanggal->format('Y-m-d'));
+        $this->assertSame('POPP-202612-000001', $pranota->nomor_pranota);
+        $this->assertSame('belum_dibayar', $pranota->status);
+        $this->assertCount(2, $pranota->transactions);
+        $this->assertStringContainsString($pranota->nomor_pranota, $response->getSession()->get('success'));
+        $this->assertSame($pranota->id, ObPalkaPipa::first()->pranota->id);
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $new = ObPalkaPipa::latest('id')->first();
+        try {
+            $controller->storePranota(Request::create('/', 'POST', ['ob_ids' => [$ids[0], $new->id], 'tanggal_pranota' => '2026-12-30']));
+            $this->fail('Already grouped transactions must be rejected atomically.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('ob_ids', $exception->errors());
+        }
+        $this->assertSame(1, PranotaObPalkaPipa::count());
+        $this->assertNull($new->fresh()->pranota_ob_palka_pipa_id);
+        $controller->storePranota(Request::create('/', 'POST', ['ob_ids' => [$new->id], 'tanggal_pranota' => '2027-01-01']));
+        $this->assertSame('POPP-202701-000002', $new->fresh()->pranota->nomor_pranota);
+    }
+
+    public function test_pranota_rejects_invalid_selection_dates_deleted_rows_and_zero_total(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $record = ObPalkaPipa::sole();
+        foreach ([
+            ['ob_ids' => [], 'tanggal_pranota' => '2026-12-30'],
+            ['ob_ids' => [$record->id, $record->id], 'tanggal_pranota' => '2026-12-30'],
+            ['ob_ids' => [9999], 'tanggal_pranota' => '2026-12-30'],
+            ['ob_ids' => [$record->id], 'tanggal_pranota' => 'invalid'],
+        ] as $input) {
+            try {
+                $controller->storePranota(Request::create('/', 'POST', $input));
+                $this->fail('Invalid selections or dates must be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertNotEmpty($exception->errors());
+            }
+        }
+        $record->update(['total' => 0]);
+        foreach ([false, true] as $deleted) {
+            if ($deleted) {
+                $record->delete();
+            }
+            try {
+                $controller->storePranota(Request::create('/', 'POST', ['ob_ids' => [$record->id], 'tanggal_pranota' => '2026-12-30']));
+                $this->fail('Deleted or zero cost transactions must be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('ob_ids', $exception->errors());
+            }
+        }
+        $this->assertSame(0, PranotaObPalkaPipa::count());
+    }
+
+    public function test_transactions_in_pranota_cannot_be_edited_or_deleted(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $record = ObPalkaPipa::sole();
+        $controller->storePranota(Request::create('/', 'POST', ['ob_ids' => [$record->id], 'tanggal_pranota' => '2026-12-30']));
+        foreach (['edit', 'update', 'destroy'] as $action) {
+            try {
+                if ($action === 'update') {
+                    $controller->update(Request::create('/', 'PUT', $this->payload(['jumlah' => 9])), $record->fresh());
+                } else {
+                    $controller->$action($record->fresh());
+                }
+                $this->fail('Transactions in a pranota must remain immutable.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('pranota', $exception->errors());
+            }
+        }
+        $this->assertFalse($record->fresh()->trashed());
+        $this->assertSame('50000.00', $record->fresh()->total);
+    }
+
+    public function test_pranota_modal_renders_details_and_disables_already_grouped_rows(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $controller->store(Request::create('/', 'POST', $this->payload(['no_kartu_ob' => 'OB-001'])));
+        $controller->store(Request::create('/', 'POST', $this->payload(['no_kartu_ob' => 'OB-002'])));
+        $first = ObPalkaPipa::first();
+        $controller->storePranota(Request::create('/', 'POST', ['ob_ids' => [$first->id], 'tanggal_pranota' => '2026-12-30']));
+        $user = new User;
+        $user->forceFill(['id' => 123, 'username' => 'pranota_ui_test']);
+        $this->actingAs($user);
+        Gate::define('ob-palka-pipa-update', fn () => true);
+        $source = str_replace("@extends('layouts.app')", '', file_get_contents(resource_path('views/ob-palka-pipa/index.blade.php')))."\n@yield('content')";
+        $html = \Illuminate\Support\Facades\Blade::render($source, [
+            ...$controller->index(Request::create('/', 'GET'))->getData(),
+            'errors' => new \Illuminate\Support\ViewErrorBag,
+        ]);
+        $this->assertStringContainsString('id="ob-pranota-modal"', $html);
+        $this->assertStringContainsString('name="tanggal_pranota"', $html);
+        $this->assertStringContainsString('POPP-202612-000001', $html);
+        $this->assertMatchesRegularExpression('/value="'.$first->id.'" class="ob-row-checkbox[^>]+disabled/s', $html);
+        $this->assertStringContainsString('OB-002', $html);
     }
 
     public function test_ob_card_number_can_be_saved_edited_searched_and_cleared(): void
@@ -240,6 +350,7 @@ class ObPalkaPipaTest extends TestCase
         $this->getJson(route('ob-palka-pipa.create'))->assertForbidden();
         $this->postJson(route('ob-palka-pipa.store'), $this->payload())->assertForbidden();
         $record = ObPalkaPipa::create($this->payload());
+        $this->postJson(route('ob-palka-pipa.pranota.store'), ['ob_ids' => [$record->id], 'tanggal_pranota' => '2026-12-30'])->assertForbidden();
         $this->getJson(route('ob-palka-pipa.edit', $record))->assertForbidden();
         $this->putJson(route('ob-palka-pipa.update', $record), $this->payload())->assertForbidden();
         $this->deleteJson(route('ob-palka-pipa.destroy', $record))->assertForbidden();

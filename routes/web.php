@@ -8254,6 +8254,7 @@ Route::middleware([
     Route::get('/', [$controller, 'index'])->name('index')->middleware('can:ob-palka-pipa-view');
     Route::get('/create', [$controller, 'create'])->name('create')->middleware('can:ob-palka-pipa-create');
     Route::post('/', [$controller, 'store'])->name('store')->middleware('can:ob-palka-pipa-create');
+    Route::post('/pranota', [$controller, 'storePranota'])->name('pranota.store')->middleware('can:ob-palka-pipa-update');
     Route::get('/{obPalkaPipa}/edit', [$controller, 'edit'])->name('edit')->middleware('can:ob-palka-pipa-update');
     Route::put('/{obPalkaPipa}', [$controller, 'update'])->name('update')->middleware('can:ob-palka-pipa-update');
     Route::delete('/{obPalkaPipa}', [$controller, 'destroy'])->name('destroy')->middleware('can:ob-palka-pipa-delete');

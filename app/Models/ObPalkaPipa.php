@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ObPalkaPipa extends Model
@@ -24,4 +25,9 @@ class ObPalkaPipa extends Model
         'tarif' => 'decimal:2',
         'total' => 'decimal:2',
     ];
+
+    public function pranota(): BelongsTo
+    {
+        return $this->belongsTo(PranotaObPalkaPipa::class, 'pranota_ob_palka_pipa_id');
+    }
 }

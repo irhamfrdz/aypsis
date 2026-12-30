@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\MasterKapal;
 use App\Models\ObPalkaPipa;
+use App\Models\PranotaObPalkaPipa;
 use App\Services\PalkaPaymentInfo;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +23,7 @@ class ObPalkaPipaController extends Controller
             'tanggal_sampai' => ['nullable', 'date', ...($request->filled('tanggal_dari') ? ['after_or_equal:tanggal_dari'] : [])],
             'search' => ['nullable', 'string', 'max:255'],
         ]);
-        $query = ObPalkaPipa::query()
+        $query = ObPalkaPipa::with('pranota')
             ->when($filters['jenis'] ?? null, fn ($q, $jenis) => $q->where('jenis', $jenis))
             ->when($filters['tanggal_dari'] ?? null, fn ($q, $date) => $q->whereDate('tanggal', '>=', $date))
             ->when($filters['tanggal_sampai'] ?? null, fn ($q, $date) => $q->whereDate('tanggal', '<=', $date))
@@ -54,21 +56,78 @@ class ObPalkaPipaController extends Controller
 
     public function edit(ObPalkaPipa $obPalkaPipa)
     {
+        $this->ensureNotInPranota($obPalkaPipa);
+
         return view('ob-palka-pipa.form', ['record' => $obPalkaPipa, 'supirs' => $this->driverOptions(), 'kapals' => $this->shipOptions()]);
     }
 
     public function update(Request $request, ObPalkaPipa $obPalkaPipa)
     {
-        $obPalkaPipa->update($this->validated($request));
+        $data = $this->validated($request);
+        DB::transaction(function () use ($obPalkaPipa, $data) {
+            $record = ObPalkaPipa::whereKey($obPalkaPipa->id)->lockForUpdate()->firstOrFail();
+            $this->ensureNotInPranota($record);
+            $record->update($data);
+        });
 
         return redirect()->route('ob-palka-pipa.index')->with('success', 'OB Palka/Pipa berhasil diperbarui.');
     }
 
     public function destroy(ObPalkaPipa $obPalkaPipa)
     {
-        $obPalkaPipa->delete();
+        DB::transaction(function () use ($obPalkaPipa) {
+            $record = ObPalkaPipa::whereKey($obPalkaPipa->id)->lockForUpdate()->firstOrFail();
+            $this->ensureNotInPranota($record);
+            $record->delete();
+        });
 
         return redirect()->route('ob-palka-pipa.index')->with('success', 'OB Palka/Pipa berhasil dihapus.');
+    }
+
+    public function storePranota(Request $request)
+    {
+        $data = $request->validate([
+            'ob_ids' => ['required', 'array', 'min:1', 'max:200'],
+            'ob_ids.*' => ['required', 'integer', 'distinct'],
+            'tanggal_pranota' => ['required', 'date_format:Y-m-d'],
+        ]);
+        $pranota = DB::transaction(function () use ($data) {
+            $records = ObPalkaPipa::whereIn('id', $data['ob_ids'])->orderBy('id')->lockForUpdate()->get();
+            if ($records->count() !== count($data['ob_ids'])) {
+                throw ValidationException::withMessages(['ob_ids' => 'Sebagian transaksi tidak lagi tersedia. Muat ulang halaman.']);
+            }
+            $cents = 0;
+            foreach ($records as $record) {
+                if ($record->pranota_ob_palka_pipa_id || (float) $record->total <= 0) {
+                    throw ValidationException::withMessages(['ob_ids' => 'Transaksi #'.$record->id.' sudah masuk pranota atau total biayanya belum valid.']);
+                }
+                $cents += (int) str_replace('.', '', $record->total);
+            }
+            if ($cents > 999999999999999) {
+                throw ValidationException::withMessages(['ob_ids' => 'Total pranota melebihi batas nominal.']);
+            }
+            $pranota = PranotaObPalkaPipa::create([
+                'nomor_pranota' => (string) Str::uuid(),
+                'tanggal' => $data['tanggal_pranota'],
+                'total' => sprintf('%d.%02d', intdiv($cents, 100), $cents % 100),
+                'status' => 'belum_dibayar', 'created_by' => Auth::id(),
+            ]);
+            $pranota->update([
+                'nomor_pranota' => 'POPP-'.date('Ym', strtotime($data['tanggal_pranota'])).'-'.str_pad($pranota->id, 6, '0', STR_PAD_LEFT),
+            ]);
+            ObPalkaPipa::whereIn('id', $records->modelKeys())->update(['pranota_ob_palka_pipa_id' => $pranota->id]);
+
+            return $pranota;
+        });
+
+        return redirect()->route('ob-palka-pipa.index')->with('success', 'Transaksi berhasil dimasukkan ke pranota '.$pranota->nomor_pranota.'.');
+    }
+
+    private function ensureNotInPranota(ObPalkaPipa $record): void
+    {
+        if ($record->pranota_ob_palka_pipa_id) {
+            throw ValidationException::withMessages(['pranota' => 'Transaksi yang sudah masuk pranota tidak dapat diubah atau dihapus.']);
+        }
     }
 
     private function validated(Request $request): array

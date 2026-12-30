@@ -37,11 +37,22 @@
                 <a href="{{ route('ob-palka-pipa.index') }}" class="rounded-lg border bg-white px-4 py-2 text-sm">Reset</a>
             </div>
         </form>
+        @can('ob-palka-pipa-update')
+            <div id="ob-selection-bar" hidden>
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-purple-100 bg-purple-50 px-4 py-3">
+                    <p class="text-sm font-medium text-purple-800" role="status"><span id="ob-selected-count">0</span> transaksi dipilih · <span id="ob-selected-total" class="tabular-nums">Rp 0</span></p>
+                    <button id="ob-open-pranota" type="button" class="min-h-[44px] rounded-lg bg-purple-600 px-4 py-2 text-sm font-semibold text-white hover:bg-purple-700 focus-visible:ring-2 focus-visible:ring-purple-500 focus-visible:ring-offset-2">Masukkan Pranota</button>
+                </div>
+            </div>
+        @endcan
         <div class="overflow-x-auto">
             <table class="w-full text-sm">
                 <thead class="border-b bg-gray-50 text-left text-xs uppercase text-gray-600">
                     <tr>
-                        @foreach(['No.', 'Tanggal', 'Nomor Kartu OB', 'Jenis Barang', 'Supir / Nomor Polisi', 'Asal / Tujuan', 'Jumlah', 'Tarif', 'Total', 'Keterangan', 'Aksi'] as $label)
+                        @can('ob-palka-pipa-update')
+                            <th class="px-4 py-3"><input type="checkbox" id="ob-select-all" aria-label="Pilih semua transaksi yang tersedia di halaman ini" class="h-5 w-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500"></th>
+                        @endcan
+                        @foreach(['No.', 'Tanggal', 'Nomor Kartu OB', 'Jenis Barang', 'Supir / Nomor Polisi', 'Asal / Tujuan', 'Jumlah', 'Tarif', 'Total', 'Keterangan', 'Pranota', 'Aksi'] as $label)
                             <th class="whitespace-nowrap px-4 py-3">{{ $label }}</th>
                         @endforeach
                     </tr>
@@ -49,6 +60,11 @@
                 <tbody class="divide-y">
                     @forelse($records as $record)
                         <tr class="hover:bg-gray-50">
+                            @can('ob-palka-pipa-update')
+                                <td class="px-4 py-3">
+                                    <input type="checkbox" value="{{ $record->id }}" class="ob-row-checkbox h-5 w-5 rounded border-gray-300 text-purple-600 focus:ring-purple-500 disabled:opacity-40" aria-label="Pilih transaksi OB #{{ $record->id }}" @disabled($record->pranota_ob_palka_pipa_id || (float) $record->total <= 0)>
+                                </td>
+                            @endcan
                             <td class="px-4 py-3">{{ $records->firstItem() + $loop->index }}</td>
                             <td class="whitespace-nowrap px-4 py-3">{{ $record->tanggal->format('d/m/Y') }}</td>
                             <td class="whitespace-nowrap px-4 py-3">{{ $record->no_kartu_ob ?? '-' }}</td>
@@ -59,7 +75,18 @@
                             <td class="whitespace-nowrap px-4 py-3 text-right">Rp {{ number_format((float) $record->tarif, 2, ',', '.') }}</td>
                             <td class="whitespace-nowrap px-4 py-3 text-right font-semibold">Rp {{ number_format((float) $record->total, 2, ',', '.') }}</td>
                             <td class="px-4 py-3"><div class="min-w-40 whitespace-pre-wrap break-words">{{ $record->keterangan ?: '-' }}</div></td>
+                            <td class="whitespace-nowrap px-4 py-3">
+                                @if($record->pranota)
+                                    <span class="text-xs font-semibold text-purple-700">{{ $record->pranota->nomor_pranota }}</span>
+                                    <div class="mt-1 text-xs text-gray-500">{{ $record->pranota->tanggal->format('d/m/Y') }}</div>
+                                @else
+                                    <span class="text-xs text-gray-400">Belum masuk pranota</span>
+                                @endif
+                            </td>
                             <td class="px-4 py-3">
+                                @if($record->pranota_ob_palka_pipa_id)
+                                    <span class="text-xs text-gray-400">Terkunci</span>
+                                @else
                                 <div class="flex items-center gap-3">
                                     @can('ob-palka-pipa-update')<a href="{{ route('ob-palka-pipa.edit', $record) }}" class="text-purple-700 hover:underline">Edit</a>@endcan
                                     @can('ob-palka-pipa-delete')
@@ -69,10 +96,11 @@
                                         </form>
                                     @endcan
                                 </div>
+                                @endif
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="11" class="p-8 text-center text-gray-500">Tidak ada data OB Palka/Pipa.</td></tr>
+                        <tr><td colspan="{{ auth()->user()?->can('ob-palka-pipa-update') ? 13 : 12 }}" class="p-8 text-center text-gray-500">Tidak ada data OB Palka/Pipa.</td></tr>
                     @endforelse
                 </tbody>
             </table>
@@ -81,4 +109,7 @@
         <div class="border-t p-4">{{ $records->links() }}</div>
     </div>
 </div>
+@can('ob-palka-pipa-update')
+    @include('ob-palka-pipa._pranota-modal')
+@endcan
 @endsection
