@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', () => {
         select.value = previous;
         select.setCustomValidity(previous && !options.includes(previous) ? 'Pilih kontainer yang tersedia pada voyage ini.' : '');
         select.addEventListener('change', () => { select.setCustomValidity(''); update(); });
-        row.querySelector('input').value = saved.harga_satuan ?? '';
+        row.querySelector('input').value = saved.harga_satuan ?? (isDeliveryTerminal ? 20000 : '');
         row.querySelector('button').addEventListener('click', () => { destroySearch(row); row.remove(); update(); });
         rows.append(row);
         if (typeof jQuery !== 'undefined' && jQuery.fn.select2) {

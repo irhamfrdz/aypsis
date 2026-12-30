@@ -101,6 +101,45 @@ class InvoiceAtbTruckingTest extends TestCase
         ];
     }
 
+    public function test_delivery_terminal_saves_all_containers_at_twenty_thousand_and_can_be_edited_and_printed(): void
+    {
+        $containers = array_map(fn ($index) => 'TEST'.str_pad($index, 7, '0', STR_PAD_LEFT), range(1, 55));
+        DB::table('manifests')->insert(array_map(fn ($container) => [
+            'nama_kapal' => 'KM UJI', 'no_voyage' => 'V3', 'nomor_kontainer' => $container,
+        ], $containers));
+        $controller = app(InvoiceAtbController::class);
+        $payload = [
+            'jenis_biaya' => 'delivery_terminal', 'nama_kapal' => 'km uji', 'no_voyage' => 'v3',
+            'tanggal_transaksi' => '2026-12-30', 'penerima' => 'Terminal',
+            'items' => array_map(fn ($container) => ['nomor_kontainer' => $container, 'harga_satuan' => '20000'], $containers),
+        ];
+        $response = $controller->store(Request::create('/', 'POST', $payload));
+        $this->assertSame(route('invoice-atb.create'), $response->getTargetUrl());
+        $invoice = InvoiceAtb::with('items')->sole();
+        $this->assertSame('delivery_terminal', $invoice->jenis_biaya);
+        $this->assertSame('KM UJI', $invoice->nama_kapal);
+        $this->assertSame('V3', $invoice->no_voyage);
+        $this->assertSame('1100000.00', $invoice->total);
+        $this->assertCount(55, $invoice->items);
+        $this->assertSame($containers, $invoice->items->pluck('nomor_kontainer')->all());
+        foreach ($invoice->items as $item) {
+            $this->assertSame('20000.00', $item->harga_satuan);
+            $this->assertSame('20000.00', $item->subtotal);
+            $this->assertSame('1.00', $item->jumlah);
+        }
+        $edit = $controller->edit($invoice);
+        $this->assertSame('invoice-atb.form', $edit->name());
+        $this->assertStringContainsString('Rincian Biaya Delivery Terminal per Kontainer', view('invoice-atb._buruh-items', $edit->getData())->render());
+        $printed = $controller->print($invoice)->render();
+        $this->assertStringContainsString('Biaya Delivery Terminal', $printed);
+        $this->assertStringContainsString($containers[54], $printed);
+        $payload['items'][0]['harga_satuan'] = '30000';
+        $controller->update(Request::create('/', 'PUT', $payload), $invoice);
+        $this->assertSame('1110000.00', $invoice->fresh()->total);
+        $this->assertCount(55, $invoice->fresh()->items);
+        $this->assertSame('30000.00', $invoice->fresh()->items->first()->harga_satuan);
+    }
+
     public function test_forklift_saves_ship_manifest_description_and_cost_and_can_be_edited_and_printed(): void
     {
         $controller = app(InvoiceAtbController::class);
