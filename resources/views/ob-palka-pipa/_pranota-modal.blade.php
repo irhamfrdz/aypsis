@@ -53,7 +53,7 @@
     const form = document.getElementById('ob-pranota-form');
     const all = document.getElementById('ob-select-all');
     const boxes = [...document.querySelectorAll('.ob-row-checkbox:not(:disabled)')];
-    const currency = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'});
+    const currency = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR', minimumFractionDigits: 2, maximumFractionDigits: 2});
     const number = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2});
     const selected = () => {
         const ids = new Set(boxes.filter(box => box.checked).map(box => box.value));
