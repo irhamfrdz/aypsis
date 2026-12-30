@@ -186,4 +186,15 @@ class ApprovalLemburHrdTest extends MasterPerencanaanLemburTest
         $matrix = $method->invoke($controller, DB::table('permissions')->whereIn('id', $ids)->pluck('name')->all());
         $this->assertSame(['view' => true, 'approve' => true], $matrix['approval-lembur-hrd']);
     }
+
+    public function test_hrd_permission_checkboxes_preserve_saved_access(): void
+    {
+        foreach ([[], ['approval-lembur-hrd' => ['view' => true, 'approve' => true]]] as $matrix) {
+            $html = view('master-user.partials.approval-lembur-hrd-permissions', ['userMatrixPermissions' => $matrix])->render();
+            $this->assertStringContainsString('data-parent="approval"', $html);
+            $this->assertStringContainsString('permissions[approval-lembur-hrd][view]', $html);
+            $this->assertStringContainsString('permissions[approval-lembur-hrd][approve]', $html);
+            $this->assertSame($matrix === [] ? 0 : 2, substr_count($html, 'checked'));
+        }
+    }
 }

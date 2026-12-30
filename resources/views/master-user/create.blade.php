@@ -530,6 +530,15 @@
                             </tr>
 
                             {{-- Persetujuan Absensi Lupa --}}
+                            <tr class="module-row" data-module="approval">
+                                <td class="module-header">
+                                    <div class="flex items-center">
+                                        <span class="expand-icon text-lg mr-2">▶</span>
+                                        <div><div class="font-semibold">Approval</div><div class="text-xs text-gray-500">Persetujuan absensi dan lembur HRD</div></div>
+                                    </div>
+                                </td>
+                                <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
+                            </tr>
                             <tr class="submodule-row" data-parent="approval">
                                 <td class="submodule">
                                     <div class="flex items-center">
@@ -558,6 +567,7 @@
                                 <td class="empty-cell"></td>
                                 <td class="empty-cell"></td>
                             </tr>
+                            @include('master-user.partials.approval-lembur-hrd-permissions')
 
                             {{-- Data Karyawan (Cuti & Uang Makan) --}}
                             <tr class="module-row" data-module="data-karyawan">
@@ -1021,13 +1031,6 @@
                             </tr>
 
                              {{-- Master Gudang Ban --}}
-                            <tr class="submodule-row" data-parent="master">
-                                <td class="submodule">Approval Lembur HRD</td>
-                                <td><input type="checkbox" name="permissions[approval-lembur-hrd][view]" value="1" class="permission-checkbox"></td>
-                                <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
-                                <td><input type="checkbox" name="permissions[approval-lembur-hrd][approve]" value="1" class="permission-checkbox"></td>
-                                <td class="empty-cell"></td><td class="empty-cell"></td>
-                            </tr>
                             <tr class="submodule-row" data-parent="master">
                                 <td class="submodule">
                                     <div class="flex items-center">

@@ -1227,13 +1227,6 @@
 
                             {{-- Master Pengirim/Penerima --}}
                             <tr class="submodule-row" data-parent="master">
-                                <td class="submodule">Approval Lembur HRD</td>
-                                <td><input type="checkbox" name="permissions[approval-lembur-hrd][view]" value="1" class="permission-checkbox" @checked($userMatrixPermissions['approval-lembur-hrd']['view'] ?? false)></td>
-                                <td class="empty-cell"></td><td class="empty-cell"></td><td class="empty-cell"></td>
-                                <td><input type="checkbox" name="permissions[approval-lembur-hrd][approve]" value="1" class="permission-checkbox" @checked($userMatrixPermissions['approval-lembur-hrd']['approve'] ?? false)></td>
-                                <td class="empty-cell"></td><td class="empty-cell"></td>
-                            </tr>
-                            <tr class="submodule-row" data-parent="master">
                                 <td class="submodule">
                                     <div class="flex items-center">
                                         <span class="text-sm mr-2">└─</span>
@@ -5053,6 +5046,7 @@
                                 <td class="empty-cell"></td>
                                 <td class="empty-cell"></td>
                             </tr>
+                            @include('master-user.partials.approval-lembur-hrd-permissions')
 
 
                             {{-- Aktivitas Lain-lain --}}
