@@ -1,6 +1,17 @@
 @extends('layouts.app')
 @section('title', 'Approval Lembur HRD')
 @section('page_title', 'Approval Lembur HRD')
+@push('styles')
+<style>
+    .hrd-decision-actions { display: flex; gap: 8px; }
+    .hrd-decision-actions button { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; gap: 6px; min-height: 38px; padding: 8px 12px; border: 1px solid transparent; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color .15s, border-color .15s; }
+    .hrd-decision-actions .hrd-approve { background-color: #15803d; border-color: #15803d; color: #fff; }
+    .hrd-decision-actions .hrd-approve:hover { background-color: #166534; border-color: #166534; }
+    .hrd-decision-actions .hrd-reject { background-color: #fff; border-color: #fecdd3; color: #be123c; }
+    .hrd-decision-actions .hrd-reject:hover { background-color: #fff1f2; border-color: #fda4af; }
+    .hrd-decision-actions button:focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+</style>
+@endpush
 @section('content')
 @php
     $statusStyles = ['pending' => 'bg-amber-50 text-amber-800 ring-amber-200', 'approved' => 'bg-emerald-50 text-emerald-800 ring-emerald-200', 'rejected' => 'bg-rose-50 text-rose-800 ring-rose-200', 'matched' => 'bg-blue-50 text-blue-800 ring-blue-200'];
@@ -81,7 +92,10 @@
                                         <input type="hidden" name="revision" value="{{ $review->revision }}">
                                         <label for="note-{{ $review->id }}" class="block text-xs font-semibold text-slate-600">Catatan / alasan HRD (wajib)</label>
                                         <textarea id="note-{{ $review->id }}" name="catatan_hrd" required maxlength="2000" rows="3" placeholder="Tuliskan alasan keputusan..." class="block w-full rounded-lg border-slate-300 text-xs leading-relaxed focus:border-blue-500 focus:ring-blue-500"></textarea>
-                                        <div class="flex gap-2"><button name="status" value="approved" class="flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600"><i class="fas fa-check mr-1" aria-hidden="true"></i>Setujui</button><button name="status" value="rejected" class="flex-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"><i class="fas fa-xmark mr-1" aria-hidden="true"></i>Tolak</button></div>
+                                        <div class="hrd-decision-actions">
+                                            <button type="submit" name="status" value="approved" class="hrd-approve"><i class="fas fa-check" aria-hidden="true"></i>Setujui</button>
+                                            <button type="submit" name="status" value="rejected" class="hrd-reject"><i class="fas fa-xmark" aria-hidden="true"></i>Tolak</button>
+                                        </div>
                                     </form>
                                 @else Menunggu keputusan HRD. @endcan
                             @elseif($review->decided_at)
