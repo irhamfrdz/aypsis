@@ -22,7 +22,6 @@
         .toolbar a, .toolbar button { display: inline-flex; min-height: 40px; align-items: center; margin: 2px 0; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 5px; background: white; color: #111; text-decoration: none; cursor: pointer; font: inherit; }
         .toolbar a.active, .toolbar button { background: #6d28d9; border-color: #6d28d9; color: white; }
         .sheet { width: {{ $paper['width'] }}; max-width: calc(100% - 24px); margin: 0 auto 24px; padding: 8mm; background: white; }
-        .company { margin-bottom: 8px; font-size: 11px; font-weight: bold; text-align: center; }
         h1 { margin: 0 0 14px; padding-bottom: 7px; border-bottom: 2px solid #222; text-align: center; font-size: 17px; letter-spacing: .4px; }
         .meta { width: 100%; margin-bottom: 14px; border-collapse: collapse; }
         .meta td { padding: 3px 4px 3px 0; vertical-align: top; overflow-wrap: anywhere; }
@@ -58,7 +57,6 @@
         <button type="button" onclick="window.print()">Cetak Permohonan Transfer</button>
     </div>
     <main class="sheet">
-        <div class="company">PT. ALEXINDO YAKINPRIMA SHIPPING</div>
         <h1>PERMOHONAN TRANSFER</h1>
         <table class="meta">
             <tr><td class="label">Nomor Pranota</td><td class="separator">:</td><td><strong>{{ $pranota->nomor_pranota }}</strong></td></tr>
