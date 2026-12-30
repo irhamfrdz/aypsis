@@ -42,6 +42,7 @@ class PremiAbkTest extends TestCase
         $migration->up();
         (require database_path('migrations/2026_12_28_000004_allow_manual_ship_name_on_premi_abks.php'))->up();
         (require database_path('migrations/2026_12_30_000001_create_rekap_premi_abks_table.php'))->up();
+        (require database_path('migrations/2026_12_30_000002_add_rekap_premi_abk_update_permission.php'))->up();
         DB::table('karyawans')->insert([
             ['id' => 1, 'nik' => 'A0133', 'nama_lengkap' => 'ABK Aktif', 'divisi' => 'ABK', 'tanggal_berhenti' => null],
             ['id' => 2, 'nik' => 'A0134', 'nama_lengkap' => 'Admin', 'divisi' => 'ADMIN', 'tanggal_berhenti' => null],
@@ -262,6 +263,82 @@ class PremiAbkTest extends TestCase
         $this->assertStringContainsString('value="125000.50"', $html);
         $this->assertStringContainsString('Jumlah tidak valid.', $html);
         $this->assertStringContainsString('selected', $html);
+    }
+
+    public function test_edit_updates_only_selected_detail_and_recalculates_rekap_total(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        $controller->store(Request::create('/', 'POST', ['premis' => [$this->payload(), $this->payload()]]));
+        $premi = PremiAbk::firstOrFail();
+        $rekap = $premi->rekap;
+        $form = $controller->edit($rekap, $premi)->with('errors', new \Illuminate\Support\ViewErrorBag)->render();
+        $this->assertStringContainsString('value="125000.50"', $form);
+        $this->assertStringContainsString('value="2026-12-24"', $form);
+        $payload = array_replace($this->payload(), [
+            'jumlah' => '200000.25', 'tanggal' => '2027-01-03', 'no_kbj' => '',
+            'nama_kapal' => ' Kapal Edit ', 'keterangan' => 'Premi diperbarui', 'rekap_premi_abk_id' => 999,
+        ]);
+        $response = $controller->update(Request::create('/', 'PUT', ['premis' => [$payload]]), $rekap, $premi);
+        $this->assertSame(route('rekap-premi-abk.show', $rekap), $response->getTargetUrl());
+        $premi->refresh();
+        $this->assertSame('200000.25', $premi->jumlah);
+        $this->assertSame('Kapal Edit', $premi->nama_kapal);
+        $this->assertSame('', $premi->no_kbj);
+        $this->assertSame('1', $premi->masa);
+        $this->assertSame('A0133', $premi->nik);
+        $this->assertSame('ABK Aktif', $premi->nama_abk);
+        $this->assertSame($rekap->id, $premi->rekap_premi_abk_id);
+        $this->assertSame('125000.50', PremiAbk::orderByDesc('id')->first()->jumlah);
+        $this->assertEquals(325000.75, $controller->show($rekap)->getData()['rekap']->premis_sum_jumlah);
+        $this->assertSame(2, PremiAbk::count());
+    }
+
+    public function test_edit_rejects_invalid_inputs_and_details_from_another_rekap(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $premi = PremiAbk::firstOrFail();
+        $other = RekapPremiAbk::create(['tanggal' => '2027-02-01']);
+        foreach (['edit', 'update'] as $action) {
+            try {
+                if ($action === 'edit') {
+                    $controller->edit($other, $premi);
+                } else {
+                    $controller->update(Request::create('/', 'PUT', ['premis' => [$this->payload()]]), $other, $premi);
+                }
+                $this->fail('Mismatched rekap should be rejected.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                $this->assertSame(404, $exception->getStatusCode());
+            }
+        }
+        foreach ([['jumlah' => '-1'], ['tanggal' => 'invalid'], ['nama_kapal' => ''], ['karyawan_id' => 2]] as $invalid) {
+            try {
+                $controller->update(Request::create('/', 'PUT', ['premis' => [array_replace($this->payload(), $invalid)]]), $premi->rekap, $premi);
+                $this->fail('Invalid edit should be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('premis.0.'.array_key_first($invalid), $exception->errors());
+            }
+        }
+        $this->assertSame('125000.50', $premi->fresh()->jumlah);
+    }
+
+    public function test_edit_preserves_existing_inactive_abk_and_permission_roundtrip(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $premi = PremiAbk::firstOrFail();
+        DB::table('karyawans')->where('id', 1)->update(['tanggal_berhenti' => '2026-12-29']);
+        $this->assertSame([1], $controller->edit($premi->rekap, $premi)->getData()['abks']->pluck('id')->all());
+        $controller->update(Request::create('/', 'PUT', ['premis' => [$this->payload()]]), $premi->rekap, $premi);
+        $permissions = app(UserController::class);
+        $id = DB::table('permissions')->where('name', 'rekap-premi-abk-update')->value('id');
+        $this->assertEquals([$id], $permissions->testConvertMatrixPermissionsToIds(['rekap-premi-abk' => ['update' => 1]]));
+        $this->assertSame(['rekap-premi-abk' => ['update' => true]], $permissions->testConvertPermissionsToMatrix(['rekap-premi-abk-update']));
+        foreach (['edit', 'update'] as $route) {
+            $middleware = app('router')->getRoutes()->getByName('rekap-premi-abk.'.$route)->gatherMiddleware();
+            $this->assertContains('can:rekap-premi-abk-view', $middleware);
+            $this->assertContains('can:rekap-premi-abk-update', $middleware);
+        }
     }
 
     public function test_masa_is_month_number_without_year_or_leading_zero(): void

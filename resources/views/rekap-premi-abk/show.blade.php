@@ -44,7 +44,7 @@
                 <caption class="sr-only">Detail premi Anak Buah Kapal dalam rekap</caption>
                 <thead class="bg-slate-50">
                     <tr>
-                        @foreach(['No.', 'Penerima / NIK', 'Kapal / No. KBJ', 'Tanggal / Masa', 'Jumlah premi', 'Keterangan'] as $column)
+                        @foreach(['No.', 'Penerima / NIK', 'Kapal / No. KBJ', 'Tanggal / Masa', 'Jumlah premi', 'Keterangan', 'Aksi'] as $column)
                             <th scope="col" class="whitespace-nowrap px-5 py-3 text-xs font-semibold text-slate-600 {{ $column === 'Jumlah premi' ? 'text-right' : 'text-left' }}">{{ $column }}</th>
                         @endforeach
                     </tr>
@@ -68,10 +68,17 @@
                         </td>
                         <td class="whitespace-nowrap px-5 py-5 text-right font-bold tabular-nums text-slate-900">Rp {{ number_format($premi->jumlah, 2, ',', '.') }}</td>
                         <td class="min-w-48 max-w-xs whitespace-pre-line break-words px-5 py-5 leading-relaxed text-slate-500">{{ $premi->keterangan ?: '-' }}</td>
+                        <td class="whitespace-nowrap px-5 py-5">
+                            @can('rekap-premi-abk-update')
+                                <a href="{{ route('rekap-premi-abk.edit', [$rekap, $premi]) }}" aria-label="Edit premi {{ $premi->nama_abk }}" class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"><i class="fas fa-pen-to-square" aria-hidden="true"></i>Edit</a>
+                            @else
+                                <span class="text-slate-400">&mdash;</span>
+                            @endcan
+                        </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="6" class="px-5 py-16 text-center">
+                        <td colspan="7" class="px-5 py-16 text-center">
                             <span class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-blue-50 text-blue-500"><i class="fas fa-ship text-xl" aria-hidden="true"></i></span>
                             <p class="font-semibold text-slate-900">Belum ada catatan premi</p>
                             <p class="mt-2 text-sm text-slate-500">Data premi yang disimpan akan muncul di sini.</p>

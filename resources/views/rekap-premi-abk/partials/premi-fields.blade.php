@@ -1,11 +1,13 @@
 <article class="premi-card overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" data-index="{{ $index }}">
     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-6 py-4">
-        <h2 class="font-bold text-slate-900">Premi <span class="premi-number"></span></h2>
+        <h2 class="font-bold text-slate-900">{{ ($editing ?? false) ? 'Detail Premi' : 'Premi' }} <span class="premi-number"></span></h2>
+        @unless($editing ?? false)
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" class="copy-premi rounded-lg px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50" aria-label="Salin premi"><i class="far fa-copy mr-1" aria-hidden="true"></i>Salin</button>
             <button type="button" class="paste-premi rounded-lg px-3 py-2 text-sm font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Tempel ke premi" disabled><i class="fas fa-paste mr-1" aria-hidden="true"></i>Tempel</button>
             <button type="button" class="remove-premi rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40" aria-label="Hapus premi"><i class="fas fa-trash mr-1" aria-hidden="true"></i>Hapus</button>
         </div>
+        @endunless
     </div>
         <section class="border-b border-slate-200 p-6 sm:p-8" aria-labelledby="penerima-title-{{ $index }}">
         <h2 id="penerima-title-{{ $index }}" class="text-base font-bold text-slate-900">1. Penerima premi</h2>

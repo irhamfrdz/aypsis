@@ -49,6 +49,7 @@ return [
             'sub_modules' => [
                 'rekap-premi-abk-view' => 'Lihat Rekap Premi ABK',
                 'rekap-premi-abk-create' => 'Tambah Data Premi ABK',
+                'rekap-premi-abk-update' => 'Edit Detail Premi ABK',
             ],
         ],
         'tunjangan-umkm' => [

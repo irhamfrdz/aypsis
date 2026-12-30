@@ -365,7 +365,7 @@ class UserController extends Controller
                 continue;
             }
 
-            if (in_array($permissionName, ['rekap-premi-abk-view', 'rekap-premi-abk-create'], true)) {
+            if (in_array($permissionName, ['rekap-premi-abk-view', 'rekap-premi-abk-create', 'rekap-premi-abk-update'], true)) {
                 $matrixPermissions['rekap-premi-abk'][substr($permissionName, strlen('rekap-premi-abk-'))] = true;
 
                 continue;
@@ -1970,6 +1970,17 @@ class UserController extends Controller
         $permissionIds = [];
 
         foreach ($matrixPermissions as $module => $actions) {
+            if ($module === 'rekap-premi-abk') {
+                foreach (['view', 'create', 'update'] as $action) {
+                    if (is_array($actions) && in_array($actions[$action] ?? null, ['1', 1, true], true)) {
+                        $permissionId = Permission::where('name', $module.'-'.$action)->value('id');
+                        if ($permissionId) {
+                            $permissionIds[] = $permissionId;
+                        }
+                    }
+                }
+                continue;
+            }
             if ($module === 'approval-lembur-hrd') {
                 foreach (['view', 'approve'] as $action) {
                     if (is_array($actions) && in_array($actions[$action] ?? null, ['1', 1, true], true)) {
