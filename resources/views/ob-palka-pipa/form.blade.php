@@ -59,6 +59,11 @@
                         </div>
                         @error('jenis')<p id="jenis-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
                     </fieldset>
+                    <div class="sm:col-span-2">
+                        <label for="no_kartu_ob" class="mb-2 block text-sm font-medium text-slate-700">Nomor kartu OB <span class="ml-1 text-xs font-normal text-slate-500">Opsional</span></label>
+                        <input id="no_kartu_ob" name="no_kartu_ob" type="text" maxlength="100" value="{{ old('no_kartu_ob', $record->no_kartu_ob) }}" placeholder="Masukkan nomor kartu OB" class="{{ $inputClass }} {{ $errors->has('no_kartu_ob') ? 'border-red-400' : 'border-slate-300' }}" @if($errors->has('no_kartu_ob')) aria-invalid="true" aria-describedby="no-kartu-ob-error" @endif>
+                        @error('no_kartu_ob')<p id="no-kartu-ob-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                    </div>
                 </div>
             </section>
             @foreach($groups as $group)

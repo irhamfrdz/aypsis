@@ -53,6 +53,7 @@ class ObPalkaPipaTest extends TestCase
         (require database_path('migrations/2026_12_30_120000_create_ob_palka_pipas_table.php'))->up();
         (require database_path('migrations/2026_12_30_130000_remove_ship_and_voyage_from_ob_palka_pipas_table.php'))->up();
         (require database_path('migrations/2026_12_30_140000_add_supir_id_to_ob_palka_pipas_table.php'))->up();
+        (require database_path('migrations/2026_12_30_150000_add_no_kartu_ob_to_ob_palka_pipas_table.php'))->up();
     }
 
     private function payload(array $overrides = []): array
@@ -106,6 +107,27 @@ class ObPalkaPipaTest extends TestCase
             }
         }
         $this->assertSame(0, ObPalkaPipa::count());
+    }
+
+    public function test_ob_card_number_can_be_saved_edited_searched_and_cleared(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $controller->store(Request::create('/', 'POST', $this->payload(['no_kartu_ob' => '000123/OB'])));
+        $record = ObPalkaPipa::sole();
+        $this->assertSame('000123/OB', $record->no_kartu_ob);
+        $this->assertSame('000123/OB', $controller->edit($record)->getData()['record']->no_kartu_ob);
+        $this->assertSame(1, $controller->index(Request::create('/', 'GET', ['search' => '000123/OB']))->getData()['records']->total());
+        $controller->update(Request::create('/', 'PUT', $this->payload(['no_kartu_ob' => '000456/OB'])), $record);
+        $this->assertSame('000456/OB', $record->fresh()->no_kartu_ob);
+        $this->assertSame(0, $controller->index(Request::create('/', 'GET', ['search' => '000123/OB']))->getData()['records']->total());
+        try {
+            $controller->update(Request::create('/', 'PUT', $this->payload(['no_kartu_ob' => str_repeat('X', 101)])), $record);
+            $this->fail('Card number must be limited to 100 characters.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('no_kartu_ob', $exception->errors());
+        }
+        $controller->update(Request::create('/', 'PUT', $this->payload(['no_kartu_ob' => null])), $record);
+        $this->assertNull($record->fresh()->no_kartu_ob);
     }
 
     public function test_driver_dropdown_and_saved_plate_follow_master_data(): void

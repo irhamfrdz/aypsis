@@ -31,7 +31,7 @@
             </div>
             <div><label for="tanggal-dari" class="mb-1 block text-xs font-medium">Tanggal Dari</label><input id="tanggal-dari" name="tanggal_dari" type="date" value="{{ request('tanggal_dari') }}" class="w-full rounded-lg border-gray-300 text-sm"></div>
             <div><label for="tanggal-sampai" class="mb-1 block text-xs font-medium">Tanggal Sampai</label><input id="tanggal-sampai" name="tanggal_sampai" type="date" value="{{ request('tanggal_sampai') }}" class="w-full rounded-lg border-gray-300 text-sm"></div>
-            <div><label for="search" class="mb-1 block text-xs font-medium">Pencarian</label><input id="search" name="search" maxlength="255" value="{{ request('search') }}" placeholder="Supir, plat, asal, tujuan..." class="w-full rounded-lg border-gray-300 text-sm"></div>
+            <div><label for="search" class="mb-1 block text-xs font-medium">Pencarian</label><input id="search" name="search" maxlength="255" value="{{ request('search') }}" placeholder="Kartu OB, supir, plat, lokasi..." class="w-full rounded-lg border-gray-300 text-sm"></div>
             <div class="flex items-end gap-2">
                 <button class="rounded-lg bg-purple-600 px-4 py-2 text-sm text-white hover:bg-purple-700">Filter</button>
                 <a href="{{ route('ob-palka-pipa.index') }}" class="rounded-lg border bg-white px-4 py-2 text-sm">Reset</a>
@@ -41,7 +41,7 @@
             <table class="w-full text-sm">
                 <thead class="border-b bg-gray-50 text-left text-xs uppercase text-gray-600">
                     <tr>
-                        @foreach(['No.', 'Tanggal', 'Jenis', 'Supir / Nomor Polisi', 'Asal / Tujuan', 'Jumlah', 'Tarif', 'Total', 'Keterangan', 'Aksi'] as $label)
+                        @foreach(['No.', 'Tanggal', 'Nomor Kartu OB', 'Jenis', 'Supir / Nomor Polisi', 'Asal / Tujuan', 'Jumlah', 'Tarif', 'Total', 'Keterangan', 'Aksi'] as $label)
                             <th class="whitespace-nowrap px-4 py-3">{{ $label }}</th>
                         @endforeach
                     </tr>
@@ -51,6 +51,7 @@
                         <tr class="hover:bg-gray-50">
                             <td class="px-4 py-3">{{ $records->firstItem() + $loop->index }}</td>
                             <td class="whitespace-nowrap px-4 py-3">{{ $record->tanggal->format('d/m/Y') }}</td>
+                            <td class="whitespace-nowrap px-4 py-3">{{ $record->no_kartu_ob ?? '-' }}</td>
                             <td class="px-4 py-3">{{ \App\Models\ObPalkaPipa::JENIS[$record->jenis] }}</td>
                             <td class="px-4 py-3"><div>{{ $record->nama_supir }}</div><div class="text-xs text-gray-500">{{ $record->nomor_polisi }}</div></td>
                             <td class="px-4 py-3"><div>{{ $record->asal }}</div><div class="text-xs text-gray-500">Ke: {{ $record->tujuan }}</div></td>
@@ -71,7 +72,7 @@
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="10" class="p-8 text-center text-gray-500">Tidak ada data OB Palka/Pipa.</td></tr>
+                        <tr><td colspan="11" class="p-8 text-center text-gray-500">Tidak ada data OB Palka/Pipa.</td></tr>
                     @endforelse
                 </tbody>
             </table>
