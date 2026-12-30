@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\MasterKapal;
 use App\Models\ObPalkaPipa;
 use App\Services\PalkaPaymentInfo;
 use Illuminate\Http\Request;
@@ -40,6 +41,7 @@ class ObPalkaPipaController extends Controller
         return view('ob-palka-pipa.form', [
             'record' => new ObPalkaPipa(['tanggal' => today(), 'jumlah' => 1]),
             'supirs' => $this->driverOptions(),
+            'kapals' => $this->shipOptions(),
         ]);
     }
 
@@ -52,7 +54,7 @@ class ObPalkaPipaController extends Controller
 
     public function edit(ObPalkaPipa $obPalkaPipa)
     {
-        return view('ob-palka-pipa.form', ['record' => $obPalkaPipa, 'supirs' => $this->driverOptions()]);
+        return view('ob-palka-pipa.form', ['record' => $obPalkaPipa, 'supirs' => $this->driverOptions(), 'kapals' => $this->shipOptions()]);
     }
 
     public function update(Request $request, ObPalkaPipa $obPalkaPipa)
@@ -75,7 +77,7 @@ class ObPalkaPipaController extends Controller
             'tanggal' => ['required', 'date'],
             'jenis' => ['required', Rule::in(array_keys(ObPalkaPipa::JENIS))],
             'supir_id' => ['required', 'integer'],
-            'asal' => ['required', 'string', 'max:255'],
+            'asal' => ['required', 'string', 'max:255', Rule::exists('master_kapals', 'nama_kapal')->whereNull('deleted_at')],
             'tujuan' => ['required', 'string', 'max:255'],
             'jumlah' => ['required', 'numeric', 'decimal:0,2', 'min:0.01', 'max:9999999999.99'],
             'tarif' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999999.99'],
@@ -104,6 +106,12 @@ class ObPalkaPipaController extends Controller
         $plates = DB::table('mobils')->where('karyawan_id', $driverId)->orderBy('nomor_polisi')->pluck('nomor_polisi');
 
         return $this->normalizePlates($plates, $fallback);
+    }
+
+    private function shipOptions()
+    {
+        return MasterKapal::query()->whereNotNull('nama_kapal')->where('nama_kapal', '!=', '')
+            ->distinct()->orderBy('nama_kapal')->pluck('nama_kapal');
     }
 
     private function normalizePlates($plates, ?string $fallback): string

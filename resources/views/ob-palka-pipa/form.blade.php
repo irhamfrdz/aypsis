@@ -8,7 +8,6 @@
     $inputClass = 'block min-h-[46px] w-full rounded-lg border bg-white px-3.5 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-100 transition-colors';
     $groups = [
         ['title' => 'Pengangkutan', 'description' => 'Lengkapi pengemudi, kendaraan, dan rute pengantaran.', 'icon' => 'fa-truck', 'fields' => [
-            'asal' => ['label' => 'Lokasi asal', 'placeholder' => 'Pelabuhan atau lokasi pengambilan', 'max' => 255],
             'tujuan' => ['label' => 'Lokasi tujuan', 'placeholder' => 'Gudang atau lokasi pengantaran', 'max' => 255],
         ]],
     ];
@@ -87,6 +86,20 @@
                             <label for="nomor_polisi" class="mb-2 block text-sm font-medium text-slate-700">Nomor polisi</label>
                             <input id="nomor_polisi" name="nomor_polisi" readonly value="{{ $record->nomor_polisi }}" placeholder="Pilih supir terlebih dahulu" class="{{ $inputClass }} border-slate-200 bg-slate-50" aria-describedby="plat-help">
                             <p id="plat-help" class="mt-2 text-xs text-slate-500" aria-live="polite">Terisi otomatis sesuai supir yang dipilih.</p>
+                        </div>
+                        <div>
+                            <label for="asal" class="mb-2 block text-sm font-medium text-slate-700">Lokasi asal (kapal) <span class="text-red-500">*</span></label>
+                            <select id="asal" name="asal" required class="{{ $inputClass }} {{ $errors->has('asal') ? 'border-red-400' : 'border-slate-300' }}" aria-describedby="asal-help{{ $errors->has('asal') ? ' asal-error' : '' }}" @if($errors->has('asal')) aria-invalid="true" @endif>
+                                <option value="">Pilih kapal asal</option>
+                                @foreach($kapals as $kapal)
+                                    <option value="{{ $kapal }}" @selected(old('asal', $record->asal) === $kapal)>{{ $kapal }}</option>
+                                @endforeach
+                            </select>
+                            <p id="asal-help" class="mt-2 text-xs text-slate-500">Pilihan lokasi asal diambil dari master kapal.</p>
+                            @if($editing && $record->asal && ! $kapals->contains($record->asal))
+                                <p class="mt-2 text-xs text-amber-700">Asal sebelumnya: {{ $record->asal }}. Pilih kapal dari master untuk melanjutkan.</p>
+                            @endif
+                            @error('asal')<p id="asal-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
                         </div>
                         @foreach($group['fields'] as $field => $options)
                             <div>

@@ -18,6 +18,16 @@ class ObPalkaPipaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Schema::create('master_kapals', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_kapal');
+            $table->softDeletes();
+        });
+        DB::table('master_kapals')->insert([
+            ['nama_kapal' => 'KM UJI', 'deleted_at' => null],
+            ['nama_kapal' => 'KM LAIN', 'deleted_at' => null],
+            ['nama_kapal' => 'KM DIHAPUS', 'deleted_at' => '2026-01-01 00:00:00'],
+        ]);
         Schema::create('karyawans', function (Blueprint $table) {
             $table->id();
             $table->string('nama_lengkap');
@@ -50,7 +60,7 @@ class ObPalkaPipaTest extends TestCase
         return array_replace([
             'tanggal' => '2026-12-30', 'jenis' => 'palka',
             'supir_id' => 1, 'nama_supir' => 'Supir Uji', 'nomor_polisi' => 'b 1234 ab',
-            'asal' => 'Pelabuhan', 'tujuan' => 'Gudang', 'jumlah' => '2.50', 'tarif' => '20000',
+            'asal' => 'KM UJI', 'tujuan' => 'Gudang', 'jumlah' => '2.50', 'tarif' => '20000',
             'keterangan' => 'Pengantaran palka', 'total' => 1,
         ], $overrides);
     }
@@ -73,7 +83,7 @@ class ObPalkaPipaTest extends TestCase
         $this->assertFalse(Schema::hasColumn('ob_palka_pipas', 'nama_kapal'));
         $this->assertFalse(Schema::hasColumn('ob_palka_pipas', 'no_voyage'));
         $this->assertSame('Supir Uji', $record->nama_supir);
-        $this->assertSame('Pelabuhan', $record->asal);
+        $this->assertSame('KM UJI', $record->asal);
         $this->assertSame('Gudang', $record->tujuan);
         $this->assertSame($record->id, $controller->edit($record)->getData()['record']->id);
         $controller->update(Request::create('/', 'PUT', $this->payload(['jenis' => 'pipa', 'jumlah' => 3, 'tarif' => '15000.50', 'created_by' => 1])), $record);
@@ -117,6 +127,26 @@ class ObPalkaPipaTest extends TestCase
         DB::table('mobils')->insert(['karyawan_id' => 1, 'nomor_polisi' => 'B 3333 CD']);
         $controller->update(Request::create('/', 'PUT', $this->payload()), $record);
         $this->assertSame('B 1234 AB, B 3333 CD', $record->fresh()->nomor_polisi);
+    }
+
+    public function test_origin_must_be_a_registered_ship_and_is_restored_on_edit(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $this->assertSame(['KM LAIN', 'KM UJI'], $controller->create()->getData()['kapals']->all());
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $record = ObPalkaPipa::sole();
+        $controller->update(Request::create('/', 'PUT', $this->payload(['asal' => 'KM LAIN'])), $record);
+        $this->assertSame('KM LAIN', $record->fresh()->asal);
+        $this->assertContains($record->fresh()->asal, $controller->edit($record->fresh())->getData()['kapals']);
+        foreach (['Tidak Terdaftar', 'KM DIHAPUS'] as $invalid) {
+            try {
+                $controller->update(Request::create('/', 'PUT', $this->payload(['asal' => $invalid])), $record);
+                $this->fail('Unregistered or deleted ships must be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertArrayHasKey('asal', $exception->errors());
+            }
+        }
+        $this->assertSame('KM LAIN', $record->fresh()->asal);
     }
 
     public function test_driver_migration_links_unique_names_and_leaves_ambiguous_names_unlinked(): void
