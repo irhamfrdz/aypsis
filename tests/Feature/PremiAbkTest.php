@@ -366,6 +366,42 @@ class PremiAbkTest extends TestCase
         }
     }
 
+    public function test_excel_export_contains_all_rekap_details_numeric_totals_and_safe_text(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        DB::table('karyawans')->where('id', 1)->update(['nik' => '00123']);
+        $payload = array_replace($this->payload(), ['jumlah' => '1000.25', 'keterangan' => '=1+1']);
+        $controller->store(Request::create('/', 'POST', ['tanggal_rekap' => '2026-12-30', 'premis' => array_fill(0, 50, $payload)]));
+        $controller->store(Request::create('/', 'POST', ['tanggal_rekap' => '2026-12-30', 'premis' => [$payload]]));
+        $controller->store(Request::create('/', 'POST', ['tanggal_rekap' => '2026-12-31', 'premis' => [$this->payload()]]));
+        $rekap = RekapPremiAbk::where('tanggal', '2026-12-30')->firstOrFail();
+        $path = tempnam(sys_get_temp_dir(), 'premi-export-');
+        try {
+            file_put_contents($path, \Maatwebsite\Excel\Facades\Excel::raw(new \App\Exports\RekapPremiAbkExport($rekap), \Maatwebsite\Excel\Excel::XLSX));
+            \PhpOffice\PhpSpreadsheet\Cell\Cell::setValueBinder(new \PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder);
+            $workbook = \PhpOffice\PhpSpreadsheet\IOFactory::load($path);
+            $sheet = $workbook->getActiveSheet();
+            $this->assertSame(53, $sheet->getHighestRow());
+            $this->assertSame('Nama ABK', $sheet->getCell('D1')->getValue());
+            $this->assertSame('30/12/2026', $sheet->getCell('C2')->getValue());
+            $this->assertSame('00123', $sheet->getCell('E2')->getValue());
+            $this->assertSame('s', $sheet->getCell('E2')->getDataType());
+            $this->assertSame('=1+1', $sheet->getCell('L2')->getValue());
+            $this->assertSame('s', $sheet->getCell('L2')->getDataType());
+            $this->assertSame('n', $sheet->getCell('K2')->getDataType());
+            $this->assertSame('Total Premi', $sheet->getCell('J53')->getValue());
+            $this->assertEquals(51012.75, $sheet->getCell('K53')->getCalculatedValue());
+            $workbook->disconnectWorksheets();
+        } finally {
+            unlink($path);
+        }
+        \Maatwebsite\Excel\Facades\Excel::fake();
+        $controller->export($rekap);
+        \Maatwebsite\Excel\Facades\Excel::assertDownloaded('rekap-premi-abk-2026-12-30.xlsx');
+        $middleware = app('router')->getRoutes()->getByName('rekap-premi-abk.export')->gatherMiddleware();
+        $this->assertContains('can:rekap-premi-abk-view', $middleware);
+    }
+
     public function test_masa_is_month_number_without_year_or_leading_zero(): void
     {
         $payload = $this->payload();

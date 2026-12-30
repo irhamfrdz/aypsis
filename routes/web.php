@@ -1271,6 +1271,7 @@ Route::middleware([
         Route::get('/create', [\App\Http\Controllers\RekapPremiAbkController::class, 'create'])->name('create')->middleware('can:rekap-premi-abk-create');
         Route::post('/', [\App\Http\Controllers\RekapPremiAbkController::class, 'store'])->name('store')->middleware('can:rekap-premi-abk-create');
         Route::get('/{rekapPremiAbk}', [\App\Http\Controllers\RekapPremiAbkController::class, 'show'])->whereNumber('rekapPremiAbk')->name('show');
+        Route::get('/{rekapPremiAbk}/export', [\App\Http\Controllers\RekapPremiAbkController::class, 'export'])->whereNumber('rekapPremiAbk')->name('export');
         Route::get('/{rekapPremiAbk}/premi/{premiAbk}/edit', [\App\Http\Controllers\RekapPremiAbkController::class, 'edit'])->name('edit')->middleware('can:rekap-premi-abk-edit-detail');
         Route::put('/{rekapPremiAbk}/premi/{premiAbk}', [\App\Http\Controllers\RekapPremiAbkController::class, 'update'])->name('update')->middleware('can:rekap-premi-abk-edit-detail');
     });

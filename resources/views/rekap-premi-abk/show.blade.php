@@ -12,6 +12,7 @@
             <p class="mt-2 text-sm text-slate-500">Tanggal rekap {{ $rekap->tanggal->translatedFormat('d F Y') }}. Seluruh detail premi dalam rekap ini.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+            <a href="{{ route('rekap-premi-abk.export', $rekap) }}" class="inline-flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-700 hover:bg-green-100"><i class="fas fa-file-excel" aria-hidden="true"></i>Ekspor Excel</a>
             <a href="{{ route('rekap-premi-abk.index') }}" class="rounded-lg border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50">Kembali ke daftar rekap</a>
             @can('rekap-premi-abk-create')
                 <a href="{{ route('rekap-premi-abk.create', ['tanggal_rekap' => $rekap->tanggal->format('Y-m-d')]) }}" class="rounded-lg bg-blue-600 px-4 py-3 text-sm font-semibold text-white hover:bg-blue-700">Tambah Detail Premi</a>

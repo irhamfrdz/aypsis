@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exports\RekapPremiAbkExport;
 use App\Models\Karyawan;
 use App\Models\PremiAbk;
 use App\Models\RekapPremiAbk;
@@ -9,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 
 class RekapPremiAbkController extends Controller
 {
@@ -26,6 +28,12 @@ class RekapPremiAbkController extends Controller
         $premis = $rekap->premis()->orderBy('id')->paginate(50);
 
         return view('rekap-premi-abk.show', compact('rekap', 'premis'));
+    }
+
+    public function export(RekapPremiAbk $rekapPremiAbk)
+    {
+        return Excel::download(new RekapPremiAbkExport($rekapPremiAbk),
+            'rekap-premi-abk-'.$rekapPremiAbk->tanggal->format('Y-m-d').'.xlsx');
     }
 
     public function create()
