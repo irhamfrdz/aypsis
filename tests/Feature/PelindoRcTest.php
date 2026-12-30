@@ -126,6 +126,26 @@ class PelindoRcTest extends TestCase
         $this->assertNotContains($priceId, array_column($service->activities('AS21JP26', 'Tanjung Pinang'), 'id'));
     }
 
+    public function test_stripping_mekanik_uses_the_active_master_rate_for_the_requested_container(): void
+    {
+        $priceId = DB::table('pricelist_pelindos')->insertGetId([
+            'kegiatan' => 'STRIPPING MEKANIK', 'lokasi' => 'Tanjung Pinang',
+            'ukuran' => '20', 'status_kontainer' => 'full', 'tarif' => 123456, 'status' => 'aktif',
+        ]);
+        $this->manifest('AYPU2070844', '20ft', 'BARANG', voyage: 'AS13JP26');
+        $service = app(PelindoRcService::class);
+        $this->assertContains($priceId, array_column($service->activities('AS13JP26', 'Tanjung Pinang'), 'id'));
+        $quote = $service->quote('KM ALKEN PESONA', 'AS13JP26', ['AYPU2070844'], 'Tanjung Pinang', ['AYPU2070844' => [$priceId]]);
+        $this->assertSame(12345600, $quote['total_cents']);
+        $this->assertSame('STRIPPING MEKANIK', $quote['lines'][0]['rc']['sumber_tarif']);
+        $this->assertSame('AYPU2070844', $quote['lines'][0]['rc']['nomor_kontainer']);
+
+        DB::table('pricelist_pelindos')->where('id', $priceId)->update(['status' => 'nonaktif']);
+        $this->assertNotContains($priceId, array_column($service->activities('AS13JP26', 'Tanjung Pinang'), 'id'));
+        $this->expectException(ValidationException::class);
+        $service->quote('KM ALKEN PESONA', 'AS13JP26', ['AYPU2070844'], 'Tanjung Pinang', ['AYPU2070844' => [$priceId]]);
+    }
+
     public function test_stripping_non_mekanik_is_hidden_and_cannot_be_billed_for_pj(): void
     {
         $priceId = DB::table('pricelist_pelindos')->insertGetId([
