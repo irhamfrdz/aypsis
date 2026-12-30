@@ -22,6 +22,7 @@ class ObPalkaPipaController extends Controller
             'tanggal_dari' => ['nullable', 'date'],
             'tanggal_sampai' => ['nullable', 'date', ...($request->filled('tanggal_dari') ? ['after_or_equal:tanggal_dari'] : [])],
             'search' => ['nullable', 'string', 'max:255'],
+            'per_page' => ['nullable', 'integer', Rule::in([10, 20, 50, 100])],
         ]);
         $query = ObPalkaPipa::with('pranota')
             ->when($filters['jenis'] ?? null, fn ($q, $jenis) => $q->where('jenis', $jenis))
@@ -33,7 +34,7 @@ class ObPalkaPipaController extends Controller
                 }
             }));
         $total = (clone $query)->sum('total');
-        $records = $query->orderByDesc('tanggal')->orderByDesc('id')->paginate(20)->withQueryString();
+        $records = $query->orderByDesc('tanggal')->orderByDesc('id')->paginate((int) ($filters['per_page'] ?? 20))->appends($request->query());
 
         return view('ob-palka-pipa.index', compact('records', 'total'));
     }

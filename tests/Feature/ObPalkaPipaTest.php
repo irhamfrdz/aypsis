@@ -332,6 +332,35 @@ class ObPalkaPipaTest extends TestCase
         $this->assertSame(4, $controller->index(Request::create('/', 'GET', ['tanggal_sampai' => '2026-12-31']))->getData()['records']->total());
     }
 
+    public function test_page_size_choices_preserve_filters_and_reject_unsupported_sizes(): void
+    {
+        $rows = array_fill(0, 105, [
+            'tanggal' => '2026-12-30', 'jenis' => 'palka', 'nama_supir' => 'Supir Uji',
+            'nomor_polisi' => 'B 1234 AB', 'asal' => 'KM UJI', 'tujuan' => 'Gudang',
+            'jumlah' => 1, 'tarif' => 20000, 'total' => 20000,
+        ]);
+        DB::table('ob_palka_pipas')->insert($rows);
+        $controller = new ObPalkaPipaController;
+        $this->assertSame(20, $controller->index(Request::create('/', 'GET'))->getData()['records']->perPage());
+        foreach ([10, 20, 50, 100] as $size) {
+            $data = $controller->index(Request::create('/', 'GET', ['per_page' => $size, 'jenis' => 'palka', 'search' => 'Supir Uji']))->getData();
+            $this->assertSame($size, $data['records']->perPage());
+            $this->assertCount($size, $data['records']->items());
+            $this->assertSame(105, $data['records']->total());
+            $this->assertEquals(2100000, $data['total']);
+            parse_str(parse_url($data['records']->url(2), PHP_URL_QUERY), $query);
+            $this->assertSame((string) $size, $query['per_page']);
+            $this->assertSame('palka', $query['jenis']);
+            $this->assertSame('Supir Uji', $query['search']);
+        }
+        try {
+            $controller->index(Request::create('/', 'GET', ['per_page' => 1000]));
+            $this->fail('Unsupported page sizes must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('per_page', $exception->errors());
+        }
+    }
+
     public function test_routes_require_authentication_and_action_permissions(): void
     {
         $this->get(route('ob-palka-pipa.index'))->assertRedirect(route('login'));

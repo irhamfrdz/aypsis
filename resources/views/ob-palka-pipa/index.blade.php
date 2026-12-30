@@ -34,7 +34,7 @@
     </div>
     <div class="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 class="mb-4 text-sm font-semibold text-slate-900">Filter transaksi</h2>
-        <form method="GET" action="{{ route('ob-palka-pipa.index') }}" class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-12">
+        <form id="ob-filter-form" method="GET" action="{{ route('ob-palka-pipa.index') }}" class="grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-12">
             <div class="xl:col-span-2">
                 <label for="jenis" class="mb-1 block text-xs font-medium">Jenis Barang</label>
                 <select id="jenis" name="jenis" class="min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm focus:border-purple-500 focus:ring-purple-500">
@@ -56,7 +56,18 @@
     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
             <h2 class="text-sm font-semibold text-slate-900">Daftar transaksi</h2>
-            @can('ob-palka-pipa-update')<p class="text-xs text-slate-500">Centang transaksi yang belum masuk pranota untuk diproses.</p>@endcan
+            <div class="flex flex-wrap items-center gap-3">
+                @can('ob-palka-pipa-update')<p class="text-xs text-slate-500">Centang transaksi yang belum masuk pranota untuk diproses.</p>@endcan
+                <div class="flex items-center gap-2 text-xs text-slate-500">
+                    <label for="ob-per-page">Tampilkan</label>
+                    <select id="ob-per-page" name="per_page" form="ob-filter-form" onchange="this.form.requestSubmit()" class="min-h-[44px] rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-8 text-sm text-slate-700 focus:border-purple-500 focus:ring-purple-500">
+                        @foreach([10, 20, 50, 100] as $perPage)
+                            <option value="{{ $perPage }}" @selected($records->perPage() === $perPage)>{{ $perPage }}</option>
+                        @endforeach
+                    </select>
+                    <span>data per halaman</span>
+                </div>
+            </div>
         </div>
         @can('ob-palka-pipa-update')
             <div id="ob-selection-bar" hidden>
