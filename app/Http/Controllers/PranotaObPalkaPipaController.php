@@ -46,6 +46,37 @@ class PranotaObPalkaPipaController extends Controller
                 ->orWhereJsonContains('pranota_ob_palka_pipa_ids', (string) $pranota->id))
             ->orderByDesc('tanggal_kas')->get();
 
-        return view('pranota-ob-palka-pipa.show', compact('pranota', 'payments'));
+        return view('pranota-ob-palka-pipa.show', [...compact('pranota', 'payments'), ...$this->driverSummary($pranota)]);
+    }
+
+    public function print(PranotaObPalkaPipa $pranotaObPalkaPipa)
+    {
+        $pranota = $pranotaObPalkaPipa->load(['transactions' => fn ($q) => $q->orderBy('tanggal')->orderBy('id')]);
+
+        return view('pranota-ob-palka-pipa.print', ['pranota' => $pranota, ...$this->driverSummary($pranota)]);
+    }
+
+    private function driverSummary(PranotaObPalkaPipa $pranota): array
+    {
+        $driverSummaries = $pranota->transactions->groupBy(fn ($record) => $record->supir_id
+            ? 'id:'.$record->supir_id : 'nama:'.mb_strtoupper(trim($record->nama_supir)))
+            ->map(function ($records) {
+                $rit = $records->sum(fn ($record) => (int) str_replace('.', '', $record->jumlah));
+                $uang = $records->sum(fn ($record) => (int) str_replace('.', '', $record->total));
+
+                return [
+                    'nama_supir' => $records->first()->nama_supir,
+                    'rit' => sprintf('%d.%02d', intdiv($rit, 100), $rit % 100),
+                    'total' => sprintf('%d.%02d', intdiv($uang, 100), $uang % 100),
+                ];
+            })->sortBy('nama_supir', SORT_NATURAL | SORT_FLAG_CASE)->values();
+        $totalRit = $pranota->transactions->sum(fn ($record) => (int) str_replace('.', '', $record->jumlah));
+        $totalUang = $pranota->transactions->sum(fn ($record) => (int) str_replace('.', '', $record->total));
+
+        return [
+            'driverSummaries' => $driverSummaries,
+            'totalRit' => sprintf('%d.%02d', intdiv($totalRit, 100), $totalRit % 100),
+            'totalUang' => sprintf('%d.%02d', intdiv($totalUang, 100), $totalUang % 100),
+        ];
     }
 }

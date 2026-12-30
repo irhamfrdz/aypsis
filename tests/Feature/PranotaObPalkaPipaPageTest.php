@@ -23,6 +23,7 @@ class PranotaObPalkaPipaPageTest extends TestCase
             $table->string('jenis');
             $table->string('no_kartu_ob');
             $table->string('nama_supir');
+            $table->unsignedBigInteger('supir_id')->nullable();
             $table->string('nomor_polisi');
             $table->string('asal');
             $table->string('tujuan');
@@ -48,7 +49,7 @@ class PranotaObPalkaPipaPageTest extends TestCase
             ]);
             DB::table('ob_palka_pipas')->insert([
                 'pranota_ob_palka_pipa_id' => $pranota->id, 'tanggal' => '2026-12-30', 'jenis' => 'palka',
-                'no_kartu_ob' => 'KARTU-'.$id, 'nama_supir' => 'Supir '.$id, 'nomor_polisi' => 'B 1234 AB',
+                'no_kartu_ob' => 'KARTU-'.$id, 'supir_id' => $id, 'nama_supir' => 'Supir '.$id, 'nomor_polisi' => 'B 1234 AB',
                 'asal' => 'KM Uji', 'tujuan' => 'Gudang', 'jumlah' => $id, 'tarif' => 20000, 'total' => $id * 20000,
             ]);
         }
@@ -123,5 +124,39 @@ class PranotaObPalkaPipaPageTest extends TestCase
         Gate::define('ob-palka-pipa-view', fn () => false);
         $this->getJson(route('ob-palka-pipa.pranota.index'))->assertForbidden();
         $this->getJson(route('ob-palka-pipa.pranota.show', 1))->assertForbidden();
+        $this->getJson(route('ob-palka-pipa.pranota.print', 1))->assertForbidden();
+    }
+
+    public function test_print_sums_rit_and_money_per_driver_without_merging_different_driver_ids(): void
+    {
+        $base = [
+            'pranota_ob_palka_pipa_id' => 1, 'tanggal' => '2026-12-30', 'jenis' => 'pipa',
+            'no_kartu_ob' => 'EXTRA', 'nomor_polisi' => 'B 1234 AB', 'asal' => 'KM Uji', 'tujuan' => 'Gudang', 'tarif' => 10000,
+        ];
+        foreach ([
+            ['supir_id' => 1, 'nama_supir' => 'Supir 1', 'jumlah' => '2.50', 'total' => '25000.25'],
+            ['supir_id' => 2, 'nama_supir' => 'Supir 1', 'jumlah' => '2.00', 'total' => '40000.00'],
+            ['supir_id' => null, 'nama_supir' => 'Supir Legacy', 'jumlah' => '1.25', 'total' => '10000.50'],
+            ['supir_id' => null, 'nama_supir' => 'SUPIR LEGACY', 'jumlah' => '0.75', 'total' => '5000.25'],
+        ] as $row) {
+            DB::table('ob_palka_pipas')->insert([...$base, ...$row]);
+        }
+        $controller = new PranotaObPalkaPipaController;
+        $pranota = PranotaObPalkaPipa::findOrFail(1);
+        $view = $controller->print($pranota);
+        $data = $view->getData();
+        $this->assertCount(3, $data['driverSummaries']);
+        $this->assertSame('7.50', $data['totalRit']);
+        $this->assertSame('100001.00', $data['totalUang']);
+        $this->assertEqualsCanonicalizing(['3.50', '2.00', '2.00'], $data['driverSummaries']->pluck('rit')->all());
+        $this->assertEqualsCanonicalizing(['45000.25', '40000.00', '15000.75'], $data['driverSummaries']->pluck('total')->all());
+        $this->assertSame($data['totalRit'], $controller->show($pranota)->getData()['totalRit']);
+        $html = $view->render();
+        $this->assertStringContainsString('PERMOHONAN TRANSFER', $html);
+        $this->assertStringContainsString('POPP-TEST-1', $html);
+        $this->assertStringContainsString('100.001,00', $html);
+        $this->assertStringContainsString('7,50', $html);
+        $this->assertStringNotContainsString('Supir 3', $html);
+        $this->assertStringContainsString('Diperiksa Oleh', $html);
     }
 }
