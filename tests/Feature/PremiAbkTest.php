@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Http\Controllers\RekapPremiAbkController;
 use App\Http\Controllers\UserController;
 use App\Models\PremiAbk;
+use App\Models\RekapPremiAbk;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,7 @@ class PremiAbkTest extends TestCase
         $migration = require database_path('migrations/2026_12_24_000002_create_premi_abks_table.php');
         $migration->up();
         (require database_path('migrations/2026_12_28_000004_allow_manual_ship_name_on_premi_abks.php'))->up();
+        (require database_path('migrations/2026_12_30_000001_create_rekap_premi_abks_table.php'))->up();
         DB::table('karyawans')->insert([
             ['id' => 1, 'nik' => 'A0133', 'nama_lengkap' => 'ABK Aktif', 'divisi' => 'ABK', 'tanggal_berhenti' => null],
             ['id' => 2, 'nik' => 'A0134', 'nama_lengkap' => 'Admin', 'divisi' => 'ADMIN', 'tanggal_berhenti' => null],
@@ -81,7 +83,7 @@ class PremiAbkTest extends TestCase
         $this->assertSame('125000.50', $premi->jumlah);
         $this->assertSame('2026-12-24', $premi->tanggal->format('Y-m-d'));
         $this->assertSame('12', $premi->masa);
-        $this->assertSame(1, $controller->index()->getData()['premis']->total());
+        $this->assertSame(1, $controller->index()->getData()['rekaps']->total());
         foreach (['rekap-premi-abk.create', 'rekap-premi-abk.index'] as $view) {
             app('blade.compiler')->compile(view()->getFinder()->find($view));
         }
@@ -150,6 +152,8 @@ class PremiAbkTest extends TestCase
         $this->assertSame(['KBJ-001', 'KBJ-002'], $premis->pluck('no_kbj')->all());
         $this->assertSame(['A0133', 'A0133'], $premis->pluck('nik')->all());
         $this->assertSame([null, null], $premis->pluck('kapal_id')->all());
+        $this->assertSame(1, RekapPremiAbk::count());
+        $this->assertSame(1, $premis->pluck('rekap_premi_abk_id')->unique()->count());
     }
 
     public function test_invalid_batch_row_prevents_all_inserts(): void
@@ -189,6 +193,60 @@ class PremiAbkTest extends TestCase
             $this->assertStringContainsString('Simulated database failure', $exception->getMessage());
         }
         $this->assertSame(0, PremiAbk::count());
+        $this->assertSame(0, RekapPremiAbk::count());
+    }
+
+    public function test_submissions_on_the_same_date_share_one_rekap_and_other_dates_are_separate(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        $controller->store(Request::create('/', 'POST', [
+            'tanggal_rekap' => '2026-12-30',
+            'premis' => [$this->payload(), array_replace($this->payload(), ['jumlah' => '50000'])],
+        ]));
+        $controller->store(Request::create('/', 'POST', [
+            'tanggal_rekap' => '2026-12-30', 'premis' => [$this->payload()],
+        ]));
+        $controller->store(Request::create('/', 'POST', [
+            'tanggal_rekap' => '2026-12-31', 'premis' => [$this->payload()],
+        ]));
+        $rekaps = $controller->index()->getData()['rekaps'];
+        $this->assertSame(2, $rekaps->total());
+        $this->assertEquals([1, 3], $rekaps->pluck('premis_count')->all());
+        $this->assertEquals([125000.50, 300001.00], $rekaps->pluck('premis_sum_jumlah')->all());
+
+        $first = RekapPremiAbk::orderBy('id')->firstOrFail();
+        $detail = $controller->show($first)->getData();
+        $this->assertSame('2026-12-30', $detail['rekap']->tanggal->format('Y-m-d'));
+        $this->assertSame(3, $detail['premis']->total());
+        $this->assertSame([$first->id], $detail['premis']->pluck('rekap_premi_abk_id')->unique()->values()->all());
+        $this->assertStringContainsString('KBJ-001', view('rekap-premi-abk.show', $detail)->render());
+        $this->assertStringContainsString('Lihat Detail', $controller->index()->render());
+        $middleware = app('router')->getRoutes()->getByName('rekap-premi-abk.show')->gatherMiddleware();
+        $this->assertContains('can:rekap-premi-abk-view', $middleware);
+    }
+
+    public function test_migration_groups_legacy_details_by_creation_date_without_changing_premi(): void
+    {
+        $controller = app(RekapPremiAbkController::class);
+        foreach (['2026-12-28 08:00:00', '2026-12-28 09:00:00', '2026-12-29 08:00:00'] as $createdAt) {
+            $controller->store(Request::create('/', 'POST', $this->payload()));
+            DB::table('premi_abks')->where('id', PremiAbk::max('id'))->update(['created_at' => $createdAt]);
+        }
+        $before = DB::table('premi_abks')->orderBy('id')->get()->map(function ($row) {
+            unset($row->rekap_premi_abk_id);
+            return (array) $row;
+        })->all();
+        $migration = require database_path('migrations/2026_12_30_000001_create_rekap_premi_abks_table.php');
+        $migration->down();
+        $migration->up();
+
+        $this->assertSame(2, RekapPremiAbk::count());
+        $this->assertSame([2, 1], RekapPremiAbk::orderBy('tanggal')->withCount('premis')->pluck('premis_count')->all());
+        $after = DB::table('premi_abks')->orderBy('id')->get()->map(function ($row) {
+            unset($row->rekap_premi_abk_id);
+            return (array) $row;
+        })->all();
+        $this->assertSame($before, $after);
     }
 
     public function test_card_restores_row_values_and_field_errors(): void

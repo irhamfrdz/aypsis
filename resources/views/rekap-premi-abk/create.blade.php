@@ -22,7 +22,7 @@
 <div class="mx-auto max-w-5xl px-4 py-8">
     <a href="{{ route('rekap-premi-abk.index') }}" class="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-blue-700"><i class="fas fa-arrow-left" aria-hidden="true"></i>Kembali ke rekap premi</a>
     <h1 class="text-2xl font-bold text-slate-900">Tambah Data Premi ABK</h1>
-    <p class="mt-1 mb-6 text-sm text-slate-600">Isi satu atau beberapa premi sekaligus. Gunakan Tambah Baris Premi untuk menambahkan catatan berikutnya. Klik Salin pada premi yang sudah diisi, lalu Tempel pada baris premi tujuan untuk menggunakan isian yang sama. Kolom bertanda * wajib diisi.</p>
+    <p class="mt-1 mb-6 text-sm text-slate-600">Seluruh detail premi dikumpulkan menjadi satu rekap per tanggal rekap. Jika tanggal tersebut sudah ada, detail baru otomatis ditambahkan ke rekap yang sama. Gunakan Tambah Baris Premi untuk menambahkan detail. Klik Salin lalu Tempel untuk menggunakan isian yang sama. Kolom bertanda * wajib diisi.</p>
     @if($errors->any())
         <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-700">
             <ul class="list-inside list-disc">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
@@ -31,6 +31,12 @@
     <p id="premi-copy-status" role="status" aria-live="polite" class="mb-4 text-sm text-blue-700"></p>
     <form method="POST" action="{{ route('rekap-premi-abk.store') }}" id="premi-form">
         @csrf
+        <section class="mb-6 rounded-xl border border-blue-200 bg-blue-50 p-5">
+            <h2 class="font-bold text-slate-900">Informasi rekap</h2>
+            <label for="tanggal-rekap" class="mt-4 mb-2 block text-sm font-medium text-slate-700">Tanggal rekap *</label>
+            <input id="tanggal-rekap" type="date" name="tanggal_rekap" value="{{ old('tanggal_rekap', request('tanggal_rekap', now()->format('Y-m-d'))) }}" required class="w-full rounded-lg border-slate-300 text-sm sm:w-64">
+            <p class="mt-2 text-xs text-slate-600">Detail baru otomatis masuk ke rekap tanggal ini. Tanggal premi tetap diisi pada masing-masing detail.</p>
+        </section>
         @php($premiRows = old('premis', [[]]))
         @php($premiRows = is_array($premiRows) && count($premiRows) ? $premiRows : [[]])
         <div id="premi-list" class="space-y-6">
@@ -43,7 +49,7 @@
             <p class="text-xs text-slate-500">Maksimal 50 premi dalam sekali simpan.</p>
         </div>
         <div class="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-5" aria-live="polite">
-            <p class="text-sm text-blue-700"><span id="premi-count">1</span> premi akan disimpan</p>
+            <p class="text-sm text-blue-700">Satu rekap berisi <span id="premi-count">1</span> detail premi akan disimpan</p>
             <p class="mt-1 text-xl font-bold text-blue-900">Total: <span id="premi-total">Rp 0,00</span></p>
         </div>
         <div class="flex flex-wrap items-center justify-end gap-3 rounded-b-xl border-t border-slate-200 bg-slate-50 px-6 py-4">

@@ -1270,6 +1270,7 @@ Route::middleware([
         Route::get('/', [\App\Http\Controllers\RekapPremiAbkController::class, 'index'])->name('index');
         Route::get('/create', [\App\Http\Controllers\RekapPremiAbkController::class, 'create'])->name('create')->middleware('can:rekap-premi-abk-create');
         Route::post('/', [\App\Http\Controllers\RekapPremiAbkController::class, 'store'])->name('store')->middleware('can:rekap-premi-abk-create');
+        Route::get('/{rekapPremiAbk}', [\App\Http\Controllers\RekapPremiAbkController::class, 'show'])->whereNumber('rekapPremiAbk')->name('show');
     });
 
     Route::prefix('master')->name('master.')->group(function () {
