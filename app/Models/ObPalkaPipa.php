@@ -14,7 +14,7 @@ class ObPalkaPipa extends Model
     public const JENIS = ['palka' => 'Palka', 'pipa' => 'Pipa'];
 
     protected $fillable = [
-        'tanggal', 'jenis', 'nama_supir', 'nomor_polisi',
+        'tanggal', 'jenis', 'supir_id', 'nama_supir', 'nomor_polisi',
         'asal', 'tujuan', 'jumlah', 'tarif', 'total', 'keterangan', 'created_by',
     ];
 

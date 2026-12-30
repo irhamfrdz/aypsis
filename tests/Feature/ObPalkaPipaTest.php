@@ -18,15 +18,38 @@ class ObPalkaPipaTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Schema::create('karyawans', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama_lengkap');
+            $table->string('nik')->nullable();
+            $table->string('divisi')->nullable();
+            $table->string('pekerjaan')->nullable();
+            $table->string('plat')->nullable();
+            $table->date('tanggal_berhenti')->nullable();
+        });
+        Schema::create('mobils', function (Blueprint $table) {
+            $table->id();
+            $table->unsignedBigInteger('karyawan_id')->nullable();
+            $table->string('nomor_polisi')->nullable();
+        });
+        DB::table('karyawans')->insert([
+            ['id' => 1, 'nama_lengkap' => 'Supir Uji', 'divisi' => 'SUPIR', 'plat' => 'B 0000 XX', 'tanggal_berhenti' => null],
+            ['id' => 2, 'nama_lengkap' => 'Supir Lain', 'divisi' => 'driver', 'plat' => 'B 5678 CD', 'tanggal_berhenti' => null],
+            ['id' => 3, 'nama_lengkap' => 'Supir Nonaktif', 'divisi' => 'SUPIR', 'plat' => 'B 1111 XX', 'tanggal_berhenti' => '2026-01-01'],
+            ['id' => 4, 'nama_lengkap' => 'Staff Uji', 'divisi' => 'STAFF', 'plat' => 'B 2222 XX', 'tanggal_berhenti' => null],
+            ['id' => 5, 'nama_lengkap' => 'Supir Tanpa Plat', 'divisi' => 'SUPIR', 'plat' => null, 'tanggal_berhenti' => null],
+        ]);
+        DB::table('mobils')->insert(['karyawan_id' => 1, 'nomor_polisi' => 'b 1234 ab']);
         (require database_path('migrations/2026_12_30_120000_create_ob_palka_pipas_table.php'))->up();
         (require database_path('migrations/2026_12_30_130000_remove_ship_and_voyage_from_ob_palka_pipas_table.php'))->up();
+        (require database_path('migrations/2026_12_30_140000_add_supir_id_to_ob_palka_pipas_table.php'))->up();
     }
 
     private function payload(array $overrides = []): array
     {
         return array_replace([
             'tanggal' => '2026-12-30', 'jenis' => 'palka',
-            'nama_supir' => 'Supir Uji', 'nomor_polisi' => 'b 1234 ab',
+            'supir_id' => 1, 'nama_supir' => 'Supir Uji', 'nomor_polisi' => 'b 1234 ab',
             'asal' => 'Pelabuhan', 'tujuan' => 'Gudang', 'jumlah' => '2.50', 'tarif' => '20000',
             'keterangan' => 'Pengantaran palka', 'total' => 1,
         ], $overrides);
@@ -64,7 +87,7 @@ class ObPalkaPipaTest extends TestCase
 
     public function test_invalid_values_are_rejected_before_saving(): void
     {
-        foreach ([['jenis' => 'lain'], ['jumlah' => 0], ['tarif' => -1], ['jumlah' => '1.001'], ['nama_supir' => ''], ['jumlah' => 9999999999, 'tarif' => 9999999999999]] as $invalid) {
+        foreach ([['jenis' => 'lain'], ['jumlah' => 0], ['tarif' => -1], ['jumlah' => '1.001'], ['supir_id' => 999], ['supir_id' => 3], ['supir_id' => 4], ['supir_id' => 5], ['jumlah' => 9999999999, 'tarif' => 9999999999999]] as $invalid) {
             try {
                 (new ObPalkaPipaController)->store(Request::create('/', 'POST', $this->payload($invalid)));
                 $this->fail('Invalid OB data must be rejected.');
@@ -73,6 +96,43 @@ class ObPalkaPipaTest extends TestCase
             }
         }
         $this->assertSame(0, ObPalkaPipa::count());
+    }
+
+    public function test_driver_dropdown_and_saved_plate_follow_master_data(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $drivers = $controller->create()->getData()['supirs'];
+        $this->assertEqualsCanonicalizing([1, 2, 5], $drivers->pluck('id')->all());
+        $this->assertSame('B 1234 AB', $drivers->firstWhere('id', 1)->nomor_polisi);
+        $this->assertSame('B 5678 CD', $drivers->firstWhere('id', 2)->nomor_polisi);
+        $controller->store(Request::create('/', 'POST', $this->payload(['nama_supir' => 'PALSU', 'nomor_polisi' => 'PALSU'])));
+        $record = ObPalkaPipa::sole();
+        $this->assertSame(1, $record->supir_id);
+        $this->assertSame('Supir Uji', $record->nama_supir);
+        $this->assertSame('B 1234 AB', $record->nomor_polisi);
+        $controller->update(Request::create('/', 'PUT', $this->payload(['supir_id' => 2, 'nama_supir' => 'PALSU', 'nomor_polisi' => 'PALSU'])), $record);
+        $this->assertSame(2, $record->fresh()->supir_id);
+        $this->assertSame('Supir Lain', $record->fresh()->nama_supir);
+        $this->assertSame('B 5678 CD', $record->fresh()->nomor_polisi);
+        DB::table('mobils')->insert(['karyawan_id' => 1, 'nomor_polisi' => 'B 3333 CD']);
+        $controller->update(Request::create('/', 'PUT', $this->payload()), $record);
+        $this->assertSame('B 1234 AB, B 3333 CD', $record->fresh()->nomor_polisi);
+    }
+
+    public function test_driver_migration_links_unique_names_and_leaves_ambiguous_names_unlinked(): void
+    {
+        $controller = new ObPalkaPipaController;
+        $controller->store(Request::create('/', 'POST', $this->payload()));
+        $migration = require database_path('migrations/2026_12_30_140000_add_supir_id_to_ob_palka_pipas_table.php');
+        $migration->down();
+        $migration->up();
+        $this->assertSame(1, ObPalkaPipa::sole()->supir_id);
+        $migration->down();
+        DB::table('karyawans')->insert(['id' => 6, 'nama_lengkap' => 'Supir Uji', 'divisi' => 'SUPIR']);
+        $migration->up();
+        $this->assertNull(ObPalkaPipa::sole()->supir_id);
+        $this->assertSame('Supir Uji', ObPalkaPipa::sole()->nama_supir);
+        $this->assertSame('50000.00', ObPalkaPipa::sole()->total);
     }
 
     public function test_removing_ship_columns_preserves_existing_job_and_cost_data(): void
@@ -100,7 +160,7 @@ class ObPalkaPipaTest extends TestCase
         $controller->store(Request::create('/', 'POST', $this->payload()));
         $controller->store(Request::create('/', 'POST', $this->payload(['jenis' => 'pipa'])));
         $controller->store(Request::create('/', 'POST', $this->payload(['tanggal' => '2026-11-01'])));
-        $controller->store(Request::create('/', 'POST', $this->payload(['nama_supir' => 'Supir Lain'])));
+        $controller->store(Request::create('/', 'POST', $this->payload(['supir_id' => 2])));
         $filtered = $controller->index(Request::create('/', 'GET', [
             'jenis' => 'palka', 'tanggal_dari' => '2026-12-01', 'tanggal_sampai' => '2026-12-31', 'search' => 'Supir Uji',
         ]))->getData();

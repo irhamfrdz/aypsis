@@ -8,8 +8,6 @@
     $inputClass = 'block min-h-[46px] w-full rounded-lg border bg-white px-3.5 py-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-100 transition-colors';
     $groups = [
         ['title' => 'Pengangkutan', 'description' => 'Lengkapi pengemudi, kendaraan, dan rute pengantaran.', 'icon' => 'fa-truck', 'fields' => [
-            'nama_supir' => ['label' => 'Nama supir', 'placeholder' => 'Masukkan nama supir', 'max' => 255],
-            'nomor_polisi' => ['label' => 'Nomor polisi', 'placeholder' => 'Contoh: B 1234 ABC', 'max' => 30],
             'asal' => ['label' => 'Lokasi asal', 'placeholder' => 'Pelabuhan atau lokasi pengambilan', 'max' => 255],
             'tujuan' => ['label' => 'Lokasi tujuan', 'placeholder' => 'Gudang atau lokasi pengantaran', 'max' => 255],
         ]],
@@ -71,6 +69,25 @@
                         <div><h2 id="group-{{ $loop->index }}" class="font-semibold text-slate-900">{{ $group['title'] }}</h2><p class="mt-0.5 text-xs leading-5 text-slate-500">{{ $group['description'] }}</p></div>
                     </div>
                     <div class="grid gap-5 sm:grid-cols-2">
+                        <div>
+                            <label for="supir_id" class="mb-2 block text-sm font-medium text-slate-700">Nama supir <span class="text-red-500">*</span></label>
+                            <select id="supir_id" name="supir_id" required class="{{ $inputClass }} {{ $errors->has('supir_id') ? 'border-red-400' : 'border-slate-300' }}" aria-describedby="supir-help{{ $errors->has('supir_id') ? ' supir-error' : '' }}" @if($errors->has('supir_id')) aria-invalid="true" @endif>
+                                <option value="">Pilih supir</option>
+                                @foreach($supirs as $supir)
+                                    <option value="{{ $supir->id }}" data-plat="{{ $supir->nomor_polisi }}" @selected((string) old('supir_id', $record->supir_id) === (string) $supir->id)>{{ $supir->nama_lengkap }}{{ $supir->nik ? ' ('.$supir->nik.')' : '' }}</option>
+                                @endforeach
+                            </select>
+                            <p id="supir-help" class="mt-2 text-xs text-slate-500">Daftar supir aktif dari master karyawan.</p>
+                            @if($editing && ! $supirs->contains('id', $record->supir_id))
+                                <p class="mt-2 text-xs text-amber-700">Supir sebelumnya: {{ $record->nama_supir }}. Pilih supir aktif untuk melanjutkan.</p>
+                            @endif
+                            @error('supir_id')<p id="supir-error" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="nomor_polisi" class="mb-2 block text-sm font-medium text-slate-700">Nomor polisi</label>
+                            <input id="nomor_polisi" name="nomor_polisi" readonly value="{{ $record->nomor_polisi }}" placeholder="Pilih supir terlebih dahulu" class="{{ $inputClass }} border-slate-200 bg-slate-50" aria-describedby="plat-help">
+                            <p id="plat-help" class="mt-2 text-xs text-slate-500" aria-live="polite">Terisi otomatis sesuai supir yang dipilih.</p>
+                        </div>
                         @foreach($group['fields'] as $field => $options)
                             <div>
                                 <label for="{{ $field }}" class="mb-2 block text-sm font-medium text-slate-700">{{ $options['label'] }} <span class="text-red-500">*</span></label>
@@ -124,6 +141,17 @@
 (() => {
     const jumlah = document.getElementById('jumlah');
     const tarif = document.getElementById('tarif');
+    const supir = document.getElementById('supir_id');
+    const plate = document.getElementById('nomor_polisi');
+    const updatePlate = () => {
+        plate.value = supir.selectedOptions[0]?.dataset.plat || '';
+        plate.placeholder = supir.value ? 'Nomor polisi belum terdaftar' : 'Pilih supir terlebih dahulu';
+        document.getElementById('plat-help').textContent = supir.value && !plate.value
+            ? 'Lengkapi nomor polisi supir di master kendaraan atau master karyawan sebelum menyimpan.'
+            : 'Terisi otomatis sesuai supir yang dipilih.';
+    };
+    supir.addEventListener('change', updatePlate);
+    updatePlate();
     const currency = new Intl.NumberFormat('id-ID', {style: 'currency', currency: 'IDR'});
     const number = new Intl.NumberFormat('id-ID', {maximumFractionDigits: 2});
     const update = () => {
