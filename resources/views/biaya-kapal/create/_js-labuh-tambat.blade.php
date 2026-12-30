@@ -18,6 +18,8 @@
     });
 
     let labuhTambatRangeRequest = 0;
+    const isHaswarpinLabuhTambatVendor = vendorName => /haswarpin/i.test(String(vendorName || ''));
+    const normalizeLabuhTambatShip = name => String(name).toUpperCase().replace(/[^A-Z0-9]/g, '');
     ['labuh_tambat_voyage_start', 'labuh_tambat_voyage_end'].forEach(id => {
         document.getElementById(id).addEventListener('change', async function() {
             const requestId = ++labuhTambatRangeRequest;
@@ -33,15 +35,25 @@
                 const result = await response.json();
                 if (requestId !== labuhTambatRangeRequest) return;
                 if (!result.success) throw new Error(result.message || 'Gagal memuat kapal dan voyage');
+                const haswarpinShips = new Map();
+                labuhTambatSectionsContainer.querySelectorAll('.labuh-tambat-section').forEach(section => {
+                    const vendor = section.querySelector('.vendor-select-labuh-tambat').value;
+                    if (isHaswarpinLabuhTambatVendor(vendor)) {
+                        haswarpinShips.set(normalizeLabuhTambatShip(section.querySelector('.kapal-select-labuh-tambat').value), {
+                            vendor,
+                            lokasi: section.querySelector('.lokasi-select-labuh-tambat')?.value || '',
+                        });
+                    }
+                });
                 const seen = new Set();
                 const voyages = (result.data || []).filter(item => {
                     const key = `${item.nama_kapal}|${item.no_voyage}`;
-                    if (!/JP|JB/i.test(String(item.no_voyage)) || seen.has(key)) return false;
+                    if ((!haswarpinShips.has(normalizeLabuhTambatShip(item.nama_kapal)) && !/JP|JB/i.test(String(item.no_voyage))) || seen.has(key)) return false;
                     seen.add(key);
                     return true;
                 });
                 if (!voyages.length) {
-                    alert('Tidak ada kapal dengan voyage JP/JB pada rentang tanggal tersebut.');
+                    alert('Tidak ada kapal dengan voyage sesuai vendor dan rentang tanggal tersebut.');
                     return;
                 }
                 if (document.querySelector('.labuh-tambat-section .vendor-select-labuh-tambat:valid') &&
@@ -62,6 +74,16 @@
                     const voyageSelect = section.querySelector('.voyage-select-labuh-tambat');
                     voyageSelect.replaceChildren(new Option(item.no_voyage, item.no_voyage, true, true));
                     voyageSelect.disabled = false;
+                    const haswarpin = haswarpinShips.get(normalizeLabuhTambatShip(item.nama_kapal));
+                    if (haswarpin) {
+                        const lokasiSelect = section.querySelector('.lokasi-select-labuh-tambat');
+                        if (lokasiSelect) {
+                            lokasiSelect.value = haswarpin.lokasi;
+                            updateLabuhTambatVendorsForLokasi(section.dataset.sectionIndex, haswarpin.lokasi);
+                        }
+                        section.querySelector('.vendor-select-labuh-tambat').value = haswarpin.vendor;
+                        loadTypesForLabuhTambatVendor(section.dataset.sectionIndex, haswarpin.vendor);
+                    }
                 });
                 calculateTotalFromAllLabuhTambatSections();
             } catch (error) {
@@ -317,6 +339,7 @@
         
         const vendorSelect = section.querySelector('.vendor-select-labuh-tambat');
         vendorSelect.addEventListener('change', function() {
+            loadVoyagesForLabuhTambatSection(sectionIndex, kapalSelect.value);
             loadTypesForLabuhTambatVendor(sectionIndex, this.value);
             calculateLabuhTambatSectionTotal(sectionIndex);
         });
@@ -392,6 +415,8 @@
         const startDate = document.getElementById('labuh_tambat_voyage_start').value;
         const endDate = document.getElementById('labuh_tambat_voyage_end').value;
         const requestId = (section.voyageRequestId || 0) + 1;
+        const selectedVoyage = voyageSelect.value;
+        const isHaswarpin = isHaswarpinLabuhTambatVendor(section.querySelector('.vendor-select-labuh-tambat').value);
         section.voyageRequestId = requestId;
         
         if (!kapalNama) {
@@ -418,13 +443,14 @@
                 if (section.voyageRequestId !== requestId || !section.isConnected) return;
                 if (!data.success) throw new Error(data.message || 'Gagal mengambil voyage');
                 const voyages = (data.voyages_detailed || []).filter(voyage => {
-                    if (!/JP|JB/i.test(String(voyage.no_voyage))) return false;
+                    if (!isHaswarpin && !/JP|JB/i.test(String(voyage.no_voyage))) return false;
                     if (!startDate || !endDate) return true;
                     return voyage.min_tanggal && voyage.max_tanggal
                         && voyage.min_tanggal <= endDate && voyage.max_tanggal >= startDate;
                 });
-                voyageSelect.replaceChildren(new Option(voyages.length ? '-- Pilih Voyage --' : '-- Tidak Ada Voyage JP/JB Sesuai Filter --', ''));
+                voyageSelect.replaceChildren(new Option(voyages.length ? '-- Pilih Voyage --' : (isHaswarpin ? '-- Tidak Ada Voyage Sesuai Filter --' : '-- Tidak Ada Voyage JP/JB Sesuai Filter --'), ''));
                 voyages.forEach(voyage => voyageSelect.add(new Option(String(voyage.no_voyage), String(voyage.no_voyage))));
+                if (voyages.some(voyage => String(voyage.no_voyage) === selectedVoyage)) voyageSelect.value = selectedVoyage;
                 voyageSelect.disabled = !section.querySelector('.voyage-input-labuh-tambat').disabled;
             })
             .catch(error => {
@@ -557,6 +583,7 @@
             vendorSelect.disabled = true;
             vendorSelect.innerHTML = '<option value="">-- Tidak ada vendor di lokasi ini --</option>';
         }
+        loadVoyagesForLabuhTambatSection(sectionIndex, section.querySelector('.kapal-select-labuh-tambat').value);
 
         if (typeSelects.length > 0) {
             typeSelects.forEach(select => {
