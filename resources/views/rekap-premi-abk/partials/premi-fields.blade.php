@@ -68,7 +68,8 @@
                 <label class="flex items-center gap-2 text-sm font-semibold text-slate-800" for="bpjs-{{ $index }}">
                     <input id="bpjs-{{ $index }}" type="checkbox" data-field="bpjs_tk_aktif" name="premis[{{ $index }}][bpjs_tk_aktif]" value="1" @checked($premi['bpjs_tk_aktif'] ?? false) class="rounded border-slate-300 text-blue-600">Aktifkan potongan BPJS TK
                 </label>
-                <p class="mt-2 text-xs leading-relaxed text-slate-500">Mengikuti tanggungan karyawan pada pranota BPJS terbaru sampai tanggal premi. Potongan berlaku pada setiap detail yang diaktifkan.</p>
+                <p class="mt-2 text-xs leading-relaxed text-slate-500">Nominal mengikuti DPP dan Master Rumus BPJS karyawan. Jika master belum tersedia, gunakan tanggungan karyawan pada pranota BPJS terbaru sampai tanggal premi. Potongan hanya diterapkan jika diaktifkan.</p>
+                <p class="mt-2 text-sm font-semibold text-slate-700">Nominal BPJS TK tersedia: <span data-bpjs-available>Memuat...</span></p>
                 <p data-bpjs-status role="status" aria-live="polite" class="mt-2 text-xs text-slate-600"></p>
                 @error("premis.$index.bpjs_tk_aktif")<p role="alert" class="mt-2 text-xs text-red-600">{{ $message }}</p>@enderror
                 <div class="mt-3 grid gap-3 sm:grid-cols-3 text-sm">

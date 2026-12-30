@@ -492,6 +492,43 @@ class PremiAbkTest extends TestCase
         $this->assertContains('Premi Bersih (Rp)', $columns);
     }
 
+    public function test_bpjs_nominal_comes_directly_from_employee_master_without_pranota(): void
+    {
+        Schema::create('master_rumus_bpjs', function (Blueprint $table) {
+            $table->id();
+            foreach (['jenis', 'group_name', 'tipe', 'cabang_bpjs', 'hutang_tiers', 'employee_targets',
+                'diskon_status', 'diskon_pengecualian', 'diskon_nilai', 'jht_hutang', 'jp_hutang', 'jp_max_dpp', 'jp_max_age', 'hutang_persen'] as $field) {
+                $table->text($field)->nullable();
+            }
+            $table->softDeletes();
+        });
+        DB::table('master_rumus_bpjs')->insert([
+            'id' => 1, 'jenis' => 'jamsostek', 'group_name' => 'BPU-ALEXINDO PLUIT', 'tipe' => 'CREW',
+            'hutang_tiers' => json_encode([['dpp' => 2200000, 'potongan' => 5720, 'potongan_tanpa_diskon' => 14000]]),
+        ]);
+        $employee = \App\Models\Karyawan::findOrFail(1)->forceFill([
+            'dpp_bp_jamsostek' => '2.200.000,00', 'group_bp_jamsostek' => 'BPU-ALEXINDO PLUIT', 'tipe_bp_jamsostek' => 'Crew',
+        ]);
+        $service = app(\App\Services\PremiAbkBpjsService::class);
+        $values = $service->attributes($employee, '2026-12-24', true);
+        $this->assertSame('14000.00', $values['potongan_bpjs_tk']);
+        $this->assertSame('master', $values['bpjs_tk_snapshot']['sumber']);
+        $this->assertSame('0.00', $service->attributes($employee, '2026-12-24', false)['potongan_bpjs_tk']);
+        DB::table('master_rumus_bpjs')->where('id', 1)->update(['diskon_status' => 'ada', 'diskon_nilai' => '50']);
+        $this->assertSame('5720.00', $service->attributes($employee, '2026-12-24', true)['potongan_bpjs_tk']);
+        DB::table('master_rumus_bpjs')->where('id', 1)->update(['diskon_pengecualian' => '["Karyawan_1"]']);
+        $this->assertSame('14000.00', $service->attributes($employee, '2026-12-24', true)['potongan_bpjs_tk']);
+
+        DB::table('master_rumus_bpjs')->insert([
+            'id' => 2, 'jenis' => 'jamsostek', 'group_name' => 'PPU', 'tipe' => 'KARY',
+            'jht_hutang' => '2', 'jp_hutang' => '1', 'jp_max_dpp' => '1000000', 'jp_max_age' => '59',
+        ]);
+        $employee->forceFill(['group_bp_jamsostek' => 'PPU', 'tipe_bp_jamsostek' => 'KARY', 'tanggal_lahir' => '1990-01-01']);
+        $this->assertSame('54000.00', $service->attributes($employee, '2026-12-24', true)['potongan_bpjs_tk']);
+        $employee->forceFill(['tanggal_lahir' => '1960-01-01']);
+        $this->assertSame('44000.00', $service->attributes($employee, '2026-12-24', true)['potongan_bpjs_tk']);
+    }
+
     public function test_masa_is_month_number_without_year_or_leading_zero(): void
     {
         $payload = $this->payload();

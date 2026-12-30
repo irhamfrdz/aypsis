@@ -19,6 +19,15 @@ class PremiAbkBpjsService
             return $existing->only(['bpjs_tk_aktif', 'potongan_bpjs_tk', 'bpjs_tk_snapshot']);
         }
 
+        $master = app(PremiAbkMasterBpjs::class)->quote($employee, $date);
+        if ($master !== null) {
+            if ($master['amount'] <= 0) {
+                throw ValidationException::withMessages(['bpjs_tk_aktif' => 'Rumus BPJS TK karyawan tidak memiliki potongan tanggungan karyawan.']);
+            }
+            return ['bpjs_tk_aktif' => true, 'potongan_bpjs_tk' => number_format($master['amount'], 2, '.', ''),
+                'bpjs_tk_snapshot' => $master['snapshot']];
+        }
+
         $detail = PranotaBpjsDetail::with('header')
             ->join('pranota_bpjs_headers as headers', 'headers.id', '=', 'pranota_bpjs_details.pranota_bpjs_header_id')
             ->whereNull('headers.deleted_at')->whereDate('headers.tanggal_pranota', '<=', $date)
@@ -28,7 +37,7 @@ class PremiAbkBpjsService
             ->select('pranota_bpjs_details.*')->first();
         $amount = $detail ? round($detail->summaryBurden('kary_jht'), 2) : 0;
         if ($amount <= 0) {
-            throw ValidationException::withMessages(['bpjs_tk_aktif' => 'Potongan BPJS TK '.$employee->nama_lengkap.' belum tersedia. Lengkapi pranota BPJS tanggungan karyawan sebelum mengaktifkan potongan.']);
+            throw ValidationException::withMessages(['bpjs_tk_aktif' => 'Potongan BPJS TK '.$employee->nama_lengkap.' belum tersedia. Periksa DPP, grup, tipe, dan Master Rumus BPJS atau pranota BPJS tanggungan karyawan.']);
         }
 
         return [

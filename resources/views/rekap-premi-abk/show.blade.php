@@ -73,7 +73,7 @@
                         <td class="min-w-48 px-5 py-5 text-sm text-slate-600">
                             <p class="text-xs font-semibold">{{ $premi->bpjs_tk_aktif ? 'Aktif' : 'Nonaktif' }}</p>
                             <p class="mt-1 whitespace-nowrap">Rp {{ number_format($premi->potongan_bpjs_tk, 2, ',', '.') }}</p>
-                            @if($premi->bpjs_tk_snapshot)<p class="mt-1 text-xs text-slate-500">{{ $premi->bpjs_tk_snapshot['nomor_pranota'] ?? '' }}</p>@endif
+                            @if($premi->bpjs_tk_snapshot)<p class="mt-1 text-xs text-slate-500">{{ $premi->bpjs_tk_snapshot['label'] ?? $premi->bpjs_tk_snapshot['nomor_pranota'] ?? '' }}</p>@endif
                         </td>
                         <td class="whitespace-nowrap px-5 py-5 text-right font-bold tabular-nums text-blue-800">Rp {{ number_format($premi->jumlah_bersih, 2, ',', '.') }}</td>
                         <td class="min-w-48 max-w-xs whitespace-pre-line break-words px-5 py-5 leading-relaxed text-slate-500">{{ $premi->keterangan ?: '-' }}</td>
