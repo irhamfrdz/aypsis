@@ -57,13 +57,13 @@
         </div>
         <p class="mt-3 text-xs text-gray-500">Invoice diproses ke pranota terlebih dahulu sebelum pembayaran.</p>
 
-        @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift', 'delivery_terminal']))
+        @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift', 'delivery_terminal', 'stripping']))
             @include('invoice-atb._buruh-voyage')
         @endif
         @if($isPelindo)
             @include('biaya-kapal.create._section-pelindo')
             <input id="pelindo_nominal" type="hidden">
-        @elseif(in_array($invoice->jenis_biaya, ['buruh', 'delivery_terminal']))
+        @elseif(in_array($invoice->jenis_biaya, ['buruh', 'delivery_terminal', 'stripping']))
             @include('invoice-atb._buruh-items')
         @elseif($invoice->jenis_biaya === 'trucking')
             @include('invoice-atb._trucking-items')
@@ -104,7 +104,7 @@
     </form>
 </div>
 
-@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift', 'gaji_karyawan', 'service_forklift', 'delivery_terminal']))
+@if(!$isPelindo && !in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift', 'gaji_karyawan', 'service_forklift', 'delivery_terminal', 'stripping']))
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const items = document.getElementById('items');

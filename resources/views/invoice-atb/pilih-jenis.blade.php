@@ -17,7 +17,7 @@
         $icons = [
             'pelindo' => 'fa-anchor', 'buruh' => 'fa-people-carry-box',
             'tally' => 'fa-clipboard-check', 'trucking' => 'fa-truck',
-            'delivery_terminal' => 'fa-truck-ramp-box',
+            'delivery_terminal' => 'fa-truck-ramp-box', 'stripping' => 'fa-boxes-stacked',
             'forklift' => 'fa-dolly',
             'service_forklift' => 'fa-screwdriver-wrench', 'klaim_barang' => 'fa-box-open',
             'karantina' => 'fa-shield-halved', 'komisi' => 'fa-handshake',

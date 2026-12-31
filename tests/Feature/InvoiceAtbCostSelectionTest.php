@@ -13,6 +13,38 @@ use Tests\TestCase;
 
 class InvoiceAtbCostSelectionTest extends TestCase
 {
+    public function test_stripping_uses_containers_from_the_selected_ship_and_voyage(): void
+    {
+        Schema::create('manifests', function (Blueprint $table) {
+            $table->id(); $table->string('nama_kapal'); $table->string('no_voyage'); $table->string('nomor_kontainer');
+        });
+        try {
+            DB::table('manifests')->insert([
+                ['nama_kapal' => 'TEST', 'no_voyage' => 'V1', 'nomor_kontainer' => 'ABCD1234567'],
+                ['nama_kapal' => 'TEST', 'no_voyage' => 'V2', 'nomor_kontainer' => 'OTHER1234567'],
+            ]);
+            $controller = new InvoiceAtbController;
+            $request = Request::create('/', 'POST', [
+                'jenis_biaya' => 'stripping', 'nama_kapal' => 'test', 'no_voyage' => 'v1',
+                'tanggal_transaksi' => '2026-12-31',
+                'items' => [['nomor_kontainer' => 'abcd-1234567', 'harga_satuan' => '25000']],
+            ]);
+            $method = new \ReflectionMethod($controller, 'validated');
+            $data = $method->invoke($controller, $request);
+            $this->assertSame('TEST', $data['nama_kapal']);
+            $this->assertSame('V1', $data['no_voyage']);
+            $this->assertSame('ABCD1234567', $data['items'][0]['nomor_kontainer']);
+            $this->assertSame('ABCD1234567', $data['items'][0]['uraian']);
+            $this->assertSame('Kontainer', $data['items'][0]['satuan']);
+            $this->assertSame(1, $data['items'][0]['jumlah']);
+            $request->merge(['items' => [['nomor_kontainer' => 'OTHER1234567', 'harga_satuan' => 25000]]]);
+            $this->expectException(\Illuminate\Validation\ValidationException::class);
+            $method->invoke($controller, $request);
+        } finally {
+            Schema::dropIfExists('manifests');
+        }
+    }
+
     public function test_delivery_terminal_accepts_all_voyage_containers_and_rejects_other_voyages(): void
     {
         Schema::create('manifests', function (Blueprint $table) {
@@ -251,7 +283,8 @@ class InvoiceAtbCostSelectionTest extends TestCase
         foreach ([[], ['jenis_biaya' => 'unknown'], ['jenis_biaya' => ['pelindo']]] as $query) {
             $view = $controller->create(Request::create('/invoice-atb/create', 'GET', $query));
             $this->assertSame('invoice-atb.pilih-jenis', $view->name());
-            $this->assertCount(12, $view->getData()['jenisBiayaOptions']);
+            $this->assertCount(13, $view->getData()['jenisBiayaOptions']);
+            $this->assertSame('Biaya Stripping', $view->getData()['jenisBiayaOptions']['stripping']);
             $this->assertSame('Biaya Delivery Terminal', $view->getData()['jenisBiayaOptions']['delivery_terminal']);
             $this->assertSame('Biaya Forklift', $view->getData()['jenisBiayaOptions']['forklift']);
         }

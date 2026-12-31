@@ -21,6 +21,7 @@ class InvoiceAtb extends Model
         'komisi' => 'Biaya Komisi',
         'gaji_karyawan' => 'Biaya Gaji Karyawan',
         'pengiriman_dokumen' => 'Biaya Pengiriman Dokumen',
+        'stripping' => 'Biaya Stripping',
     ];
 
     protected $fillable = [

@@ -14,7 +14,7 @@
     <header class="mh-header">
         <div class="mh-heading">
             <span class="mh-heading-icon"><i class="fa-solid fa-file-invoice" aria-hidden="true"></i></span>
-            <div><h1>Riwayat Pranota Uang Makan</h1><p>Kelola pranota uang makan yang belum terhubung ke PUML.</p></div>
+            <div><h1>Riwayat Pranota Uang Makan</h1><p>Riwayat pranota uang makan, termasuk yang berstatus submitted.</p></div>
         </div>
         <a href="{{ route('payroll.uang-makan') }}" class="mh-button mh-primary"><i class="fa-solid fa-plus" aria-hidden="true"></i>Buat Pranota Baru</a>
     </header>
@@ -23,8 +23,8 @@
         <div class="mh-alert" role="alert"><i class="fa-solid fa-circle-check" aria-hidden="true"></i>{{ session('success') }}</div>
     @endif
 
-    <section class="mh-summary" aria-label="Ringkasan seluruh pranota belum terhubung ke PUML">
-        <article class="mh-stat"><span class="mh-stat-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span><div><p>Total Pranota</p><strong>{{ number_format($pranotas->count(), 0, ',', '.') }} <small>Pranota</small></strong><span>Belum terhubung ke PUML</span></div></article>
+    <section class="mh-summary" aria-label="Ringkasan riwayat pranota uang makan">
+        <article class="mh-stat"><span class="mh-stat-icon"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></span><div><p>Total Pranota</p><strong>{{ number_format($pranotas->count(), 0, ',', '.') }} <small>Pranota</small></strong><span>Termasuk pranota submitted</span></div></article>
         <article class="mh-stat mh-money"><span class="mh-stat-icon"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span><div><p>Total Nominal</p><strong>Rp {{ number_format($pranotas->sum('total_nominal'), 0, ',', '.') }}</strong><span>Akumulasi seluruh pranota</span></div></article>
         <article class="mh-stat"><span class="mh-stat-icon"><i class="fa-solid fa-users" aria-hidden="true"></i></span><div><p>Total Data Karyawan</p><strong>{{ number_format($totalKaryawan, 0, ',', '.') }} <small>Data</small></strong><span>Akumulasi karyawan per pranota</span></div></article>
     </section>
@@ -49,26 +49,30 @@
                             <td>
                                 <div class="mh-actions">
                                     <a href="{{ route('pranota-uang-makan.show', $pranota->id) }}" title="Lihat detail" aria-label="Lihat detail {{ $pranota->nomor_pranota }}"><i class="fa-solid fa-eye" aria-hidden="true"></i></a>
+                                    @if(!$pranota->pranota_puml_id)
                                     <a href="{{ route('pranota-uang-makan.edit', $pranota->id) }}" title="Edit pranota" aria-label="Edit {{ $pranota->nomor_pranota }}"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i></a>
+                                    @endif
                                     <a href="{{ route('pranota-uang-makan.show', $pranota->id) }}?print=true" target="_blank" rel="noopener" title="Cetak pranota" aria-label="Cetak {{ $pranota->nomor_pranota }}"><i class="fa-solid fa-print" aria-hidden="true"></i></a>
                                     <a class="mh-export" href="{{ route('pranota-uang-makan.export-excel', $pranota->id) }}" title="Export Excel" aria-label="Export Excel {{ $pranota->nomor_pranota }}"><i class="fa-solid fa-file-excel" aria-hidden="true"></i></a>
                                     <a href="{{ route('pranota-uang-makan.export-auto-transfer', $pranota->id) }}" title="Export Excel Auto Transfer" aria-label="Export Auto Transfer {{ $pranota->nomor_pranota }}"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i></a>
+                                    @if(!$pranota->pranota_puml_id)
                                     <form action="{{ route('pranota-uang-makan.destroy', $pranota->id) }}" method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus Pranota Uang Makan ini? Data detail yang terkait juga akan ikut terhapus.');">
                                         @csrf
                                         @method('DELETE')
                                         <button class="mh-delete" type="submit" title="Hapus pranota" aria-label="Hapus {{ $pranota->nomor_pranota }}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
                                     </form>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
                     @empty
-                        <tr><td colspan="7"><div class="mh-empty"><i class="fa-regular fa-folder-open" aria-hidden="true"></i><h3>Belum ada pranota uang makan</h3><p>Pranota yang belum terhubung ke PUML akan ditampilkan di sini.</p><a href="{{ route('payroll.uang-makan') }}" class="mh-button mh-primary">Buat Pranota Baru</a></div></td></tr>
+                        <tr><td colspan="7"><div class="mh-empty"><i class="fa-regular fa-folder-open" aria-hidden="true"></i><h3>Belum ada pranota uang makan</h3><p>Pranota uang makan yang dibuat akan ditampilkan di sini.</p><a href="{{ route('payroll.uang-makan') }}" class="mh-button mh-primary">Buat Pranota Baru</a></div></td></tr>
                     @endforelse
                     <tr id="mh-no-results" hidden><td colspan="7"><div class="mh-empty"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><h3>Pranota tidak ditemukan</h3><p>Coba nomor pranota, tanggal, atau status lainnya.</p><button type="button" class="mh-button" id="mh-reset">Hapus pencarian</button></div></td></tr>
                 </tbody>
             </table>
         </div>
-        <footer class="mh-footer"><span id="mh-count" role="status" aria-live="polite">Menampilkan {{ $pranotas->count() }} dari {{ $pranotas->count() }} pranota</span><span><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Hanya pranota yang belum terhubung ke PUML</span></footer>
+        <footer class="mh-footer"><span id="mh-count" role="status" aria-live="polite">Menampilkan {{ $pranotas->count() }} dari {{ $pranotas->count() }} pranota</span><span><i class="fa-solid fa-circle-info" aria-hidden="true"></i>Termasuk pranota submitted yang sudah terhubung ke PUML</span></footer>
     </section>
 </div>
 @endsection
