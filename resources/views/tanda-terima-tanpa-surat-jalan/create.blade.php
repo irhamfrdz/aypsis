@@ -519,7 +519,7 @@
                             <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
                                 <div>
                                     <label for="panjang_0" class="block text-xs font-medium text-gray-500 mb-2">
-                                        Panjang (m)
+                                        Panjang (cm)
                                     </label>
                                     <input type="number"
                                            name="panjang[]"
@@ -533,7 +533,7 @@
                                 </div>
                                 <div>
                                     <label for="lebar_0" class="block text-xs font-medium text-gray-500 mb-2">
-                                        Lebar (m)
+                                        Lebar (cm)
                                     </label>
                                     <input type="number"
                                            name="lebar[]"
@@ -547,7 +547,7 @@
                                 </div>
                                 <div>
                                     <label for="tinggi_0" class="block text-xs font-medium text-gray-500 mb-2">
-                                        Tinggi (m)
+                                        Tinggi (cm)
                                     </label>
                                     <input type="number"
                                            name="tinggi[]"
@@ -589,7 +589,7 @@
                             </div>
                             <p class="text-xs text-gray-500 mt-2">
                                 <i class="fas fa-info-circle mr-1"></i>
-                                Volume akan dihitung otomatis dari panjang × lebar × tinggi × jumlah
+                                Dimensi diinput dalam cm. Volume (m³) = (panjang ÷ 100) × (lebar ÷ 100) × (tinggi ÷ 100) × jumlah
                             </p>
                         </div>
                     </div>
@@ -1378,8 +1378,8 @@
 
         let volume = 0;
         if (panjang > 0 && lebar > 0 && tinggi > 0) {
-            // Kalkulasi volume termasuk jumlah: panjang × tinggi × lebar × jumlah
-            volume = panjang * tinggi * lebar * jumlah;
+            // Konversi dimensi dari cm ke meter sebelum menghitung volume termasuk jumlah
+            volume = (panjang / 100) * (tinggi / 100) * (lebar / 100) * jumlah;
         }
 
         const volumeInput = row.querySelector('.item-meter-kubik');
@@ -1412,7 +1412,7 @@
                 const jumlah = jumlahEl ? (parseInt(jumlahEl.value, 10) || 1) : 1;
 
                 if (panjang > 0 && lebar > 0 && tinggi > 0) {
-                    volume = panjang * tinggi * lebar * jumlah;
+                    volume = (panjang / 100) * (tinggi / 100) * (lebar / 100) * jumlah;
                 }
 
                 const volumeInput = row.querySelector('.item-meter-kubik');
@@ -2242,14 +2242,14 @@
         });
 
         if (panjang > 0 && lebar > 0 && tinggi > 0 && jumlah > 0) {
-            // Calculate volume in cubic meters (m³) including jumlah
-            const volume = panjang * tinggi * lebar * jumlah;
+            // Convert dimensions from cm to meters and calculate volume including jumlah
+            const volume = (panjang / 100) * (tinggi / 100) * (lebar / 100) * jumlah;
             
-            // Validate: check for unrealistic values (> 100000 m³ likely means user entered cm instead of m)
+            // Validate: check for unrealistic volume after converting cm to meters
             if (volume > 100000) {
                 alert('⚠️ PERINGATAN: Volume yang dihitung sangat besar (' + volume.toFixed(2) + ' m³).\n\n' +
-                      'Pastikan Anda memasukkan dimensi dalam METER, bukan centimeter!\n' +
-                      'Contoh: 1.5 meter (bukan 150 cm)');
+                      'Periksa kembali dimensi dalam cm dan jumlah barang!\n' +
+                      'Contoh: 150 cm = 1.5 meter');
                 panjangInput.value = '';
                 lebarInput.value = '';
                 tinggiInput.value = '';
@@ -2260,7 +2260,7 @@
             const volumeFormatted = volume.toFixed(3);
             
             console.log('✅ Volume calculation:', {
-                formula: `${panjang} × ${lebar} × ${tinggi} × ${jumlah}`,
+                formula: `(${panjang} / 100) × (${lebar} / 100) × (${tinggi} / 100) × ${jumlah}`,
                 result: volume,
                 formatted: volumeFormatted,
                 previousValue: volumeInput.value
@@ -2315,15 +2315,15 @@
                     </div>
                     <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
                         <div>
-                            <label class="block text-xs font-medium text-gray-500 mb-2">Panjang (m)</label>
+                            <label class="block text-xs font-medium text-gray-500 mb-2">Panjang (cm)</label>
                             <input type="number" name="panjang[]" class="dimensi-input-new w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm" placeholder="0.000" min="0" step="0.001" oninput="calculateVolumeNew(this.closest('.dimensi-row-new'))">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-500 mb-2">Lebar (m)</label>
+                            <label class="block text-xs font-medium text-gray-500 mb-2">Lebar (cm)</label>
                             <input type="number" name="lebar[]" class="dimensi-input-new w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm" placeholder="0.000" min="0" step="0.001" oninput="calculateVolumeNew(this.closest('.dimensi-row-new'))">
                         </div>
                         <div>
-                            <label class="block text-xs font-medium text-gray-500 mb-2">Tinggi (m)</label>
+                            <label class="block text-xs font-medium text-gray-500 mb-2">Tinggi (cm)</label>
                             <input type="number" name="tinggi[]" class="dimensi-input-new w-full px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm" placeholder="0.000" min="0" step="0.001" oninput="calculateVolumeNew(this.closest('.dimensi-row-new'))">
                         </div>
                         <div>
@@ -2489,8 +2489,8 @@
                 if (hasInvalidVolume) {
                     e.preventDefault();
                     alert('❌ ERROR: Volume terlalu besar (' + maxVolume.toFixed(2) + ' m³)!\n\n' +
-                          'Pastikan Anda memasukkan dimensi dalam METER, bukan centimeter.\n' +
-                          'Contoh: Masukkan 1.5 untuk 1.5 meter (bukan 150).\n\n' +
+                          'Periksa kembali dimensi dalam cm dan jumlah barang.\n' +
+                          'Contoh: Masukkan 150 untuk 150 cm (1.5 meter).\n\n' +
                           'Silakan perbaiki input dimensi Anda.');
                     return false;
                 }
@@ -2563,7 +2563,7 @@
                     const t = parseFloat(tinggiVals[i]);
                     const j = parseInt(jumlahVals[i], 10) || 1;
                     const v = parseFloat(volumeVals[i]);
-                    const expectedVolume = p * l * t * j;
+                    const expectedVolume = (p / 100) * (l / 100) * (t / 100) * j;
                     
                     console.log(`Item ${i + 1}:`, {
                         panjang: p,
