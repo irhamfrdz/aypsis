@@ -32,7 +32,7 @@
         </div>
         <div>
             <strong>Penerima:</strong> {{ $invoice->penerima ?: '-' }}<br>
-            @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift', 'delivery_terminal']))
+            @if(in_array($invoice->jenis_biaya, ['buruh', 'trucking', 'tally', 'forklift', 'delivery_terminal', 'stripping']))
                 <strong>Kapal:</strong> {{ $invoice->nama_kapal ?: '-' }}<br>
                 <strong>Voyage:</strong> {{ $invoice->no_voyage ?: '-' }}<br>
             @endif

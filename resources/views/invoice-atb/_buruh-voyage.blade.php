@@ -13,7 +13,7 @@
         <select id="buruh-voyage" name="no_voyage" required class="h-11 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm focus:border-pink-500 focus:ring-2 focus:ring-pink-200"></select>
     </div>
 </div>
-@if($invoice->jenis_biaya === 'trucking')
+@if(in_array($invoice->jenis_biaya, ['trucking', 'stripping'], true))
 @push('styles')
 <style>
     #buruh-voyage-fields .select2-container { max-width: 100%; font-size: 0.875rem; }
@@ -64,7 +64,7 @@
     };
     ship.addEventListener('change', () => update());
     update(@json(strtoupper(trim(old('no_voyage', $invoice->no_voyage) ?? ''))));
-    @if($invoice->jenis_biaya === 'trucking')
+    @if(in_array($invoice->jenis_biaya, ['trucking', 'stripping'], true))
     document.addEventListener('DOMContentLoaded', () => {
         if (typeof jQuery === 'undefined' || !jQuery.fn.select2) return;
         [ship, voyage].forEach(select => {
