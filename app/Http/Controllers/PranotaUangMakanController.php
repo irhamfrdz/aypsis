@@ -17,7 +17,7 @@ class PranotaUangMakanController extends Controller
     public function index()
     {
         $pranotas = PranotaUangMakan::with('details')
-            ->whereNull('pranota_puml_id')
+            ->where(fn ($query) => $query->whereNull('pranota_puml_id')->orWhere('status', 'submitted'))
             ->orderBy('created_at', 'desc')
             ->get();
 
