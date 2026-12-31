@@ -10,7 +10,7 @@ class RenameManifestBlVoyage extends Command
     protected $signature = 'voyage:rename-manifest-bl
         {--apply : Simpan perubahan; tanpa opsi ini hanya pratinjau}';
 
-    protected $description = 'Ubah voyage SA22JB26 menjadi SA01JB27 pada manifest dan BL';
+    protected $description = 'Ubah voyage SA22JB26 menjadi SA01JB27 pada manifest, BL, naik kapal, dan pergerakan kapal';
 
     public function handle(): int
     {
@@ -21,10 +21,15 @@ class RenameManifestBlVoyage extends Command
         $rows = DB::transaction(function () use ($from, $to, $apply) {
             $rows = [];
 
-            foreach (['manifests', 'bls'] as $table) {
-                $query = DB::table($table)->where('no_voyage', $from);
+            foreach ([
+                'manifests' => 'no_voyage',
+                'bls' => 'no_voyage',
+                'naik_kapal' => 'no_voyage',
+                'pergerakan_kapal' => 'voyage',
+            ] as $table => $column) {
+                $query = DB::table($table)->where($column, $from);
                 $count = $apply
-                    ? $query->update(['no_voyage' => $to, 'updated_at' => now()])
+                    ? $query->update([$column => $to, 'updated_at' => now()])
                     : $query->count();
 
                 $rows[] = [$table, $from, $to, $count];

@@ -11,33 +11,40 @@ class RenameManifestBlVoyageTest extends TestCase
 {
     public function test_preview_apply_and_repeat_only_change_the_requested_voyage(): void
     {
-        foreach (['manifests', 'bls'] as $table) {
-            Schema::create($table, function (Blueprint $table) {
+        $tables = [
+            'manifests' => 'no_voyage',
+            'bls' => 'no_voyage',
+            'naik_kapal' => 'no_voyage',
+            'pergerakan_kapal' => 'voyage',
+        ];
+
+        foreach ($tables as $table => $column) {
+            Schema::create($table, function (Blueprint $table) use ($column) {
                 $table->id();
-                $table->string('no_voyage');
+                $table->string($column);
                 $table->timestamps();
             });
 
             DB::table($table)->insert([
-                ['no_voyage' => 'SA22JB26'],
-                ['no_voyage' => 'SA01JB27'],
-                ['no_voyage' => 'OTHER'],
+                [$column => 'SA22JB26'],
+                [$column => 'SA01JB27'],
+                [$column => 'OTHER'],
             ]);
         }
 
         $this->artisan('voyage:rename-manifest-bl')->assertSuccessful();
 
-        foreach (['manifests', 'bls'] as $table) {
-            $this->assertDatabaseHas($table, ['id' => 1, 'no_voyage' => 'SA22JB26']);
+        foreach ($tables as $table => $column) {
+            $this->assertDatabaseHas($table, ['id' => 1, $column => 'SA22JB26']);
         }
 
         $this->artisan('voyage:rename-manifest-bl', ['--apply' => true])->assertSuccessful();
         $this->artisan('voyage:rename-manifest-bl', ['--apply' => true])->assertSuccessful();
 
-        foreach (['manifests', 'bls'] as $table) {
-            $this->assertDatabaseHas($table, ['id' => 1, 'no_voyage' => 'SA01JB27']);
-            $this->assertDatabaseHas($table, ['id' => 2, 'no_voyage' => 'SA01JB27']);
-            $this->assertDatabaseHas($table, ['id' => 3, 'no_voyage' => 'OTHER']);
+        foreach ($tables as $table => $column) {
+            $this->assertDatabaseHas($table, ['id' => 1, $column => 'SA01JB27']);
+            $this->assertDatabaseHas($table, ['id' => 2, $column => 'SA01JB27']);
+            $this->assertDatabaseHas($table, ['id' => 3, $column => 'OTHER']);
             $this->assertDatabaseCount($table, 3);
         }
     }
